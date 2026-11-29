@@ -1,0 +1,36 @@
+--- a/src/vabackend.c
++++ b/src/vabackend.c
+@@ -3331,13 +3331,24 @@
+     //wait for the surface to be decoded
+     nvSyncSurface(ctx, surface);
+ 
++    // A surface whose backing image could not be allocated (realiseSurface
++    // failed, typically with VRAM full) holds no picture: the decode's copy
++    // and vaExportSurfaceHandle both gave up on it. Reading it dereferenced
++    // a NULL backingImage. Report the failure instead; a later frame
++    // allocates again once VRAM is free.
++    BackingImage *backingImage = surfaceObj->backingImage;
++    if (backingImage == NULL) {
++        LOG("Surface %p (%d) has no backing image, nothing to get", surfaceObj, surfaceObj->pictureIdx);
++        return VA_STATUS_ERROR_ALLOCATION_FAILED;
++    }
++
+     CHECK_CUDA_RESULT_RETURN(cu->cuCtxPushCurrent(drv->cudaContext), VA_STATUS_ERROR_OPERATION_FAILED);
+     for (uint32_t i = 0; i < fmtInfo->numPlanes; i++) {
+         const NVFormatPlane *p = &fmtInfo->plane[i];
+         CUDA_MEMCPY2D memcpy2d = {
+         .srcXInBytes = 0, .srcY = 0,
+         .srcMemoryType = CU_MEMORYTYPE_ARRAY,
+-        .srcArray = surfaceObj->backingImage->arrays[i],
++        .srcArray = backingImage->arrays[i],
+ 
+         .dstXInBytes = 0, .dstY = 0,
+         .dstMemoryType = CU_MEMORYTYPE_HOST,
+@@ -3351,6 +3362,7 @@
+         CUresult result = cu->cuMemcpy2D(&memcpy2d);
+         if (result != CUDA_SUCCESS) {
+             LOG("cuMemcpy2D failed: %d", result);
++            CHECK_CUDA_RESULT(cu->cuCtxPopCurrent(NULL));
+             return VA_STATUS_ERROR_DECODING_ERROR;
+         }
+         offset += ((width * height) >> (p->ss.x + p->ss.y)) * fmtInfo->bppc * p->channelCount;

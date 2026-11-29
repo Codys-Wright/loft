@@ -527,6 +527,19 @@ Zero-copy with FFmpeg's frame threads hung the GUI thread in 4 of 16 starts
 `-hwaccel cuda -hwaccel_output_format cuda` 0.05, VAAPI zero-copy 0.08, VAAPI copy-back 0.77
 (and only ~26 fps: vaGetImage is the bottleneck), CUDA copy-back 0.5.
 
+**VRAM full** (`tests/vaapi/`): `vramfull.c` is an `LD_PRELOAD` shim that fails only
+nvidia-vaapi-driver's backing-image allocations, so "out of VRAM" can be tested without filling
+the real GPU (a game, KWin and the rest keep theirs). With it, `vaExportSurfaceHandle` fails, Qt
+logs `vaExportSurfaceHandle failed` / `failed to get textures for frame`, and copies the frame
+back instead (`vaGetImage`). Stock 0.0.18 then segfaults in `nvGetImage` (a NULL backing image),
+which is how the live shell died on THEBATTLESHIP on 2026-11-28, with a game holding 8.6 of 16 GB.
+`nix/qt/nvidia-vaapi-driver-get-image.patch` makes that read fail instead. `tests/vaapi/repro-vram-full.sh CLIP`
+runs it with ffmpeg; in a `--gpu` session the same shim with `VRAMFULL_FILE` (toggled mid-run)
+under a Quickshell `MediaPlayer` reproduced the live stack exactly before the patch, and with it
+played on: while "full" the video draws green (no texture) and Qt warns per frame; once the file
+is gone it recovers by itself. Neither looping nor reopening the decoder every 6 s grew the
+player's memory (2 players, 10 min each, RssAnon flat at ~150 MB).
+
 The whole Loft shell in a `--gpu` session (2560x1440, one video): no video 0.3 % GUI thread;
 still frame held 0.6 %; the display copy playing 3.0 % (RSS 775 MB); the 5K 10-bit original
 4.2 % (968 MB). Before the island's pulse was stepped (`components/SlowPulse.qml`), the island
