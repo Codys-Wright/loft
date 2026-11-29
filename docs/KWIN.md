@@ -2306,10 +2306,15 @@ switched live, and Loft leaves nothing behind that changes how plain Plasma beha
   works with no shell running at all.
 - From a TTY or SSH: `systemctl --user start plasma-plasmashell` works by hand.
 
-**Automatic back-out.** `loft-shell.service` has `OnFailure=loft-shell-fallback.service`.
-After the restart limit (e.g. 3 crashes in 30 s), that unit starts plasmashell and
-sends a notification. A broken Loft lands you in plain Plasma, never on an empty
-screen.
+**Automatic back-out.** `loft-plasma-shell.service` has
+`OnFailure=loft-plasma-fallback.service`. A crash restarts the shell; after the restart
+limit (3 starts in 60 s), the fallback starts plasmashell and sends a notification. A
+broken Loft lands you in plain Plasma, never on an empty screen. This relies on
+`RestartMode=direct` (systemd ≥ 254). With the default `normal`, every crash passes through
+"failed", so OnFailure fires on the first crash, and the fallback's `use plasma` stops the
+unit and cancels its pending restart. One crash was then enough to hand the session to
+Plasma (THEBATTLESHIP, 2026-11-28). The fallback also does nothing while the shell is
+active or starting.
 
 **No traces in Plasma.** Everything Loft changes in KWin is runtime-only and undone
 when Loft stops:

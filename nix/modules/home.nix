@@ -314,7 +314,16 @@
               fi
               ;;
             fallback)
-              # loft-plasma-shell kept crashing (OnFailure): Plasma's shell takes over.
+              # loft-plasma-shell kept crashing (OnFailure after its restarts
+              # ran out): Plasma's shell takes over. Never while the shell
+              # is up or coming back (a restart in progress, or an OnFailure
+              # from a systemd without RestartMode=direct).
+              case "$(systemctl --user show -P ActiveState loft-plasma-shell.service)" in
+                active|activating|reloading)
+                  echo "loft-plasma: the shell is $(systemctl --user show -P ActiveState loft-plasma-shell.service), not taking over" >&2
+                  exit 0
+                  ;;
+              esac
               "$0" use plasma
               notify-send -a Loft "Loft stopped" "Loft's shell kept crashing, so Plasma's shell took over. Run 'loft-plasma use loft' to try again." || true
               ;;
@@ -1326,8 +1335,16 @@
               "-${kdeIdle "revert"}"
             ];
             Unit.ConditionPathExists = "!%t/loft-live/active";
-            # Three crashes in a minute: Plasma's shell takes over, so a
-            # broken Loft never leaves the session without a desktop.
+            # A crash restarts the shell (Restart=on-failure); three starts
+            # in a minute and Plasma's shell takes over, so a broken Loft
+            # never leaves the session without a desktop. RestartMode=direct:
+            # with the default ("normal") every crash passes through "failed",
+            # which fires OnFailure at once, and the fallback's `use plasma`
+            # stopped the unit and cancelled its restart, so one crash handed
+            # the session to Plasma (THEBATTLESHIP 2026-11-28, systemd 262).
+            # Direct restarts skip OnFailure; it fires only when the start
+            # limit is hit (result start-limit-hit).
+            Service.RestartMode = "direct";
             Unit.StartLimitIntervalSec = 60;
             Unit.StartLimitBurst = 3;
             Unit.OnFailure = [ "loft-plasma-fallback.service" ];
