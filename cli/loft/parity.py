@@ -124,6 +124,9 @@ def xremap_group(data: dict) -> dict:
         "exact_match": True,
         "remap": dict(sorted(remap.items())),
     }
+    if data.get("application"):
+        # Apps that keep these keys (DAWs: ⌃←/→ is ⌘←/→ there, keymap.daw-cmd).
+        group["application"] = data["application"]
     if plasma:
         # Merged into `remap` under Plasma only (keys.for_wm_key): ⌃⇧←/→ move
         # the window a desktop, KWin's Window One Desktop to the Left/Right;

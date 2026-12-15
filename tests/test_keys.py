@@ -98,6 +98,29 @@ class Defaults(Scratch):
         # Loft's fields stay out of xremap's config.
         self.assertFalse(any(k in e for e in cfg["keymap"] + cfg["modmap"] for k in keys.META))
 
+    def test_daws_get_cmd_as_ctrl_for_every_key(self):
+        # REAPER stores macOS ⌘ and Linux Ctrl as one modifier, so the whole
+        # left Super key becomes Ctrl there (not the cmd group's list), and
+        # the groups whose keys are a DAW's own shortcuts stay out of it.
+        cfg = keys.render(keys.resolve(self.state))
+        keys.check(cfg)
+        daw = next(e for e in cfg["modmap"] if e["name"].startswith("DAWs:"))
+        self.assertEqual(daw["application"], {"only": ["REAPER"]})
+        self.assertEqual(daw["remap"], {"Super_L": "Ctrl_L", "Ctrl_L": "Super_L"})
+        by_name = {e["name"]: e for e in cfg["keymap"]}
+        for name in ("App and tab switching", "Cmd shortcuts (non-terminal)", "Text navigation and editing"):
+            self.assertIn("REAPER", by_name[name]["application"]["not"], name)
+        self.seed.write_text(json.dumps({"groups": {"symbols": True}}))
+        on = keys.render(keys.resolve(self.state))
+        for name in ("Symbols layer (Right Super held)", "Right ⌘ = the system's Super key (Right ⌘ L locks)"):
+            e = next(x for x in on["keymap"] if x["name"] == name)
+            self.assertIn("REAPER", e["application"]["not"], name)
+        parity = next(e for e in cfg["keymap"] if e["name"].startswith("macOS system shortcuts"))
+        self.assertIn("REAPER", parity["application"]["not"])
+        why = {g["id"]: g["why"] for g in keys.app_view(self.state, "REAPER")["groups"]}
+        self.assertIsNone(why["daw-cmd"])
+        self.assertIsNotNone(why["mac-parity"])
+
     def test_write_skips_unchanged_and_drops_the_old_base(self):
         old = keys.xremap_dir(self.state) / "base"
         old.parent.mkdir(parents=True)
@@ -189,6 +212,11 @@ class WmKey(Scratch):
         self.assertEqual(cfg.get("virtual_modifiers", []), [])
         self.assertEqual(cfg["modmap"][0]["remap"]["CapsLock"]["hold"], "Alt_R")
         self.assertNotIn(keys.WM_ENTRY_NAME, [e["name"] for e in cfg["keymap"]])
+        self.seed.write_text(json.dumps({"groups": {"symbols": True}}))
+        on = keys.render(keys.resolve(self.state))
+        for name in ("Symbols layer (Right Super held)", "Right ⌘ = the system's Super key (Right ⌘ L locks)"):
+            e = next(x for x in on["keymap"] if x["name"] == name)
+            self.assertIn("REAPER", e["application"]["not"], name)
         parity = next(e for e in cfg["keymap"] if e["name"].startswith("macOS system shortcuts"))
         self.assertEqual(parity["remap"]["Ctrl-Up"], "Ctrl-Alt_R-Up")
 
@@ -196,9 +224,9 @@ class WmKey(Scratch):
         self.seed.write_text(json.dumps({"groups": {"right-ctrl-mod": True, "symbols": True}}))
         cfg = self.render(keys.WM_META)
         self.assertEqual(cfg["virtual_modifiers"], [keys.WM_VMOD])
-        holds = {k: v["hold"] for e in cfg["modmap"] for k, v in e["remap"].items()}
+        holds = {k: v["hold"] for e in cfg["modmap"] for k, v in e["remap"].items() if isinstance(v, dict)}
         self.assertEqual(holds, {"Esc": "F24", "CapsLock": "F24", "Ctrl_R": "F24"})
-        taps = {k: v["tap"] for e in cfg["modmap"] for k, v in e["remap"].items()}
+        taps = {k: v["tap"] for e in cfg["modmap"] for k, v in e["remap"].items() if isinstance(v, dict)}
         self.assertEqual(taps, {"Esc": "Esc", "CapsLock": "Esc", "Ctrl_R": "Ctrl_R"})
         # First, before per-app and every other entry, so nothing else takes the key.
         first = cfg["keymap"][0]
@@ -206,6 +234,11 @@ class WmKey(Scratch):
         self.assertNotIn("exact_match", first, "held Shift / Ctrl / Alt stay held")
         for k in ("t", "Left", "Space", "Tab", "Enter", "Backspace", "1", "slash", "F5", "Home", "PageDown", "Esc"):
             self.assertEqual(first["remap"][f"F24-{k}"], f"Super_L-{k}")
+        self.seed.write_text(json.dumps({"groups": {"symbols": True}}))
+        on = keys.render(keys.resolve(self.state))
+        for name in ("Symbols layer (Right Super held)", "Right ⌘ = the system's Super key (Right ⌘ L locks)"):
+            e = next(x for x in on["keymap"] if x["name"] == name)
+            self.assertIn("REAPER", e["application"]["not"], name)
         parity = next(e for e in cfg["keymap"] if e["name"].startswith("macOS system shortcuts"))
         self.assertEqual(parity["remap"]["Ctrl-Up"], "Ctrl-Super_L-Up")
         self.assertEqual(parity["remap"]["Ctrl-Super_L-q"], "Ctrl-Super_L-q")
