@@ -79,7 +79,7 @@ class Generated(unittest.TestCase):
         self.assertEqual(parity.MAC_JSON.read_text(), mac, "python3 -m loft.parity --write")
 
     def test_group_renders_and_checks(self):
-        model = {"virtual_modifiers": [], "classes": {}, "apps": {}, "remap": {},
+        model = {"virtual_modifiers": [], "classes": keys.defaults()["classes"], "apps": {}, "remap": {},
                  "groups": [parity.xremap_group(parity.load())]}
         cfg = keys.render(model)
         keys.check(cfg)
@@ -175,7 +175,7 @@ class Plasma(unittest.TestCase):
         self.assertEqual(as_qt(plasma["remap"]["Ctrl-Shift-Right"]), "Meta+Ctrl+Shift+Right")
         self.assertNotIn("plasmaRemap", plasma)
         self.assertNotIn("Ctrl-Shift-Left", raw["remap"])
-        model = {"virtual_modifiers": [], "classes": {}, "apps": {}, "remap": {}, "groups": [raw]}
+        model = {"virtual_modifiers": [], "classes": keys.defaults()["classes"], "apps": {}, "remap": {}, "groups": [raw]}
         niri_cfg = keys.render(model, wm=keys.WM_RALT)
         self.assertNotIn("Ctrl-Shift-Left", niri_cfg["keymap"][0]["remap"])
         self.assertNotIn("plasmaRemap", niri_cfg["keymap"][0])

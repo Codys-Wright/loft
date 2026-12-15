@@ -88,6 +88,12 @@
         "rubymine",
         "android-studio"
       ]
+    },
+    "daws": {
+      "name": "DAWs",
+      "apps": [
+        "REAPER"
+      ]
     }
   },
   "groups": [
@@ -128,10 +134,29 @@
       }
     },
     {
+      "id": "daw-cmd",
+      "name": "DAWs: ⌘ is Ctrl for every shortcut",
+      "section": "modmap",
+      "description": "Left ⌘ (Super) reaches DAWs as Ctrl with any key, not just the cmd group's list, so a macOS keymap works unchanged: REAPER stores ⌘ and Linux/Windows Ctrl as the same modifier. ⌥ is already Alt. Text editing, app switching and macOS system shortcuts stay out of DAWs, where those keys are the DAW's own; the window-manager key (Caps Lock / Esc held) still works.",
+      "application": {
+        "only": [
+          "@daws"
+        ]
+      },
+      "remap": {
+        "Super_L": "Ctrl_L"
+      }
+    },
+    {
       "id": "app-switching",
       "name": "App and tab switching",
       "section": "keymap",
       "description": "⌘` switches the app's windows (⇧ backwards); ⌘Tab reaches niri as it is, for Loft's app switcher",
+      "application": {
+        "not": [
+          "@daws"
+        ]
+      },
       "remap": {
         "Super_L-Shift-grave": "Alt-Shift-grave",
         "Super_L-grave": "Alt-grave"
@@ -159,6 +184,11 @@
         "Super_L-h": "Super_R-h",
         "Super_L-m": "Super_R-m"
       },
+      "application": {
+        "not": [
+          "@daws"
+        ]
+      },
       "plasmaRemap": {
         "Ctrl-Shift-Left": "Ctrl-Shift-Super_L-Left",
         "Ctrl-Shift-Right": "Ctrl-Shift-Super_L-Right",
@@ -173,7 +203,8 @@
       "description": "⌘ as Ctrl in apps: ⌘C/V/X/Z/A/S/T/W/Q/F/…",
       "application": {
         "not": [
-          "@terminals"
+          "@terminals",
+          "@daws"
         ]
       },
       "remap": {
@@ -248,7 +279,8 @@
       "application": {
         "not": [
           "@terminals",
-          "@fileManagers"
+          "@fileManagers",
+          "@daws"
         ]
       },
       "remap": {
