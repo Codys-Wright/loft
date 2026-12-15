@@ -135,16 +135,17 @@
     },
     {
       "id": "daw-cmd",
-      "name": "DAWs: ⌘ is Ctrl for every shortcut",
+      "name": "DAWs: ⌘ is Ctrl, Control is Super (same keys as macOS)",
       "section": "modmap",
-      "description": "Left ⌘ (Super) reaches DAWs as Ctrl with any key, not just the cmd group's list, so a macOS keymap works unchanged: REAPER stores ⌘ and Linux/Windows Ctrl as the same modifier. ⌥ is already Alt. Text editing, app switching and macOS system shortcuts stay out of DAWs, where those keys are the DAW's own; the window-manager key (Caps Lock / Esc held) still works.",
+      "description": "The physical keys match REAPER on macOS, for shortcuts and mouse modifiers alike: left ⌘ reaches DAWs as Ctrl (REAPER stores macOS ⌘ and Linux Ctrl as one modifier) and left Control as Super (REAPER's macOS Control modifier); ⌥ is already Alt. Text editing, app switching, macOS system shortcuts, the symbols layer and Right ⌘ stay out of DAWs, where those keys are the DAW's own; the window-manager key (Caps Lock / Esc held) still works.",
       "application": {
         "only": [
           "@daws"
         ]
       },
       "remap": {
-        "Super_L": "Ctrl_L"
+        "Super_L": "Ctrl_L",
+        "Ctrl_L": "Super_L"
       }
     },
     {
@@ -405,6 +406,11 @@
       "section": "keymap",
       "on": false,
       "description": "Hold Right Super + a letter for a symbol",
+      "application": {
+        "not": [
+          "@daws"
+        ]
+      },
       "remap": {
         "Super_R-0": "Shift-9",
         "Super_R-1": "leftbrace",
@@ -459,6 +465,11 @@
       "section": "keymap",
       "description": "Left ⌘ is the macOS ⌘; Right ⌘ is never remapped to Ctrl and reaches the desktop as plain Super (KDE's Meta shortcuts and Loft's under Plasma, niri's Super binds). Right ⌘ L locks the screen, sent as ⌃⌘Q (Loft's Lock Screen on niri and Plasma), not as Meta+L (the WM key's focus right under Plasma). Comes after the symbols layer, which takes Right ⌘ over when on.",
       "exact_match": true,
+      "application": {
+        "not": [
+          "@daws"
+        ]
+      },
       "remap": {
         "Super_R-l": "Ctrl-Super_L-q"
       }
