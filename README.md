@@ -25,7 +25,7 @@ Inside the nested session Mod is Alt (Super in a real session): Mod+Return termi
 Mod+O overview, Mod+Shift+E quit.
 
 Testing (agents included): `nix run .#dev -- --session NAME` starts an isolated, headless test
-session (own bus, runtime dir and state; offscreen, software-rendered, exact size);
+session (own bus, runtime dir and state; offscreen, rendered on the GPU unless `--software`, exact size);
 `nix run .#shot -- --session NAME --grid` screenshots it with a coordinate grid, and
 `nix run .#input -- --session NAME click X Y` / `type` / `drag` / `bind mod+space` drives it.
 See [docs/TESTING.md](docs/TESTING.md) and the `skills/loft-drive` agent skill.

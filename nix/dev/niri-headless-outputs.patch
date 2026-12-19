@@ -1,16 +1,17 @@
-diff --git a/src/backend/headless.rs b/src/backend/headless.rs
-index 8b5ee82..9959cd0 100644
---- a/src/backend/headless.rs
-+++ b/src/backend/headless.rs
-@@ -5,6 +5,7 @@
+diff -ruN a/src/backend/headless.rs b/src/backend/headless.rs
+--- a/src/backend/headless.rs	2026-12-19 14:54:14.830752024 -0800
++++ b/src/backend/headless.rs	2026-12-19 15:19:17.411752139 -0800
+@@ -4,7 +4,8 @@
+ //! crucial parts like dmabufs.
  
  use std::mem;
- use std::sync::{Arc, Mutex};
+-use std::sync::{Arc, Mutex};
++use std::sync::{Arc, Mutex, OnceLock};
 +use std::time::Duration;
  
  use anyhow::Context as _;
  use niri_config::OutputName;
-@@ -13,19 +14,45 @@ use smithay::backend::egl::native::EGLSurfacelessDisplay;
+@@ -13,19 +14,57 @@
  use smithay::backend::egl::{EGLContext, EGLDisplay};
  use smithay::backend::renderer::element::RenderElementStates;
  use smithay::backend::renderer::gles::GlesRenderer;
@@ -41,7 +42,19 @@ index 8b5ee82..9959cd0 100644
 +    output: Option<Output>,
 +}
 +
-+const REFRESH: Duration = Duration::from_micros(16_667);
++/// The frame interval: 60 Hz like a display, or `NIRI_HEADLESS_FPS` (1–240) for
++/// a test session that should cost less while idle.
++fn refresh() -> Duration {
++    static REFRESH: OnceLock<Duration> = OnceLock::new();
++    *REFRESH.get_or_init(|| {
++        let fps = std::env::var("NIRI_HEADLESS_FPS")
++            .ok()
++            .and_then(|s| s.parse::<f64>().ok())
++            .filter(|f| (1.0..=240.0).contains(f))
++            .unwrap_or(60.0);
++        Duration::from_secs_f64(1.0 / fps)
++    })
++}
 +
 +/// `NIRI_HEADLESS_OUTPUTS=5120x1440,1440x2560,…`: one virtual output per size.
 +pub fn parse_output_sizes(spec: &str) -> anyhow::Result<Vec<(u16, u16)>> {
@@ -57,7 +70,7 @@ index 8b5ee82..9959cd0 100644
  }
  
  impl Headless {
-@@ -33,32 +60,24 @@ impl Headless {
+@@ -33,32 +72,24 @@
          Self {
              renderer: None,
              ipc_outputs: Default::default(),
@@ -101,7 +114,7 @@ index 8b5ee82..9959cd0 100644
          let connector = format!("headless-{n}");
          let make = "niri".to_string();
          let model = "headless".to_string();
-@@ -88,6 +107,70 @@ impl Headless {
+@@ -88,6 +119,70 @@
              model: Some(model),
              serial: Some(serial),
          });
@@ -137,7 +150,7 @@ index 8b5ee82..9959cd0 100644
 +                (None, false) => {
 +                    let output = Self::create_output(o.n, o.size);
 +                    o.output = Some(output.clone());
-+                    niri.add_output(output, Some(REFRESH), false);
++                    niri.add_output(output, Some(refresh()), false);
 +                    niri.ipc_outputs_changed = true;
 +                }
 +                _ => (),
@@ -172,7 +185,7 @@ index 8b5ee82..9959cd0 100644
  
          let physical_properties = output.physical_properties();
          self.ipc_outputs.lock().unwrap().insert(
-@@ -96,7 +179,7 @@ impl Headless {
+@@ -96,7 +191,7 @@
                  name: output.name(),
                  make: physical_properties.make,
                  model: physical_properties.model,
@@ -181,7 +194,7 @@ index 8b5ee82..9959cd0 100644
                  physical_size: None,
                  modes: vec![niri_ipc::Mode {
                      width: size.0,
-@@ -112,7 +195,16 @@ impl Headless {
+@@ -112,7 +207,16 @@
              },
          );
  
@@ -192,14 +205,14 @@ index 8b5ee82..9959cd0 100644
 +                size,
 +                output: Some(output.clone()),
 +            });
-+            niri.add_output(output, Some(REFRESH), false);
++            niri.add_output(output, Some(refresh()), false);
 +        } else {
 +            niri.add_output(output, None, false);
 +        }
      }
  
      pub fn seat_name(&self) -> String {
-@@ -146,9 +238,25 @@ impl Headless {
+@@ -146,9 +250,25 @@
          }
  
          output_state.frame_callback_sequence = output_state.frame_callback_sequence.wrapping_add(1);
@@ -215,7 +228,7 @@ index 8b5ee82..9959cd0 100644
 +            };
 +            let out = output.clone();
 +            niri.event_loop
-+                .insert_source(Timer::from_duration(REFRESH), move |_, _, state: &mut State| {
++                .insert_source(Timer::from_duration(refresh()), move |_, _, state: &mut State| {
 +                    on_vblank(&mut state.niri, &out);
 +                    TimeoutAction::Drop
 +                })
@@ -225,7 +238,7 @@ index 8b5ee82..9959cd0 100644
          RenderResult::Submitted
      }
  
-@@ -161,6 +269,26 @@ impl Headless {
+@@ -161,6 +281,26 @@
      }
  }
  
@@ -252,11 +265,10 @@ index 8b5ee82..9959cd0 100644
  impl Default for Headless {
      fn default() -> Self {
          Self::new()
-diff --git a/src/backend/mod.rs b/src/backend/mod.rs
-index 49fbc6b..34568f6 100644
---- a/src/backend/mod.rs
-+++ b/src/backend/mod.rs
-@@ -197,7 +197,7 @@ impl Backend {
+diff -ruN a/src/backend/mod.rs b/src/backend/mod.rs
+--- a/src/backend/mod.rs	2026-12-19 14:54:14.830752024 -0800
++++ b/src/backend/mod.rs	2026-12-19 14:54:15.030067432 -0800
+@@ -197,7 +197,7 @@
          match self {
              Backend::Tty(tty) => tty.on_output_config_changed(niri),
              Backend::Winit(_) => (),
@@ -265,11 +277,10 @@ index 49fbc6b..34568f6 100644
          }
      }
  
-diff --git a/src/ipc/server.rs b/src/ipc/server.rs
-index db71da6..836c429 100644
---- a/src/ipc/server.rs
-+++ b/src/ipc/server.rs
-@@ -388,6 +388,7 @@ async fn process(ctx: &ClientCtx, request: Request) -> Reply {
+diff -ruN a/src/ipc/server.rs b/src/ipc/server.rs
+--- a/src/ipc/server.rs	2026-12-19 14:54:14.935362501 -0800
++++ b/src/ipc/server.rs	2026-12-19 14:54:15.030221652 -0800
+@@ -388,6 +388,7 @@
                  // Make sure some logic like workspace clean-up has a chance to run before doing
                  // actions.
                  state.niri.advance_animations();
@@ -277,11 +288,10 @@ index db71da6..836c429 100644
                  state.do_action(action, false);
                  let _ = tx.send_blocking(());
              });
-diff --git a/src/main.rs b/src/main.rs
-index e80992e..1103e21 100644
---- a/src/main.rs
-+++ b/src/main.rs
-@@ -174,17 +174,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
+diff -ruN a/src/main.rs b/src/main.rs
+--- a/src/main.rs	2026-12-19 14:54:14.831522119 -0800
++++ b/src/main.rs	2026-12-19 14:54:15.030353369 -0800
+@@ -174,17 +174,37 @@
      // Increase the buffer size so that it's harder to crash a frozen client with a 1000 Hz mouse.
      set_default_max_buffer_size(&display, 1024 * 1024);
  
