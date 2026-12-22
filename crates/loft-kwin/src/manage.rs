@@ -518,7 +518,12 @@ pub fn parse_cli(args: &[String]) -> Option<Result<Value, String>> {
         v
     };
     let usage = |u: &str| Err(format!("usage: loft-kwin spaces {u}"));
-    Some(match args.first().map(String::as_str)? {
+    let verb = args.first().map(String::as_str)?;
+    let known = ["new", "create", "rename", "icon", "remove", "delete", "order", "move"].contains(&verb);
+    if known && let Some(bad) = plain.iter().find(|a| a.starts_with("--")) {
+        return Some(Err(format!("loft-kwin spaces {verb}: unknown option {bad}")));
+    }
+    Some(match verb {
         "new" | "create" => match plain.as_slice() {
             [] => usage("new NAME [--icon ICON]"),
             names => Ok(json!({ "op": "create", "name": names.join(" "), "icon": flag("--icon").unwrap_or_default() })),

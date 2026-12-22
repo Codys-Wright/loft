@@ -1919,8 +1919,25 @@ bridge as it starts; the unit's stop and start unload and load the keys. loft-kw
 restarting alone (the shell restarts it when it exits): the new one loads the bridge, and
 loft-keys is untouched.
 
-**Limits.** Healing needs loft-kwin: if it can't start at all (no session bus, its bus
-name taken), nothing heals. A loft-keys that loads but fails inside (a script error) looks
+**One at a time.** Whoever owns `dev.loft.KWinBridge` is the bridge, and only it loads,
+heals and unloads (`crates/loft-kwin/src/owner.rs`). Before, any loft-kwin took the name
+from the running one, and unloaded its script and effect on exit; the first then reloaded
+a bridge that talked to a name it no longer had, every 35 s.
+
+- Only `loft-kwin` with no arguments is the daemon. An unknown command or option is an error.
+- A second one waits 5 s for the first to leave (a shell restart), then exits with
+  `another loft-kwin is running`. It takes the name only from an owner that leaves two
+  pings unanswered (2 s each).
+- One that lost the name (an older loft-kwin still takes it) touches nothing while the
+  other lives. When the name is free it takes both names back and loads the bridge and
+  `loft_instant` again at once. On exit without the name it unloads nothing.
+- `loft_instant` is also loaded again when KWin lost it (missing at two checks in a row).
+
+`crates/loft-kwin/tests/single_owner.rs` runs the binary against a fake KWin on a bus of
+its own.
+
+**Limits.** Healing needs loft-kwin: if it can't start at all (no session bus), nothing
+heals. A loft-keys that loads but fails inside (a script error) looks
 loaded and isn't reloaded. The first heal comes 5–10 s (bridge) or 10–15 s (keys) after
 the loss, and a bridge that stopped polling is noticed only after 25 s.
 

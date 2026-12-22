@@ -688,6 +688,8 @@
             "-p"
             "loft-kwin"
           ];
+          # tests/single_owner.rs: a bus of its own.
+          nativeCheckInputs = [ pkgs.dbus ];
           # Display identities spell the EDID vendor out like niri does.
           # `loft-kwin displays` runs kscreen-doctor: the system's (it
           # matches the running KWin) when on PATH, else libkscreen's.
