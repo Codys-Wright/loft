@@ -1,30 +1,19 @@
-# Hermes voice on Plasma
+# Mirror Hermes Desktop voice on Plasma
 
-Loft is a separate voice client. It does not read Desktop's windows, attach to an existing live call, or change the system default mic. The pill and the Right Ctrl remap are both opt-in.
+This is a client of the [proposed Desktop voice socket](https://github.com/Codys-Wright/loft/issues/90#issuecomment-7943268235), not a standalone voice assistant. It needs a Desktop build that implements the proposal. Without one the pill says “Desktop offline”. Loft never opens the microphone, signs into a gateway, starts a separate session, transcribes audio or plays speech.
 
-## Connect
+## Use
 
-Use a Hermes Webapp origin with session-token authentication, socket tickets, transcription and (optionally) speech synthesis. In `$XDG_CONFIG_HOME/loft/hermes.json` (normally `~/.config/loft/hermes.json`) set:
+Enable local sharing in a compatible Hermes Desktop, then enable the pill in Loft → Settings → Menu Bar → Hermes. Sharing allows processes running as your user to read voice captions and control the call. Leave it off if that is inappropriate. Loft saves the display preference and falls back to the rightmost connected output. Desktop owns the mic mode, mute and spoken replies. Reconnecting does not change them.
 
-```json
-{
-  "origin": "https://hermes.example.org",
-  "profile": "default",
-  "tokenFile": "~/.config/loft/hermes-session-token"
-}
-```
+- Click the mode to cycle Off → PTT → Talk → Wake → Off. In PTT, hold Right Ctrl until LIVE, speak and release to send. Double-tap (or hold the second press) for conversation; tap again to return to PTT. A single short tap in PTT sends nothing.
+- Use Right Ctrl requires Loft's Plasma keyboard layer. It maps Right Ctrl to F23 for KWin's `loft-hermes` shortcut. Turn off competing remaps, and turn off Use Right Ctrl to restore the key independently of the pill.
+- Click Mic to toggle Desktop mute, the square to cancel, or the text to focus the thread. LIVE reflects Desktop capture, not the last button pressed. Partial text depends on what the active engine provides. No caption history is saved by Loft.
 
-Reference a separately provisioned, user-only file containing the session token. Never put the token in the Nix store or shell settings. Re-enable the pill after changing the connection. Sign into the same Webapp in your browser for thread links.
+## Protocol and checks
 
-In Settings → Menu Bar → Hermes, enable the pill. Choose an output or leave it on Rightmost. Turn on Use Right Ctrl if Loft's Plasma keyboard layer is enabled. This dedicates Right Ctrl to F23 via xremap; KWin's `loft-hermes` action supplies press and release, not repeats. Disable any competing Right Ctrl mapping first. Turn off Use Right Ctrl to restore the key, independently of the pill.
+`src/services/Hermes.qml` connects to `$XDG_RUNTIME_DIR/hermes/voice-v1.sock`. It subscribes once per connection and expects newline-delimited v1 snapshots. Sequence numbers increase across composer changes. Desktop sends a snapshot at least every 5 seconds; after 12 seconds without a valid one Loft drops the connection and clears the pill. Commands carry the opaque owner, never a guessed thread ID. Desktop must refuse stale commands and close any held input gate on disconnect, mute, mode change, lock or ownership loss. The protocol and Desktop hook locations are in the design linked above.
 
-- Click the mode to cycle Off → PTT → Talk → Wake → Off. In PTT, hold Right Ctrl until LIVE, speak and release to send. Double-tap (or hold the second press) to enter Talk; tap once to exit. Talk returns to PTT on restart.
-- Talk uses pauses to end utterances. Capture stops during processing and playback. The Mic button mutes just this client. The square cancels the turn and exits hands-free capture. The LIVE label indicates capture, including wake detection.
-- Wake requires an enabled GUI client listener on the gateway. Disarm Desktop's listener first: the owner socket receives `wake.detected`. The detected profile selects the thread. Wake takes one utterance and re-arms. Do not leave hands-free capture enabled in private conversations.
-- Click the middle of the pill to open the stored thread. The first line (up to 180 characters) is shown and optionally spoken. Preview partials depend on the gateway's streaming STT policy; the final WAV transcription is authoritative. This is chained voice, not GPT-Live.
+Run `node tests/hermes.test.js src/services/hermes.js` or `nix build --no-link .#loft-shell .#checks.x86_64-linux.hermes-protocol .#checks.x86_64-linux.theme-unit`. For UI tests use `loft-dev --session voice-test --compositor kwin --output-count 3 "$PWD"` with an isolated test socket, then `loft-dev --stop voice-test`.
 
-## Verification
-
-`nix build .#loft-shell .#checks.x86_64-linux.theme-unit --no-link` builds the shell and runs the Python checks. `tests/test_hermes.py` uses a local test server and generated frames, not a live login or microphone. For UI checks use an isolated `loft-dev --session voice-test --compositor kwin --output-count 3 "$PWD"` with the new shell package. Verify placement, unplug fallback, a missing-config error, and Off. Stop with `loft-dev --stop voice-test`.
-
-With an authorized test account and real audio, check both Ctrl keys, double-tap-and-hold, wake latency, partial text, tool names, cancel, reply playback without self-triggering, and that the browser opens the right profile and thread. Check that mute does not affect a second application. No live deployment is required for the automated checks.
+Before rollout, check GPT-Live and chained calls, wake, interrupted captions, tool activity, silent replies, multi-window ownership, reconnect while held and thread focus. Verify that muting Hermes leaves another app's mic untouched.

@@ -78,6 +78,11 @@ class FromShellBinds(unittest.TestCase):
         # The recent-windows section is niri's switcher, not Loft's.
         self.assertFalse(any(b.combo == "Alt+Tab" for b in binds))
 
+    def test_hermes_uses_kwin_key_edges(self):
+        action = self.by_id["hermes"]
+        self.assertEqual((kwinkeys.name_of(action), action.keys), ("loft-hermes", "F23"))
+        self.assertIsNone(action.command)
+
     def test_ipc_actions_run_the_command(self):
         cc = self.by_id["controlcenter-toggle"]
         self.assertEqual(cc.keys, "Meta+A")

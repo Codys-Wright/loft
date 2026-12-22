@@ -180,13 +180,6 @@
             self'.packages.loft-niri
             self'.packages.loft-appmenu
             self'.packages.loft-kwin # the KWin backend (src/services/KWin.qml)
-            (pkgs.writeShellApplication {
-              name = "loft-hermes";
-              runtimeInputs = [ pkgs.pipewire pkgs.ffmpeg pkgs.xdg-utils ];
-              text = ''
-                exec ${pkgs.python3.withPackages (ps: [ ps.aiohttp ])}/bin/python3 ${../cli/loft/hermes.py}
-              '';
-            })
             self'.packages.loft-sleep # Settings → Everyday: `loft-sleep status`
             self'.packages.loft-pointer # scrolling capture → Auto
           ];

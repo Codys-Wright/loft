@@ -6,7 +6,7 @@ Rectangle {
     id: pill
     required property real room
     readonly property var info: Hermes.snapshot
-    readonly property bool active: info.state !== "idle" || !!info.mic || !!Hermes.reply
+    readonly property bool active: info.state !== "idle" || !!info.mic || !!Hermes.detail
     readonly property string label: Hermes.modes.find(m => m.value === Hermes.mode)?.label ?? "Off"
     width: Math.min(Math.max(0, room), active ? 440 : 186)
     height: 24
@@ -41,6 +41,7 @@ Rectangle {
         anchors.rightMargin: 8
         spacing: 5
         Action {
+            visible: Hermes.online
             text: pill.label
             onActivated: Hermes.setMode(Hermes.modes[(Hermes.modes.findIndex(m => m.value === Hermes.mode) + 1) % Hermes.modes.length].value)
         }
@@ -50,15 +51,15 @@ Rectangle {
             text: {
                 const s = pill.info;
                 const state = s.state === "idle" ? "Hermes" : s.state;
-                const detail = s.state === "idle" ? Hermes.reply : (s.text || Hermes.reply);
-                return state + (detail ? " · " + detail : "");
+                return state + (Hermes.detail ? " · " + Hermes.detail : "");
             }
             onActivated: if (pill.info.thread) Hermes.send("open")
         }
         Action {
-            text: Hermes.muted ? "Muted" : pill.info.mic ? "● LIVE" : "Mic"
+            visible: Hermes.online
+            text: pill.info.mic ? "● LIVE" : Hermes.muted ? "Muted" : "Mic"
             color: pill.info.mic ? Theme.ok : Theme.subtext
-            onActivated: AppMenu.setPref("hermesMuted", !Hermes.muted)
+            onActivated: Hermes.send("mute", !Hermes.muted)
         }
         Action {
             visible: pill.info.state !== "idle" || !!pill.info.mic

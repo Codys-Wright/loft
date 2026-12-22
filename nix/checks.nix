@@ -84,7 +84,7 @@
       loft = lib.getExe self'.packages.loft;
       builtin = self'.packages.loft-themes-builtin;
       fixture = ../tests/fixtures/glassless;
-      python = pkgs.python3.withPackages (ps: [ ps.jsonschema ps.aiohttp ]);
+      python = pkgs.python3.withPackages (ps: [ ps.jsonschema ]);
       testSrc = lib.fileset.toSource {
         root = ../.;
         fileset = lib.fileset.unions [
@@ -201,6 +201,11 @@
 
         spicetify-live = check "spicetify-live" [ pkgs.nodejs-slim ] ''
           node ${../tests/spicetify-live.test.js} ${../spicetify/loft-live.js}
+          touch $out
+        '';
+
+        hermes-protocol = check "hermes-protocol" [ pkgs.nodejs-slim ] ''
+          node ${../tests/hermes.test.js} ${../src/services/hermes.js}
           touch $out
         '';
 

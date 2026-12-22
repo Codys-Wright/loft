@@ -47,14 +47,14 @@ ColumnLayout {
         PageHeader { title: "Hermes" }
         SettingsRow {
             label: "Show voice pill"
-            hint: "Click the mode to switch, Mic to mute Hermes only, or the reply to open its thread."
+            hint: Hermes.enabled && !Hermes.online ? "Desktop offline. Enable local voice sharing in a compatible Hermes Desktop build." : "Mirrors the Desktop call. Click Mic to mute Hermes only, or the reply to open its thread."
             SettingsSwitch {
                 checked: Hermes.enabled
                 onToggled: on => AppMenu.setPref("hermesEnabled", on)
             }
         }
         SettingsRow {
-            visible: Hermes.enabled
+            visible: Hermes.online
             label: "Microphone"
             hint: "Hold to talk, double-tap for conversation, tap again to leave. Wake listens for a phrase."
             SettingsSegmented {
@@ -73,11 +73,12 @@ ColumnLayout {
             }
         }
         SettingsRow {
-            visible: Hermes.enabled
+            visible: Hermes.online
             label: "Speak replies"
+            hint: "Controlled and saved by Hermes Desktop."
             SettingsSwitch {
                 checked: Hermes.voice
-                onToggled: on => AppMenu.setPref("hermesVoice", on)
+                onToggled: on => Hermes.send("voice", on)
             }
         }
         SettingsRow {
