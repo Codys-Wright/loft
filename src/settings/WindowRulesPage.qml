@@ -6,8 +6,8 @@ import qs.services
 
 // Settings → Window Rules: translucent windows (every app window frosted,
 // the focused one too, with separate focused / unfocused opacity), the apps
-// kept opaque, and per-app niri window rules (open floating / maximized /
-// full screen, width, square corners, hidden from screen capture, Assign To).
+// kept opaque, and per-app niri window rules (open maximized /
+// full screen, square corners, hidden from screen capture, Assign To).
 //
 // Read-only: the window-rules in the niri config — Loft's base.kdl, the
 // theme's fragment and the user's own files, with file:line — per app and
@@ -500,15 +500,6 @@ ColumnLayout {
                     }
 
                     SettingsRow {
-                        // KWin: every window floats.
-                        visible: !WindowRules.kwin
-                        label: "Open floating"
-                        SettingsSwitch {
-                            checked: appRow.rec["open-floating"] === true
-                            onToggled: on => WindowRules.setField(appRow.app, "open-floating", on ? true : null)
-                        }
-                    }
-                    SettingsRow {
                         label: "Open maximized"
                         SettingsSwitch {
                             checked: appRow.rec["open-maximized"] === true
@@ -520,16 +511,6 @@ ColumnLayout {
                         SettingsSwitch {
                             checked: appRow.rec["open-fullscreen"] === true
                             onToggled: on => WindowRules.setField(appRow.app, "open-fullscreen", on ? true : null)
-                        }
-                    }
-                    SettingsRow {
-                        visible: !WindowRules.kwin
-                        label: "Column width"
-                        hint: "When it opens tiled"
-                        SettingsSelect {
-                            options: [{ value: 0, label: "Default" }, { value: 0.3333, label: "One third" }, { value: 0.5, label: "Half" }, { value: 0.6667, label: "Two thirds" }, { value: 1, label: "Full width" }]
-                            current: appRow.rec["default-column-width"] ?? 0
-                            onActivated: v => WindowRules.setField(appRow.app, "default-column-width", v === 0 ? null : v)
                         }
                     }
                     // ── Where it opens (docs/KWIN.md §4.17) ──────────────

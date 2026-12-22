@@ -242,7 +242,7 @@ ColumnLayout {
             title: "Arrange windows"
         }
         Note {
-            text: "The app menu and the dock's right-click menu have Arrange ▸; Mod+Ctrl+A opens it as a palette at the focused window (arrow keys, Enter). Floating windows snap to halves, thirds, two thirds, quarters, fill and center. Tiled windows sit in niri's scrolling columns, so there it sets the column width (⅓ ½ ⅔ full), window height, centers, joins or splits columns — or floats and snaps the window."
+            text: "The app menu and the dock's right-click menu have Arrange ▸; Mod+Ctrl+A opens it as a palette at the focused window (arrow keys, Enter). Windows snap to halves, thirds, two thirds, quarters, fill and center."
         }
     }
 

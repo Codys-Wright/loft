@@ -37,7 +37,6 @@ ColumnLayout {
         // KWin's animation speed and effects (KdeMotion, docs/KWIN.md §4.21).
         SettingsNavRow {
             page: "layout"
-            summary: "Animation speed and KWin's effects"
             value: overview.kdeSpeed
         }
         SettingsNavRow {

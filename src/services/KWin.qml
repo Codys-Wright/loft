@@ -42,8 +42,6 @@ Singleton {
 
     // What KWin offers, for Compositor.capabilities (menus hide the rest).
     readonly property var capabilities: ({
-            columns: false,
-            floating: false,
             minimize: true,
             overview: true,
             // loft-kwin shot (KWin's ScreenShot2).
@@ -278,13 +276,6 @@ Singleton {
             moveWindowToOutput(w.id, outputs[(outputs.indexOf(here) + 1) % outputs.length]);
     }
 
-    // KWin windows all float; there's no tiling to toggle (capabilities.floating).
-    function toggleFloating(id) {
-    }
-
-    function setFloating(id, floating) {
-    }
-
     function setMinimized(id, minimized) {
         windowCmd("setMinimized", id, { value: minimized });
     }
@@ -307,9 +298,6 @@ Singleton {
 
     function setWindowHeightPercent(id, percent) {
         windowCmd("geometryPercent", id, { height: percent });
-    }
-
-    function resetWindowHeight(id) {
     }
 
     function moveFloatingWindowPercent(id, x, y) {
@@ -390,27 +378,6 @@ Singleton {
     // Put a window on these activities ([] = all); follow: switch there too.
     function setWindowActivities(id, activities, follow) {
         windowCmd("setWindowActivities", id, { activities: activities, follow: follow === true });
-    }
-
-    // Scrolling-layout columns: niri only (capabilities.columns).
-    function maximizeColumn(id) {
-        if (id !== undefined && id !== null)
-            maximizeToEdges(id);
-    }
-
-    function setColumnWidthPercent(id, percent) {
-    }
-
-    function expandColumn(id) {
-    }
-
-    function centerVisibleColumns(id) {
-    }
-
-    function expelWindowFromColumn(id) {
-    }
-
-    function consumeOrExpelWindowLeft(id) {
     }
 
     Component.onCompleted: if (wanted)

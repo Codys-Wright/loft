@@ -280,7 +280,7 @@ ColumnLayout {
         }
         SettingsRow {
             label: "Window commands"
-            hint: "Float / Tile, Full Screen, Maximize Column, Center"
+            hint: "Full Screen, Zoom, Center, Arrange"
             SettingsSwitch {
                 checked: AppMenu.pref("windowCommands")
                 onToggled: on => AppMenu.setPref("windowCommands", on)

@@ -136,14 +136,13 @@ Scope {
     IpcHandler {
         target: "arrange"
 
-        // The palette: the Arrange menu at the focused window (floating:
-        // its centre; tiled: niri reports no position → the display's centre).
+        // The palette: the Arrange menu at the focused window's centre.
         function open(): void {
             if (!Shortcuts.skip("Arrange"))
                 root.openPalette();
         }
-        // A preset by name on the focused window (Arrange.floatPresets,
-        // columnPresets, or center, fullscreen, maximizeColumn, …).
+        // A preset by name on the focused window (Arrange.presets,
+        // or center, fullscreen, maximizeEdges).
         function apply(name: string): bool {
             return Arrange.apply(name, null);
         }
@@ -163,7 +162,7 @@ Scope {
         let y = screen.height / 2;
         const pos = w.layout?.tile_pos_in_workspace_view;
         const size = w.layout?.tile_size;
-        if (w.is_floating && pos && size) {
+        if (pos && size) {
             x = pos[0] + size[0] / 2;
             y = pos[1] + size[1] / 2;
         }

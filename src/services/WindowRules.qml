@@ -14,8 +14,8 @@ import qs.services
 //   defaults  the built-in "keep opaque" list (video, games, REAPER, OBS,
 //             Resolve, Blender, GIMP, Krita, image viewers …), each on/off
 //   rules     the user's per-app records: { glass: opaque|custom|native,
-//             opacity, opacity-unfocused, blur, open-floating, open-maximized,
-//             open-fullscreen, default-column-width, square-corners,
+//             opacity, opacity-unfocused, blur, open-maximized,
+//             open-fullscreen, square-corners,
 //             block-out-from, open-on-workspace, open-on-output,
 //             where it opens: open-on-activity, open-on-desktop, open-size,
 //             open-position, keep-above, follow, match-title, exclude-title,
@@ -208,14 +208,10 @@ Singleton {
             out.push("No blur");
         else if (r.blur === true)
             out.push("Blur");
-        if (r["open-floating"] === true)
-            out.push("Floating");
         if (r["open-maximized"] === true)
             out.push("Maximized");
         if (r["open-fullscreen"] === true)
             out.push("Full screen");
-        if (r["default-column-width"])
-            out.push(`${Math.round(r["default-column-width"] * 100)}% wide`);
         if (r["square-corners"])
             out.push("Square corners");
         if (r["block-out-from"])
@@ -324,11 +320,9 @@ Singleton {
         const id = niriId(appId);
         const opaque = isOpaque(id);
         const blur = blurOn(id);
-        const floating = rule(id)["open-floating"] === true;
         return [
             { key: "wr-opaque", label: "Keep Opaque", enabled: true, toggle: "check", checked: opaque, run: () => root.setOpaque(id, !opaque) },
             { key: "wr-blur", label: "Blur Behind Window", enabled: true, toggle: "check", checked: blur, run: () => root.setBlur(id, !blur) },
-            { key: "wr-float", label: "Always Open Floating", enabled: true, toggle: "check", checked: floating, run: () => root.setField(id, "open-floating", floating ? null : true) },
             { key: "s-wr", separator: true, label: "", enabled: true },
             { key: "wr-glass", label: "Translucent Windows", enabled: true, toggle: "check", checked: root.enabled, run: () => root.setGlass({ enabled: !root.enabled }) },
             { key: "wr-open", label: "Window Rules…", enabled: true, run: () => root.openSettings(id) },

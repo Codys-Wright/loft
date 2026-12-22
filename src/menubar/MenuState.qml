@@ -576,15 +576,8 @@ Singleton {
 
         if (AppMenu.pref("windowCommands")) {
             items.push(sep("s-window"));
-            if (Compositor.capabilities.floating)
-                items.push({ key: "float", label: w.is_floating ? "Tile Window" : "Float Window", enabled: true, shortcut: niriShortcut("toggle-window-floating"), run: () => Compositor.toggleFloating(w.id) });
             items.push({ key: "fullscreen", label: "Toggle Full Screen", enabled: true, shortcut: niriShortcut("fullscreen-window"), run: () => Compositor.toggleFullscreen(w.id) });
-            if (Compositor.capabilities.columns)
-                items.push({ key: "maximize", label: "Maximize Column", enabled: !w.is_floating, shortcut: niriShortcut("maximize-column"), run: () => {
-                        Compositor.maximizeColumn(w.id);
-                    } });
-            else
-                items.push({ key: "maximize", label: "Zoom", enabled: true, run: () => Compositor.maximizeToEdges(w.id) });
+            items.push({ key: "maximize", label: "Zoom", enabled: true, run: () => Compositor.maximizeToEdges(w.id) });
             items.push({ key: "center", label: "Center", enabled: true, shortcut: niriShortcut("center-column"), run: () => Compositor.centerWindow(w.id) });
             if (Features.on("arrange"))
                 items.push({ key: "arrange", label: "Arrange", enabled: true, submenu: true, children: Arrange.items(w) });
@@ -844,8 +837,7 @@ Singleton {
     // macOS 26's green-button menu: the tiling choices first, as rows of
     // tile icons (Move & Resize: halves and quarters; Fill & Arrange: fill,
     // center, and this window with the others on its workspace), then full
-    // screen and zoom, then moving. niri's tiled windows keep their column
-    // choices under Column ▸ (the tiles float them).
+    // screen and zoom, then moving.
     function trafficLightItems(w) {
         if (!w)
             return [];
@@ -855,18 +847,9 @@ Singleton {
             items.push(sep("s-tiles"));
         }
         items.push({ key: "fullscreen", label: "Enter Full Screen", enabled: true, shortcut: niriShortcut("fullscreen-window"), run: () => Compositor.toggleFullscreen(w.id) });
-        if (Compositor.capabilities.columns)
-            items.push({ key: "maximize", label: "Maximize Column", enabled: !w.is_floating, shortcut: niriShortcut("maximize-column"), run: () => {
-                    Compositor.maximizeColumn(w.id);
-                } });
-        else
-            items.push({ key: "maximize", label: "Zoom", enabled: true, run: () => Compositor.maximizeToEdges(w.id) });
-        if (Compositor.capabilities.floating)
-            items.push({ key: "float", label: w.is_floating ? "Tile Window" : "Float Window", enabled: true, shortcut: niriShortcut("toggle-window-floating"), run: () => Compositor.toggleFloating(w.id) });
+        items.push({ key: "maximize", label: "Zoom", enabled: true, run: () => Compositor.maximizeToEdges(w.id) });
         if (!Features.on("arrange"))
             items.push({ key: "center", label: "Center", enabled: true, shortcut: niriShortcut("center-column"), run: () => Compositor.centerWindow(w.id) });
-        if (Features.on("arrange") && Compositor.capabilities.columns && !w.is_floating)
-            items.push({ key: "arrange", label: "Column", enabled: true, submenu: true, children: Arrange.items(w) });
         items.push(sep("s-move"));
         const displays = displayItems(w);
         items.push({ key: "display", label: "Move to Display", enabled: displays.length > 0, submenu: displays.length > 0, children: displays });

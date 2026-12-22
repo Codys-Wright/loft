@@ -32,7 +32,7 @@ Singleton {
     readonly property string backend: session === "kwin" ? "kwin" : ""
     readonly property var impl: KWin
 
-    // What the backend can do: { columns, floating, minimize, overview,
+    // What the backend can do: { minimize, overview,
     // windowScreenshot, windowThumbnails, windowRecording, workspaceNames,
     // perOutputWorkspaces, titleBarEvents, serverDecorations,
     // spaces, sessionLock }. Menus hide what's off;
@@ -174,15 +174,6 @@ Singleton {
         impl.moveFocusedWindowToNextOutput();
     }
 
-    // capabilities.floating
-    function toggleFloating(id) {
-        impl.toggleFloating(id);
-    }
-
-    function setFloating(id, floating) {
-        impl.setFloating(id, floating);
-    }
-
     // capabilities.minimize
     function setMinimized(id, minimized) {
         impl.setMinimized(id, minimized);
@@ -207,10 +198,6 @@ Singleton {
 
     function setWindowHeightPercent(id, percent) {
         impl.setWindowHeightPercent(id, percent);
-    }
-
-    function resetWindowHeight(id) {
-        impl.resetWindowHeight(id);
     }
 
     function moveFloatingWindowPercent(id, x, y) {
@@ -265,31 +252,5 @@ Singleton {
     // KWin: move a window to these activities ([] = all); follow switches too.
     function setWindowActivities(id, activities, follow) {
         KWin.setWindowActivities(id, activities, follow);
-    }
-
-    // ── Actions: scrolling-layout columns (capabilities.columns) ─────────
-    // These act on the focused column; given a window id, it's focused first.
-    function maximizeColumn(id) {
-        impl.maximizeColumn(id);
-    }
-
-    function setColumnWidthPercent(id, percent) {
-        impl.setColumnWidthPercent(id, percent);
-    }
-
-    function expandColumn(id) {
-        impl.expandColumn(id);
-    }
-
-    function centerVisibleColumns(id) {
-        impl.centerVisibleColumns(id);
-    }
-
-    function expelWindowFromColumn(id) {
-        impl.expelWindowFromColumn(id);
-    }
-
-    function consumeOrExpelWindowLeft(id) {
-        impl.consumeOrExpelWindowLeft(id);
     }
 }

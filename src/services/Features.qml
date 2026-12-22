@@ -53,7 +53,7 @@ Singleton {
         { id: "camera", label: "Camera mirror", icon: "󰄀", group: "Capture", description: "A floating round camera preview + an island page" },
         { id: "keepAwake", label: "Keep Awake", icon: "󰅶", group: "Display", page: "EverydayPage.qml", description: "Keep the screen on for a while, or while an app is open, on power or with a display connected" },
         { id: "cleaningMode", label: "Cleaning Mode", icon: "󰃢", group: "Everyday", page: "EverydayPage.qml", description: "Lock keyboard and mouse while you wipe them; hold Esc to leave" },
-        { id: "arrange", label: "Arrange windows", icon: "󰕴", group: "Windows", page: "EverydayPage.qml", description: "Halves, thirds, column widths and more from the app menu, the dock or ⌘⌃A" },
+        { id: "arrange", label: "Arrange windows", icon: "󰕴", group: "Windows", page: "EverydayPage.qml", description: "Halves, thirds, quarters and more from the app menu, the dock or ⌘⌃A" },
         { id: "quitOnClose", label: "Quit on close", icon: "󰗼", group: "Windows", page: "EverydayPage.qml", description: "Quit chosen apps when their last window closes" },
         { id: "quitProtection", label: "Quit protection", icon: "󰌾", group: "Windows", page: "EverydayPage.qml", description: "Hold ⌘Q to quit chosen apps, so a slip doesn't close them" },
         // Utilities window (src/utilities/): one page per module.
