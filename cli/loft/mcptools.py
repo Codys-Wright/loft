@@ -45,7 +45,8 @@ INSTRUCTIONS = (
 
 # Quickshell IPC the agent may call: target → functions. Left out on purpose:
 # lock, systemmenu (restart / shut down / log out), quit, phone (calls, SMS),
-# action (arbitrary Everyday actions), cleaning (blocks input), clipboard
+# action (arbitrary Everyday actions), cleaning (blocks input), idle
+# sleep / hibernate, clipboard
 # (contents, wipe), camera, capture, recorder, mic, audio, pwclock (live
 # audio routing), and `enter` in the bar menus (it activates the item under
 # the cursor: Lock Screen, Wi-Fi off …).
@@ -68,7 +69,7 @@ SHELL_ALLOW: dict[str, frozenset[str]] = {
         "fullscreen": "status reveal conceal",
         "island": "toggle close next prev page media system usage notifications live calendar timers "
         "controls ai scratchpad flash",
-        "idle": "status saver displaysOff sleep hibernate powerKey lidClosed lidOpened",
+        "idle": "status saver",
         "keepawake": "on off toggle minutes status",
         "library": "refresh summary",
         "media": "status",

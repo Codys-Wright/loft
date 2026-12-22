@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Io
 import qs.components
 import qs.services
@@ -61,16 +62,21 @@ ColumnLayout {
             sleep: "Sleep"
         })
 
+    // A step's time; dimming left to KDE shows KDE's.
+    function secs(step, power) {
+        return step === "dim" ? Idle.dimAfter(power) : page.cfg.seconds(step, power);
+    }
+
     // "Dim 2 min → Screen saver 5 min → Lock 6 min → …" for a power source.
     function timeline(power) {
-        const on = page.cfg.steps.map(s => ({ step: s, secs: page.cfg.seconds(s, power) })).filter(x => x.secs > 0);
+        const on = page.cfg.steps.map(s => ({ step: s, secs: page.secs(s, power) })).filter(x => x.secs > 0);
         on.sort((a, b) => a.secs - b.secs);
         return on.length === 0 ? "Nothing happens while idle" : on.map(x => `${page.names[x.step]} ${page.fmt(x.secs)}`).join("  →  ");
     }
 
     // A step that a lock or sleep before it makes pointless.
     function warning(step, power) {
-        const secs = page.cfg.seconds(step, power);
+        const secs = page.secs(step, power);
         if (secs <= 0)
             return "";
         const lock = page.cfg.seconds("lock", power), off = page.cfg.seconds("displayOff", power), sleep = page.cfg.seconds("sleep", power);
@@ -81,6 +87,19 @@ ColumnLayout {
         if (step !== "sleep" && sleep > 0 && sleep <= secs)
             return "Comes after sleep";
         return "";
+    }
+
+    function stepValue(step, power) {
+        return step === "dim" ? page.cfg.idle.dim[power] ?? -1 : page.cfg.seconds(step, power);
+    }
+    function stepOptions(step, power) {
+        const l = page.optionsFor(step, page.stepValue(step, power));
+        return step === "dim" ? [page.kdeOption(-1, page.stepValue(step, power), page.fmt(page.secs(step, power)))].concat(l) : l;
+    }
+    // "KDE's setting": leave it to System Settings. Its value shows while
+    // that is the choice (else KDE's file holds Loft's).
+    function kdeOption(value, current, now) {
+        return { value: value, label: current === value ? `KDE's (${now})` : "KDE's setting" };
     }
 
     // One row per step: label, then a select per power source.
@@ -95,15 +114,15 @@ ColumnLayout {
 
         SettingsSelect {
             implicitWidth: 120
-            options: page.optionsFor(sr.step, page.cfg.seconds(sr.step, "ac"))
-            current: page.cfg.seconds(sr.step, "ac")
+            options: page.stepOptions(sr.step, "ac")
+            current: page.stepValue(sr.step, "ac")
             onActivated: v => page.cfg.setSeconds(sr.step, "ac", v)
         }
         SettingsSelect {
             visible: Idle.hasBattery
             implicitWidth: 120
-            options: page.optionsFor(sr.step, page.cfg.seconds(sr.step, "battery"))
-            current: page.cfg.seconds(sr.step, "battery")
+            options: page.stepOptions(sr.step, "battery")
+            current: page.stepValue(sr.step, "battery")
             onActivated: v => page.cfg.setSeconds(sr.step, "battery", v)
         }
     }
@@ -126,10 +145,9 @@ ColumnLayout {
         Note {
             text: (Idle.hasBattery ? `On power: ${page.timeline("ac")}\nOn battery: ${page.timeline("battery")}` : page.timeline("ac")) + (KeepAwake.active ? `\nPaused now: Keep Awake (${KeepAwake.status.toLowerCase()}).` : "")
         }
-        // Under KWin, Plasma's locker and PowerDevil do the lock, displays
-        // off and sleep with these times (Idle.qml, cli/loft/kdeidle.py).
+        // Plasma's locker and PowerDevil do all but the screen saver with
+        // these times (Idle.qml, cli/loft/kdeidle.py).
         Note {
-            visible: Idle.kde
             text: {
                 const k = Idle.kdeValues;
                 if (!k)
@@ -165,7 +183,7 @@ ColumnLayout {
 
         StepRow {
             step: "dim"
-            what: "Darken the screens a little first: a warning that moving the mouse cancels"
+            what: "Darken the screens first: a warning that moving the mouse cancels"
         }
         StepRow {
             step: "screenSaver"
@@ -173,7 +191,7 @@ ColumnLayout {
         }
         StepRow {
             step: "lock"
-            what: "Ask for the password. Always locks before sleep too"
+            what: "Ask for the password"
         }
         StepRow {
             step: "displayOff"
@@ -211,21 +229,19 @@ ColumnLayout {
         }
         SettingsRow {
             label: "Lock before sleep"
-            hint: Idle.kde ? "Plasma's locker locks as the system suspends or hibernates" : "Always: the screen is locked before the system suspends or hibernates"
+            hint: "Plasma's locker locks as the system suspends or hibernates"
             SettingsSwitch {
-                visible: Idle.kde
                 checked: Settings.idle.lockOnResume
                 onToggled: on => Idle.set("lockOnResume", on)
             }
         }
         SettingsRow {
-            visible: Idle.kde
             label: "Unlock without password for"
             hint: "Right after an idle lock, a key or a move unlocks"
             SettingsSelect {
                 options: [0, 5, 10, 30, 60].map(x => ({ value: x, label: x === 0 ? "No grace" : `${x} s` }))
                 // -1 = not set here: what `loft idle` resolved (Nix / Loft's 5 s).
-                current: Settings.idle.lockGrace >= 0 ? Settings.idle.lockGrace : (Idle.kdeStatus?.settings?.lockGrace ?? 5)
+                current: Settings.idle.lockGrace >= 0 ? Settings.idle.lockGrace : (Idle.effective?.lockGrace ?? 5)
                 onActivated: v => Idle.set("lockGrace", v)
             }
         }
@@ -250,6 +266,7 @@ ColumnLayout {
         objectName: "sleep"
         onVisibleChanged: if (visible) {
             Idle.refresh();
+            Idle.probe();
             SystemInfo.refresh();
             btCard.refresh();
         }
@@ -260,18 +277,19 @@ ColumnLayout {
             { value: "hybrid-sleep", label: "Hybrid sleep", hint: "Suspends, with memory also saved to disk in case the power goes" },
             { value: "suspend-then-hibernate", label: "Suspend, then hibernate", hint: "Suspends, then hibernates after a while (HibernateDelaySec in systemd's sleep.conf)" }
         ]
-        readonly property var available: modes.filter(m => Idle.canDo(m.value) || m.value === page.cfg.sleepMode)
-        readonly property var current: modes.find(m => m.value === page.cfg.sleepMode) ?? modes[0]
+        readonly property var available: modes.filter(m => Idle.canDo(m.value) || m.value === Idle.sleepMode)
+        readonly property var current: modes.find(m => m.value === Idle.sleepMode) ?? modes[0]
 
         PageHeader {
             title: "Sleep"
         }
         SettingsRow {
             label: "Sleep mode"
-            hint: sleepCard.current.hint + (Idle.canDo(page.cfg.sleepMode) ? "" : " — this computer says it can't") + ". Used by idle sleep, Sleep in the menu and Spotlight, the power button and the lid"
-            hintColor: Idle.canDo(page.cfg.sleepMode) ? Theme.subtext : Theme.warn
+            hint: sleepCard.current.hint + (Idle.canDo(Idle.sleepMode) ? "" : " — this computer says it can't") + ". Used by idle sleep and by Sleep in the menu and Spotlight" + (page.cfg.sleepMode === "" ? "" : page.cfg.sleepMode === "hibernate" ? "; the power button, lid and critical battery hibernate only when set to Hibernate" : ", and wherever PowerDevil is set to Sleep: the power button, the lid, the critical battery")
+            hintColor: Idle.canDo(Idle.sleepMode) ? Theme.subtext : Theme.warn
             SettingsSelect {
-                options: sleepCard.available.map(m => ({ value: m.value, label: m.label }))
+                implicitWidth: 220
+                options: [page.kdeOption("", page.cfg.sleepMode, sleepCard.current.label)].concat(sleepCard.available.map(m => ({ value: m.value, label: m.label })))
                 current: page.cfg.sleepMode
                 onActivated: v => page.cfg.sleepMode = v
             }
@@ -340,107 +358,20 @@ ColumnLayout {
         }
     }
 
-    // ── Power button and lid
+    // ── Power button and lid: PowerDevil's, set in System Settings
     SettingsCard {
-        id: buttonsCard
         objectName: "buttons"
-
-        readonly property var actionNames: ({
-                "ignore": "Nothing",
-                "nothing": "Nothing",
-                "poweroff": "Shut down",
-                "reboot": "Restart",
-                "halt": "Halt",
-                "kexec": "Restart (kexec)",
-                "suspend": "Suspend",
-                "hibernate": "Hibernate",
-                "hybrid-sleep": "Hybrid sleep",
-                "suspend-then-hibernate": "Suspend, then hibernate",
-                "lock": "Lock",
-                "sleep": "Sleep",
-                "displayOff": "Turn the display off",
-                "ask": "Ask (Shut Down dialog)",
-                "factory-reset": "Factory reset"
-            })
-        function name(v) {
-            return v ? (actionNames[v] ?? v) : "…";
-        }
-
-        readonly property var powerOptions: [
-            { value: "sleep", label: "Sleep" },
-            { value: "hibernate", label: "Hibernate" },
-            { value: "lock", label: "Lock" },
-            { value: "displayOff", label: "Turn display off" },
-            { value: "ask", label: "Ask" },
-            { value: "poweroff", label: "Shut down" },
-            { value: "nothing", label: "Nothing" },
-            { value: "system", label: "System default" }
-        ].filter(o => o.value !== "hibernate" || Idle.canDo("hibernate"))
-
-        function lidOptions(context) {
-            const sys = name(Idle.logindLid(context));
-            return [
-                { value: "system", label: `System (${sys})` },
-                { value: "sleep", label: "Sleep" },
-                { value: "hibernate", label: "Hibernate" },
-                { value: "lock", label: "Lock" },
-                { value: "displayOff", label: "Turn display off" },
-                { value: "nothing", label: "Nothing" }
-            ].filter(o => o.value !== "hibernate" || Idle.canDo("hibernate"));
-        }
 
         PageHeader {
             title: "Power button & lid"
         }
-        Note {
-            visible: Idle.kde
-            text: "In a Plasma session, PowerDevil handles the power button and the lid (System Settings → Power Management)."
-        }
         SettingsRow {
-            visible: !Idle.kde
-            label: "Pressing the power button"
-            hint: page.cfg.powerButton === "system" ? `systemd-logind decides: ${buttonsCard.name(Idle.logind.HandlePowerKey)} (services.logind.settings.Login.HandlePowerKey in NixOS)` : Idle.niriPowerKey ? "Suspends (niri's own power-key handling)" : page.cfg.powerButton === "sleep" ? `Sleeps the chosen way (${sleepCard.current.label.toLowerCase()})` : "Works on the lock screen too"
-            SettingsSelect {
-                options: buttonsCard.powerOptions
-                current: page.cfg.powerButton
-                onActivated: v => page.cfg.powerButton = v
+            label: "Pressing the power button, closing the lid"
+            hint: "PowerDevil handles both; Loft doesn't change them"
+            SettingsButton {
+                text: "Power Management…"
+                onClicked: Quickshell.execDetached(["kcmshell6", "kcm_powerdevilprofilesconfig"])
             }
-        }
-
-        SettingsRow {
-            visible: Idle.hasLid && !Idle.kde
-            label: "Closing the lid on battery"
-            SettingsSelect {
-                implicitWidth: 180
-                options: buttonsCard.lidOptions("battery")
-                current: page.cfg.lid.battery
-                onActivated: v => page.cfg.lid.battery = v
-            }
-        }
-        SettingsRow {
-            visible: Idle.hasLid && !Idle.kde
-            label: "Closing the lid on power"
-            SettingsSelect {
-                implicitWidth: 180
-                options: buttonsCard.lidOptions("ac")
-                current: page.cfg.lid.ac
-                onActivated: v => page.cfg.lid.ac = v
-            }
-        }
-        SettingsRow {
-            visible: Idle.hasLid && !Idle.kde
-            label: "Closing the lid with a display connected"
-            hint: "An external display counts as docked"
-            SettingsSelect {
-                implicitWidth: 180
-                options: buttonsCard.lidOptions("docked")
-                current: page.cfg.lid.docked
-                onActivated: v => page.cfg.lid.docked = v
-            }
-        }
-        Note {
-            visible: !Idle.kde
-            text: (Idle.inhibitError ? `systemd-logind refused the inhibitor (${Idle.inhibitError}), so it may act on the key or lid as well. ` : "") + (Idle.hasLid ? "\"System\" leaves the lid to systemd-logind. Any other choice is done by Loft while it runs (logind is told to stand back); if the shell isn't running, logind's own settings apply." : "No lid on this computer.") + (Idle.devMode ? " Dev session: nothing is inhibited, and sleep / shut down are only logged." : "")
         }
     }
 
@@ -467,16 +398,19 @@ ColumnLayout {
         }
         SettingsRow {
             label: "When the battery is critical"
-            hint: page.cfg.battery.criticalPercent > 0 ? `At ${page.cfg.battery.criticalPercent}% on battery, after a 5 s warning` : "Nothing (the system may still act on its own)"
+            hint: Idle.criticalAction === "none" ? "PowerDevil only warns" : `PowerDevil does it at ${Idle.criticalPercent}% on battery, 60 s after a warning you can cancel`
             SettingsSelect {
-                options: [{ value: "hibernate", label: "Hibernate" }, { value: "sleep", label: "Sleep" }, { value: "poweroff", label: "Shut down" }, { value: "none", label: "Do nothing" }]
+                id: criticalSelect
+                readonly property var actions: [{ value: "hibernate", label: "Hibernate" }, { value: "sleep", label: "Sleep" }, { value: "poweroff", label: "Shut down" }, { value: "none", label: "Do nothing" }]
+                implicitWidth: 180
+                options: [page.kdeOption("", page.cfg.battery.criticalAction, actions.find(a => a.value === Idle.criticalAction)?.label ?? "…")].concat(actions)
                 current: page.cfg.battery.criticalAction
                 onActivated: v => page.cfg.battery.criticalAction = v
             }
             SettingsSelect {
-                implicitWidth: 80
-                enabled: page.cfg.battery.criticalAction !== "none"
-                options: [{ value: 3, label: "3%" }, { value: 5, label: "5%" }, { value: 7, label: "7%" }, { value: 10, label: "10%" }]
+                implicitWidth: 120
+                enabled: Idle.criticalAction !== "none"
+                options: [page.kdeOption(-1, page.cfg.battery.criticalPercent, `${Idle.criticalPercent}%`)].concat([3, 5, 7, 10].map(p => ({ value: p, label: `${p}%` })))
                 current: page.cfg.battery.criticalPercent
                 onActivated: v => page.cfg.battery.criticalPercent = v
             }

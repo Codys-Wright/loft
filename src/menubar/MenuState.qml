@@ -700,8 +700,8 @@ Singleton {
     // It sleeps the way Settings → Lock & Sleep says (Idle.sleepNow: suspend,
     // hibernate, …; only logged in test sessions).
     function askSleep() {
-        if (!SystemInfo.nvidia || LockSleepConfig.sleepMode === "hibernate") {
-            Idle.sleepNow("menu");
+        if (!SystemInfo.nvidia || Idle.sleepMode === "hibernate") {
+            Idle.sleepNow();
             return;
         }
         ask(systemScreen(), {
@@ -709,20 +709,12 @@ Singleton {
             text: "This computer has an NVIDIA GPU and may not wake from sleep.",
             button: "Sleep",
             icon: "󰒲",
-            run: () => Idle.sleepNow("menu")
+            run: () => Idle.sleepNow()
         });
     }
 
     function askHibernate() {
-        Idle.sleepNow("menu", "hibernate");
-    }
-
-    // The power key set to "Ask" (Settings → Lock & Sleep).
-    Connections {
-        target: Idle
-        function onPowerDialogRequested() {
-            root.askPower("shutdown");
-        }
+        Idle.sleepNow("hibernate");
     }
 
     // Log Out: let the shell write what it has pending first (Scratchpad's

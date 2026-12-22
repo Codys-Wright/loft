@@ -13,9 +13,10 @@ import Quickshell.Io
 // battery; 0 = never. The first defaults come from Settings.idle (where
 // Settings → Lock Screen → When Idle kept them before), else from the Nix
 // options programs.loft.idle.lockAfter / .screenOffAfter (through
-// LOFT_IDLE_LOCK_AFTER / LOFT_IDLE_SCREEN_OFF_AFTER, "never" = 0). Under
-// KWin, Idle.qml passes the lock / displays-off / sleep times to Plasma and
-// mirrors them into Settings.idle.
+// LOFT_IDLE_LOCK_AFTER / LOFT_IDLE_SCREEN_OFF_AFTER, "never" = 0). Idle.qml
+// passes everything but the screen saver to Plasma. Dim, the sleep mode and
+// the critical battery start unset (-1 / ""): KDE's own setting applies
+// until one is chosen here.
 Singleton {
     id: root
 
@@ -29,8 +30,6 @@ Singleton {
     readonly property alias sleepMode: cfg.sleepMode
     readonly property alias battery: cfg.battery
     readonly property alias screenSaver: cfg.screenSaver
-    readonly property alias powerButton: cfg.powerButton
-    readonly property alias lid: cfg.lid
     readonly property alias showHibernate: cfg.showHibernate
 
     // A first default: what was set earlier in Settings → Lock Screen
@@ -67,7 +66,12 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onAdapterUpdated: writeAdapter()
+        // Not before the file is read: a first default that follows
+        // Settings.idle as that loads would overwrite it.
+        property bool ready: false
+        onLoaded: ready = true
+        onAdapterUpdated: if (ready)
+            writeAdapter()
         onLoadFailed: error => {
             if (error === FileViewError.FileNotFound)
                 mkdir.running = true;
@@ -77,8 +81,8 @@ Singleton {
             id: cfg
 
             property JsonObject idle: JsonObject {
-                // Darken the screens a little: the warning before what follows.
-                property var dim: ({ ac: 0, battery: 0 })
+                // PowerDevil's dimming; -1 = KDE's setting.
+                property var dim: ({ ac: -1, battery: -1 })
                 property var screenSaver: ({ ac: 0, battery: 0 })
                 property var lock: ({
                         ac: root.seed("lockAfter", "LOFT_IDLE_LOCK_AFTER", 300),
@@ -94,38 +98,19 @@ Singleton {
                     })
             }
 
-            // How the computer sleeps, for the idle step and the critical
-            // battery action: suspend | hibernate | hybrid-sleep |
-            // suspend-then-hibernate (systemctl verbs).
-            property string sleepMode: "suspend"
+            // How the computer sleeps on idle and from the menu: suspend |
+            // hibernate | hybrid-sleep | suspend-then-hibernate (systemctl
+            // verbs), "" = KDE's setting.
+            property string sleepMode: ""
 
             // Hibernate in the system menu (when the computer can).
             property bool showHibernate: true
 
-            // The power key: sleep (the sleep mode above) | hibernate |
-            // lock | displayOff | ask (the Shut Down dialog) | poweroff |
-            // nothing | system (systemd-logind's HandlePowerKey). Plain
-            // sleep with the suspend mode is niri's own handling; anything
-            // else turns that off and the shell's XF86PowerOff bind acts.
-            property string powerButton: "sleep"
-
-            // Closing the lid, on battery / on power / with an external
-            // display: system (systemd-logind's HandleLidSwitch*) | sleep |
-            // hibernate | lock | displayOff | nothing. Anything but
-            // "system" takes the lid over from logind (niri's lid-close
-            // switch event reaches the shell).
-            property JsonObject lid: JsonObject {
-                property string battery: "system"
-                property string ac: "system"
-                property string docked: "system"
-            }
-
+            // PowerDevil's critical battery: at this % (-1 = KDE's setting)
+            // do sleep | hibernate | poweroff | none ("" = KDE's setting).
             property JsonObject battery: JsonObject {
-                // At or below this % on battery, do `criticalAction`
-                // (0 = never): sleep (the sleep mode above) | hibernate |
-                // poweroff | none.
-                property int criticalPercent: 5
-                property string criticalAction: "hibernate"
+                property int criticalPercent: -1
+                property string criticalAction: ""
             }
 
             // The look (Settings → Appearance → Screen Saver).

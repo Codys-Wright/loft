@@ -146,7 +146,7 @@ ShellRoot {
 
     Lock {}
 
-    // Idle dimming and the screen saver (services/Idle.qml).
+    // The screen saver (services/Idle.qml).
     Variants {
         model: Quickshell.screens
         ScreenSaver {}

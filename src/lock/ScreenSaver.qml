@@ -5,12 +5,11 @@ import Quickshell.Services.Mpris
 import qs.services
 import qs.lock.design
 
-// The idle dimming and the screen saver, one overlay per screen
-// (services/Idle.qml decides when; Settings → Appearance → Screen Saver how
-// it looks, LockSleepConfig.screenSaver).
+// The screen saver, one overlay per screen (services/Idle.qml decides when;
+// Settings → Appearance → Screen Saver how it looks,
+// LockSleepConfig.screenSaver).
 //
-// Dimmed, input passes through: moving the mouse just wakes the screen.
-// The screen saver takes the pointer and the keyboard, so the key or click
+// It takes the pointer and the keyboard, so the key or click
 // that ends it doesn't also reach the app underneath. Locking draws the
 // lock above it (a session lock is above every layer), so it hides then.
 PanelWindow {
@@ -21,11 +20,9 @@ PanelWindow {
 
     readonly property var look: LockSleepConfig.screenSaver
     readonly property bool saver: Idle.saverOn
-    readonly property bool dim: Idle.dimmed && !saver && !LockState.locked
-    readonly property bool shown: saver || dim
 
     // Stay mapped while fading out.
-    visible: shown || scrim.opacity > 0 || saverLayer.opacity > 0
+    visible: saver || scrim.opacity > 0 || saverLayer.opacity > 0
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     anchors {
@@ -37,7 +34,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "loft-screensaver"
     WlrLayershell.keyboardFocus: saver ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    // Dimmed: an empty input region, so clicks reach the windows.
+    // Fading out: an empty input region, so clicks reach the windows.
     mask: Region {
         item: root.saver ? content : null
     }
@@ -74,15 +71,15 @@ PanelWindow {
             onWheel: root.wake()
         }
 
-        // The dim, and the screen saver's own darkening.
+        // The black style's background.
         Rectangle {
             id: scrim
             anchors.fill: parent
             color: "black"
-            opacity: root.saver ? (root.look.style === "black" ? 1 : 0) : root.dim ? 0.5 : 0
+            opacity: root.saver && root.look.style === "black" ? 1 : 0
             Behavior on opacity {
                 NumberAnimation {
-                    duration: root.shown ? 1200 : 250
+                    duration: root.saver ? 1200 : 250
                     easing.type: Easing.InOutQuad
                 }
             }
