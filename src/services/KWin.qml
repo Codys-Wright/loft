@@ -7,7 +7,7 @@ import Quickshell.Io
 // Live KWin state + actions: the KWin backend of services/Compositor.qml
 // (docs/KWIN.md §3). `loft-kwin` (crates/loft-kwin) loads the loft-bridge
 // KWin script and relays its snapshots as niri-shaped records, so this file
-// has the same surface as Niri.qml. Only runs in a KWin session.
+// is Compositor's only backend. Only runs in a KWin session.
 Singleton {
     id: root
 
@@ -58,12 +58,13 @@ Singleton {
             // Loft's decoration: right-click / held green → the window
             // menu (windowActionsMenuRequested). Minimize is KWin's own.
             titleBarEvents: true,
-            configReload: false,
             // KWin puts its title bar (Loft's decoration) on the shell's own
             // windows too: WindowChrome leaves out its traffic lights.
             serverDecorations: true,
             // Spaces are KDE Activities, one per Space (Spaces.qml).
             spaces: true,
+            // No ext-session-lock: Plasma's locker locks (Lock.qml).
+            sessionLock: false,
             // Loft's shortcuts report press, repeat and release
             // (shortcutKey; docs/KWIN.md §4.13): the quit guard's hold.
             shortcutKeys: true

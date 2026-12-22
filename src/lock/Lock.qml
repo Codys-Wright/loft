@@ -92,7 +92,7 @@ Scope {
         // KWin has no ext-session-lock: Plasma's locker locks, showing Loft's
         // design (lock/plasma, docs/KWIN.md §4.3). No marker: a restarted
         // shell must not try a session lock KWin will refuse.
-        if (Compositor.backend === "kwin") {
+        if (!Compositor.capabilities.sessionLock) {
             Quickshell.execDetached(["busctl", "--user", "call", "org.freedesktop.ScreenSaver", "/ScreenSaver", "org.freedesktop.ScreenSaver", "Lock"]);
             return;
         }
