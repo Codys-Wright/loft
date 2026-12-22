@@ -11,7 +11,7 @@ import qs.menubar
 // live capture of the window (niri-loft: WindowThumb), else a snapshot
 // where one exists (Previews / WindowThumbs), else the app icon in the
 // window's shape — its title, and where it is (desktop, display, or
-// hidden on the parking workspace). Click a card to focus that window
+// minimized). Click a card to focus that window
 // anywhere (a hidden one comes back first), × closes it, ⋯ or a right-click
 // gives Move to Desktop ▸ / Display ▸ / Hide; middle-click closes too.
 // The dock opens and closes it (Dock.qml): the pointer may travel from the
@@ -196,7 +196,7 @@ PanelWindow {
 
     // Where a window is, in words.
     function where(w) {
-        if (Previews.isParked(w))
+        if (Previews.isHidden(w))
             return "Hidden";
         const ws = Compositor.workspaceMap[w.workspace_id];
         if (!ws)
@@ -228,7 +228,7 @@ PanelWindow {
         id: card
         required property int modelData
         readonly property var win: Compositor.windowMap[modelData] ?? null
-        readonly property bool parked: win ? Previews.isParked(win) : false
+        readonly property bool hidden: win ? Previews.isHidden(win) : false
         readonly property string thumb: Previews.thumb(modelData)
         // A picture to show: the live capture, else the cached snapshot.
         readonly property bool pictured: live.ready || thumb !== ""
@@ -284,7 +284,7 @@ PanelWindow {
                 anchors.centerIn: parent
                 width: card.pictured ? root.thumbW : Math.max(72, card.size[0] * card.fit)
                 height: card.pictured ? root.thumbH : Math.max(48, card.size[1] * card.fit)
-                opacity: card.parked ? 0.55 : 1
+                opacity: card.hidden ? 0.55 : 1
 
                 Rectangle {
                     anchors.fill: parent
@@ -352,7 +352,7 @@ PanelWindow {
 
             // Hidden: a pill on the frame.
             Rectangle {
-                visible: card.parked
+                visible: card.hidden
                 anchors {
                     bottom: parent.bottom
                     bottomMargin: 6

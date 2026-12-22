@@ -4,67 +4,48 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Spaces (docs/SPACES.md): functional desktops across every display.
+// Spaces: the user's KDE Activities, functional desktops across every display
+// (docs/KWIN.md §4.2, docs/SPACES.md).
 //
-// The index comes from `loft-niri space list --json` (the library, else the
-// built-ins). Activation is loft-niri's (`space focus|next|prev`, also what
-// the generated Mod+1…9 binds spawn); the shell never plans it. It derives
-// the active space from niri's events instead: the owner of the main
-// display's active workspace, else of the focused one, else the last one.
-// An activation sends a burst of WorkspaceActivated / WindowFocusChanged
-// events (§3.4), so the active space is only re-derived once niri has been
-// quiet for a moment, and while the shell itself runs an activation
-// (`settling`) not at all.
+// KDE stays the source of truth. The list is kactivitymanagerd's (loft-kwin
+// reads it and sends it again on every change, `Compositor.activityList`), in
+// the order of their KDE "Switch to activity" keys (Meta+1…9, then 0), else
+// KDE's. Settings and `loft spaces` create, rename, re-icon, reorder (= hand
+// those keys to the new order) and remove Activities in KDE itself
+// (editActivity → loft-kwin, manage.rs). Activation is `SetCurrentActivity`,
+// the active space is the current Activity's, and a window moves to a Space
+// by setting its activities.
+//
+// A library document (LoftConfig's `space list --json`) attaches Loft's
+// extras (dock, menu bar, Focus, wallpapers, apps and display roles) to an
+// Activity only when it names it: `"activity": "<id or name>"` (Settings →
+// Spaces links one). Without one the Activity is a plain Space: its name,
+// KDE's icon (as a glyph), no extras. Roles come from KWin's outputs
+// (`space list --displays`).
 //
 // On a change: `activated(space, previous)` → the island banner, and the
 // per-space settings (§5) — dock (DockData.profileFor), menu bar extras
 // (Controls.barShown), the bar (Bar.qml), Do Not Disturb (here). Theme per
 // space is P5: see applyTheme().
 //
-// When the outputs change, `space render` (re-resolves roles → spaces.kdl;
-// a no-op when nothing moved), `space ensure <active>` (puts the active
-// space's workspaces back on their displays, §3.3) and `space gather
-// <active>` (its windows back where the new layout puts them). Only once spaces are in
-// use, i.e. `overrides/spaces.kdl` exists: until then nothing is rendered
-// behind the user's back.
+// Editing (Settings → Spaces, P6): create / patch / delete / capture go
+// through the helper's `space save|patch|delete|capture`, which validate the
+// change against the whole library before writing it.
 //
-// Editing (Settings → Spaces, P6): create / patch / delete / reorder /
-// capture go through `loft-niri space save|patch|delete|reorder|capture`,
-// which validate the change against the whole library before writing it.
-// Afterwards spaces.kdl is re-rendered (once spaces are in use) and the
-// index reloaded.
-//
-// Under KWin (docs/KWIN.md §4.2) the Spaces ARE the user's KDE Activities,
-// and KDE stays the source of truth. The list is kactivitymanagerd's
-// (loft-kwin reads it and sends it again on every change,
-// `Compositor.activityList`), in the order of their KDE "Switch to
-// activity" keys (Meta+1…9, then 0), else KDE's. Settings and `loft spaces`
-// create, rename, re-icon, reorder (= hand those keys to the new order) and
-// remove Activities in KDE itself (editActivity → loft-kwin, manage.rs).
-// A library document attaches Loft's extras (dock, menu bar, Focus,
-// wallpapers, apps and display roles) to an Activity only when it names it:
-// `"activity": "<id or name>"` (Settings → Spaces links one). Without one
-// the Activity is a plain Space: its name, KDE's icon (as a glyph), no
-// extras. Activation is `SetCurrentActivity` (through the bridge), the
-// active space is the current Activity's, a window moves to a Space by
-// setting its activities, and the layout's roles come from KWin's outputs
-// (`space list --displays`). Workspace names, spaces.kdl, render / ensure /
-// gather are niri-only. Spin-up (P3) under KWin (§4.15), for a linked
-// Activity: on its first activation in a session (`startup:
-// first-activate`), on Open and at login (`startup: login`) the shell asks
-// `loft-niri space specs` for its apps on KWin's displays and hands them to
-// loft-kwin (`openSpace`), which starts the missing ones in the Activity,
-// each on its role's display. "New Space from Current Desktop" saves the
-// current Activity's windows as a document linked to it. Close (Settings,
-// `spaces close`) closes the windows of the Activity that are its apps
-// (loft-kwin `closeSpace`, the same matching as Open); the Activity stays.
-// Which Spaces were opened is kept per login session in
+// Spin-up (docs/KWIN.md §4.15), for a linked Activity: on its first
+// activation in a session (`startup: first-activate`), on Open and at login
+// (`startup: login`) the shell asks `space specs` for its apps on KWin's
+// displays and hands them to loft-kwin (`openSpace`), which starts the
+// missing ones in the Activity, each on its role's display. "Save This
+// Activity's Apps" saves the current Activity's windows as a document linked
+// to it. Close (Settings, `spaces close`) closes the windows of the Activity
+// that are its apps (loft-kwin `closeSpace`, the same matching as Open); the
+// Activity stays. Which Spaces were opened is kept per login session in
 // <state>/kwin-spaces.json, so a restarted shell doesn't start them again.
 //
-// A library document made for an Activity (`"niri": false`, or an
-// `activity` link that binds no workspace) is no niri Space: loft-niri
-// leaves it out of `active()` and `spaces` leaves it out here under niri
-// (kdeOnly lists them for Settings).
+// Documents written for niri still load; workspace names bound to a role mean
+// nothing here. `niri: false` marks one made for an Activity (it needs no
+// workspaces to be valid).
 //
 // IPC: spaces focus <id|n> | next | prev | moveWindow <id|n> | list | active
 // | switcher | reload | open <id|n> | close <id|n> | capture <name>.
@@ -72,10 +53,9 @@ Singleton {
     id: root
 
     readonly property string stateDir: Quickshell.env("LOFT_STATE_DIR") || `${Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state"}/loft`
-    readonly property string spacesKdl: `${stateDir}/overrides/spaces.kdl`
-    // Where the space JSON lives (loft-niri's library_dir), for display.
+    // Where the space JSON lives (the helper's library_dir), for display.
     // $LOFT_SPACES_DIR, else <library>/Spaces (the library follows $LOFT_LIBRARY,
-    // like cli/loft/library.py and crates/loft-niri's library_dir()).
+    // like cli/loft/library.py).
     readonly property string libraryDir: {
         const dir = Quickshell.env("LOFT_SPACES_DIR");
         if (dir)
@@ -84,42 +64,36 @@ Singleton {
         return lib === "none" || lib === "off" ? "" : `${lib}/Spaces`;
     }
 
-    // niri: named workspaces (loft-niri); KWin: the KDE Activities.
     readonly property bool enabled: Features.on("spaces") && !!Compositor.capabilities.spaces
-    readonly property bool byActivity: Compositor.backend === "kwin"
-    // KWin: space id → activity id, and back.
+    // Always: the switcher (src/switcher) still asks.
+    readonly property bool byActivity: true
+    // Space id → activity id, and back.
     readonly property var activityOf: {
         const m = {};
-        if (byActivity)
-            for (const s of all)
-                m[s.id] = s.activity;
+        for (const s of all)
+            m[s.id] = s.activity;
         return m;
     }
     function spaceOfActivity(activity) {
         return activity ? (all.find(s => s.activity === activity)?.id ?? "") : "";
     }
 
-    // The library (loft-niri's JSON): { id, name, icon, order, position
-    // (1…9 or null), template, archived, displays: { role: workspace |
-    // "keep" }, doc }. Every space, in order, is that list under niri; under
-    // KWin the Activities (activitySpaces). `spaces` leaves out the archived.
+    // The library's documents: { id, name, icon, template, archived,
+    // displays: { role: … | "keep" }, doc }.
     property var library: []
-    readonly property var all: byActivity ? activitySpaces : library
-    readonly property var spaces: all.filter(s => !s.archived && (byActivity || s.niri !== false))
-    // niri: library documents that are only Loft settings for a KDE
-    // Activity (`niri: false`): not Spaces here, listed in Settings.
-    readonly property var kdeOnly: byActivity ? [] : library.filter(s => !s.archived && s.niri === false)
+    readonly property var all: activitySpaces
+    readonly property var spaces: all.filter(s => !s.archived)
     property var problems: []
     property bool libraryLoaded: false
-    readonly property bool loaded: byActivity ? Compositor.activitiesLoaded : libraryLoaded
+    readonly property bool loaded: Compositor.activitiesLoaded
 
-    // KWin: the library document an Activity's settings come from — one
+    // The library document an Activity's settings come from — one
     // whose `activity` is the Activity's id, or its name (any case).
     function linkedDoc(a) {
         const n = (a.name ?? "").toLowerCase();
         return library.find(s => !s.archived && s.doc?.activity === a.id) ?? library.find(s => !s.archived && typeof s.doc?.activity === "string" && n !== "" && s.doc.activity.toLowerCase() === n) ?? null;
     }
-    // KWin: the icons Settings offers for an Activity — KDE's (freedesktop)
+    // The icons Settings offers for an Activity — KDE's (freedesktop)
     // name, which Plasma shows, and the glyph the bar draws for it.
     readonly property var activityIcons: [
         { kde: "activities", glyph: "󰕰" },
@@ -147,7 +121,7 @@ Singleton {
                 return g;
         return "󰕰";
     }
-    // KWin: one space per Activity, in Loft's order. Linked: the
+    // One space per Activity, in Loft's order. Linked: the
     // document's id, icon and settings; the name is always KDE's.
     readonly property var activitySpaces: Compositor.activityList.map((a, i) => {
         const d = linkedDoc(a);
@@ -169,29 +143,14 @@ Singleton {
         };
     })
     // The live displays with their roles, most specific first:
-    // [{ name, identity, roles }] (empty when niri isn't reachable).
+    // [{ name, identity, roles }] (empty before the library is read).
     property var layout: []
-    // Template ids (`project`, …) for New Space ▸ from a template.
-    property var templates: []
 
-    // workspace name → space id.
-    readonly property var owners: {
-        const m = {};
-        for (const s of spaces)
-            for (const ws of Object.values(s.displays ?? {}))
-                if (ws && ws !== "keep" && m[ws] === undefined)
-                    m[ws] = s.id;
-        return m;
-    }
-
-    // By id, position (⌘N; KWin: the digit of the Activity's key), and
-    // under KWin also by Activity id or name.
+    // By id, position (⌘N, the digit of the Activity's key), Activity id or name.
     function find(key) {
         const k = String(key ?? "");
-        const found = spaces.find(s => s.id === k) ?? spaces.find(s => s.position !== null && s.position !== undefined && String(s.position) === k);
-        if (found || !byActivity)
-            return found ?? null;
-        return spaces.find(s => s.activity === k) ?? spaces.find(s => s.name.toLowerCase() === k.toLowerCase()) ?? null;
+        return spaces.find(s => s.id === k) ?? spaces.find(s => s.position !== null && s.position !== undefined && String(s.position) === k)
+            ?? spaces.find(s => s.activity === k) ?? spaces.find(s => s.name.toLowerCase() === k.toLowerCase()) ?? null;
     }
 
     // A space's badge color (Theme.badgeColor): its own `color`, else one
@@ -210,88 +169,31 @@ Singleton {
         return cycle[Math.max(0, spaces.indexOf(space)) % cycle.length];
     }
 
-    function ownerOf(workspaceName) {
-        return workspaceName ? (owners[workspaceName] ?? "") : "";
-    }
-
-    // The space's workspaces that are on `output` right now (usually one;
-    // several when a display folded into this one, §3.3).
-    function workspacesOf(spaceId, output) {
-        if (byActivity)
-            return [];
-        return Compositor.workspaces.filter(w => w.name && owners[w.name] === spaceId && (output === undefined || w.output === output));
-    }
-
-    // Workspaces of `output` that no space owns (`hidden-*` parking excluded).
-    function unownedOn(output) {
-        if (byActivity)
-            return [];
-        return Compositor.workspacesOn(output).filter(w => !(w.name && owners[w.name] !== undefined) && !(w.name ?? "").startsWith("hidden-"));
-    }
-
-    // The space's windows (on `output`, if given). KWin: the windows of its
+    // The space's windows (on `output`, if given): the windows of its
     // Activity; a window on every Activity belongs to none.
     function windowsOf(spaceId, output) {
-        if (!byActivity) {
-            const ids = workspacesOf(spaceId, output).map(w => w.id);
-            return Compositor.windows.filter(w => ids.includes(w.workspace_id));
-        }
         const a = activityOf[spaceId];
         if (!a)
             return [];
         return Compositor.windows.filter(w => (w.kwin_activities ?? []).includes(a) && (output === undefined || Compositor.workspaceMap[w.workspace_id]?.output === output));
     }
 
-    // The space `output` shows: niri, the owner of its active workspace;
-    // KWin, the active space (an Activity spans every display).
+    // The space `output` shows: the active one (an Activity spans every display).
     function shownOn(output) {
-        if (byActivity)
-            return activeId;
-        return ownerOf(Compositor.workspaces.find(w => w.output === output && w.is_active)?.name);
+        return activeId;
     }
 
     function windowCount(spaceId) {
-        if (byActivity)
-            return windowsOf(spaceId).length;
-        const ids = workspacesOf(spaceId).map(w => w.id);
-        return Compositor.windows.filter(w => ids.includes(w.workspace_id)).length;
+        return windowsOf(spaceId).length;
     }
 
     // ── The active space ────────────────────────────────────────────────
     property alias activeId: persist.activeId
     readonly property var active: find(activeId)
-    // The shell is running an activation; focus/workspace events mid-way
-    // aren't the user's.
-    property bool settling: false
-
     signal activated(var space, var previous)
 
+    // The current Activity's space.
     function derive() {
-        if (!loaded || settling)
-            return;
-        if (byActivity) {
-            deriveActivity();
-            return;
-        }
-        const main = Displays.mainScreen?.name ?? "";
-        const mainWs = Compositor.workspaces.find(w => w.output === main && w.is_active);
-        const id = ownerOf(mainWs?.name) || ownerOf(Compositor.focusedWorkspace?.name) || activeId;
-        if (id === activeId || !find(id))
-            return;
-        const prev = active;
-        activeId = id;
-        // The first space found after a (re)start isn't a switch.
-        if (prev !== null) {
-            activated(active, prev);
-            // Without the island, the on-screen pill says it (Osd.qml).
-            if (!Features.on("island"))
-                Sound.announced(active.icon || "󰕰", active.name);
-        }
-        apply();
-    }
-
-    // KWin: the current Activity's space.
-    function deriveActivity() {
         if (!Compositor.activitiesLoaded)
             return;
         const id = spaceOfActivity(Compositor.currentActivity);
@@ -299,8 +201,10 @@ Singleton {
             return;
         const prev = active;
         activeId = id;
+        // The first space found after a (re)start isn't a switch.
         if (prev !== null && active !== null) {
             activated(active, prev);
+            // Without the island, the on-screen pill says it (Osd.qml).
             if (!Features.on("island"))
                 Sound.announced(active.icon || "󰕰", active.name);
         }
@@ -315,13 +219,10 @@ Singleton {
 
     Connections {
         target: Compositor
-        function onWorkspaceMapChanged() {
-            quiet.restart();
-        }
         function onCurrentActivityChanged() {
             quiet.restart();
         }
-        // KWin: the Activities changed (added, removed, renamed in Plasma,
+        // The Activities changed (added, removed, renamed in Plasma,
         // their keys): the list follows, nothing is written back.
         function onActivityListChanged() {
             quiet.restart();
@@ -331,11 +232,9 @@ Singleton {
                 root.preview();
         }
         function onActivitiesChanged() {
-            if (root.byActivity)
-                Compositor.refreshActivities();
+            Compositor.refreshActivities();
         }
     }
-    onOwnersChanged: quiet.restart()
     onAllChanged: quiet.restart()
 
     // ── Per-space settings (§5) ─────────────────────────────────────────
@@ -351,15 +250,9 @@ Singleton {
     // Apps that break through a space's Do Not Disturb (by app name).
     readonly property var dndAllow: focusPolicy?.dnd ? (focusPolicy.allow ?? []) : []
 
-    // Bar hidden on this output: the active space asks for it (`bar.hidden`)
-    // and the output shows one of its workspaces.
+    // Bar hidden: the active space asks for it (`bar.hidden`), on every display.
     function barHiddenOn(output) {
-        if (!enabled || !active?.doc?.bar?.hidden)
-            return false;
-        if (byActivity)
-            return true;
-        const ws = Compositor.workspaces.find(w => w.output === output && w.is_active);
-        return !!ws && ownerOf(ws.name) === active.id;
+        return enabled && !!active?.doc?.bar?.hidden;
     }
 
     function apply() {
@@ -393,7 +286,7 @@ Singleton {
     }
 
     // P5 (THEME-ARCHITECTURE §3.4): a space's `theme` selects the theme
-    // while it is active, applied after the workspaces switched. The hook
+    // while it is active, applied after the switch. The hook
     // is here; the resolver's `space` layer isn't wired yet.
     function applyTheme() {
         const t = active?.doc?.theme ?? null;
@@ -402,58 +295,14 @@ Singleton {
     }
 
     // ── Actions ─────────────────────────────────────────────────────────
-    property var queue: []
-
-    function run(args) {
-        if (byActivity) {
-            runActivity(args);
-            return;
-        }
-        queue = queue.concat([["loft-niri", "--json", "space"].concat(args)]);
-        if (!runner.running)
-            next();
-    }
-
-    function next() {
-        if (queue.length === 0)
-            return;
-        const cmd = queue[0];
-        queue = queue.slice(1);
-        const activation = ["focus", "next", "prev", "open"].includes(cmd[3]);
-        if (activation) {
-            settling = true;
-            // The first activation in a session also spins the space's
-            // apps up (P3), which can take seconds: the workspaces switch
-            // first, so stop holding the derivation back after a moment.
-            settleCap.restart();
-        }
-        runner.activation = activation;
-        runner.command = cmd;
-        runner.running = true;
-    }
-
     function focus(key) {
         const s = find(key);
         if (s)
-            run(["focus", s.id]);
+            activate(s);
     }
 
-    // KWin: focus / next / prev as Activity switches (loft-niri's order and
-    // wrap-around, plan::step). Asking for the active space does nothing.
-    function runActivity(args) {
-        const list = spaces;
-        let s = null;
-        if (args[0] === "focus")
-            s = find(args[1]);
-        else if (args[0] === "next" || args[0] === "prev") {
-            if (list.length === 0)
-                return;
-            const i = list.findIndex(x => x.id === activeId);
-            const n = list.length;
-            s = list[i < 0 ? (args[0] === "next" ? 0 : n - 1) : (i + (args[0] === "next" ? 1 : n - 1)) % n];
-        }
-        if (!s)
-            return;
+    // Switch to a space's Activity. Asking for the active space does nothing.
+    function activate(s) {
         const a = activityOf[s.id];
         if (!a)
             return;
@@ -464,7 +313,7 @@ Singleton {
             spin(s, false);
     }
 
-    // ── Spin-up under KWin (docs/KWIN.md §4.15) ─────────────────────────
+    // ── Spin-up (docs/KWIN.md §4.15) ────────────────────────────────────
     // Spaces opened in this login session (kept in kwin-spaces.json below,
     // so a shell restart doesn't spin them up again).
     function opened(id) {
@@ -485,12 +334,11 @@ Singleton {
     }
 
     // <state>/kwin-spaces.json: { session, opened: [ids], loginDone } for
-    // this login session (boot id + XDG_SESSION_ID + WAYLAND_DISPLAY), as
-    // loft-niri's runtime.json keeps `opened` per niri session. A shell
+    // this login session (boot id + XDG_SESSION_ID + WAYLAND_DISPLAY). A shell
     // restart reads it back; a new session starts empty.
     property string bootId: ""
     readonly property string sessionKey: bootId === "" ? "" : `${bootId}:${Quickshell.env("XDG_SESSION_ID") || ""}:${Quickshell.env("WAYLAND_DISPLAY") || ""}`
-    readonly property bool sessionReady: !byActivity || (sessionKey !== "" && openedStore.ready)
+    readonly property bool sessionReady: sessionKey !== "" && openedStore.ready
     FileView {
         path: "/proc/sys/kernel/random/boot_id"
         printErrors: false
@@ -499,10 +347,10 @@ Singleton {
     }
     JsonStore {
         id: openedStore
-        path: root.byActivity ? `${root.stateDir}/kwin-spaces.json` : ""
+        path: `${root.stateDir}/kwin-spaces.json`
         fallback: ({})
     }
-    onSessionReadyChanged: if (sessionReady && byActivity) {
+    onSessionReadyChanged: if (sessionReady) {
         const v = openedStore.value ?? {};
         if (v.session === sessionKey) {
             for (const id of v.opened ?? [])
@@ -514,7 +362,7 @@ Singleton {
         loginSpin();
     }
     function saveOpened() {
-        if (!byActivity || !sessionReady)
+        if (!sessionReady)
             return;
         openedStore.save({
             session: sessionKey,
@@ -524,7 +372,7 @@ Singleton {
     }
 
     property var spinQueue: []
-    // `loft-niri space specs` → loft-kwin's openSpace. focus: switch too.
+    // `space specs` → loft-kwin's openSpace. focus: switch too.
     function spin(s, focus) {
         const a = activityOf[s.id];
         if (!a)
@@ -545,23 +393,15 @@ Singleton {
     }
 
     // ── Closing a space ─────────────────────────────────────────────────
-    // niri: `loft-niri space close` (the windows it claimed or started; an
-    // instance's workspaces lose their names). KWin: the windows of the
-    // Activity that are the space's apps, through loft-kwin's closeSpace;
-    // apps with unsaved changes ask first (a normal close), and the
-    // Activity stays. dryRun (KWin): only report which, as `closing`
-    // (Settings' confirmation). Either way its next activation spins its
-    // apps up again.
+    // The windows of the Activity that are the space's apps, through
+    // loft-kwin's closeSpace; apps with unsaved changes ask first (a normal
+    // close), and the Activity stays. dryRun: only report which, as `closing`
+    // (Settings' confirmation). Its next activation spins its apps up again.
     signal closeReport(var report)
     function close(key, dryRun) {
         const s = find(key);
         if (!s)
             return;
-        if (!byActivity) {
-            if (dryRun !== true)
-                run(["close", s.id]);
-            return;
-        }
         const a = activityOf[s.id];
         if (!a || !s.linked) {
             closeReport({ space: s.id, activity: a ?? "", dryRun: dryRun === true, windows: [], notes: s.linked ? [] : [`“${s.name}” has no Loft settings, so no apps of its own`] });
@@ -570,13 +410,11 @@ Singleton {
         enqueueSpecs({ kind: "close", space: s.id, activity: a, dryRun: dryRun === true });
     }
 
-    // ── Which app goes to which display (Settings → Spaces, KWin) ───────
+    // ── Which app goes to which display (Settings → Spaces) ─────────────
     // space id → { apps: [{ app, role, display }], notes } from `space
     // specs --displays`, for the linked Activities. preview() refreshes.
     property var appsBySpace: ({})
     function preview() {
-        if (!byActivity)
-            return;
         for (const s of spaces)
             if (s.linked)
                 enqueueSpecs({ kind: "preview", space: s.id, activity: s.activity });
@@ -587,7 +425,7 @@ Singleton {
         const job = spinQueue[0];
         spinQueue = spinQueue.slice(1);
         specs.job = job;
-        specs.command = ["loft-niri", "--json", "space", "specs", job.space, "--displays", JSON.stringify(Compositor.impl.displays ?? [])];
+        specs.command = [LoftConfig.bin, "--json", "space", "specs", job.space, "--displays", JSON.stringify(Compositor.impl.displays ?? [])];
         specs.running = true;
     }
 
@@ -606,7 +444,7 @@ Singleton {
                 r = JSON.parse(specsOut.text);
             } catch (e) {}
             if (code !== 0 || !r) {
-                root.lastError = specsErr.text.trim().split("\n").pop() || `loft-niri space specs exited with ${code}`;
+                root.lastError = specsErr.text.trim().split("\n").pop() || `${LoftConfig.bin} space specs exited with ${code}`;
                 console.warn(`Spaces: ${root.lastError}`);
             } else if (job.kind === "preview") {
                 const m = Object.assign({}, root.appsBySpace);
@@ -637,7 +475,7 @@ Singleton {
 
     // `startup: login`: opened once the Activities exist, without switching.
     function loginSpin() {
-        if (!byActivity || !enabled || !loaded || !libraryLoaded || !sessionReady || persist.loginDone)
+        if (!enabled || !loaded || !libraryLoaded || !sessionReady || persist.loginDone)
             return;
         persist.loginDone = true;
         saveOpened();
@@ -647,16 +485,11 @@ Singleton {
     }
 
     // Move a window (default: the focused one) to a space, without
-    // following it unless `follow`. niri: loft-niri's move-window (the
-    // focused window only); KWin: the window's activities.
+    // following it unless `follow`. The window's activities are set.
     function moveWindow(key, windowId, follow) {
         const s = find(key);
         if (!s || !enabled)
             return;
-        if (!byActivity) {
-            run(["move-window", s.id]);
-            return;
-        }
         const id = windowId ?? Compositor.focusedWindow?.id;
         const a = activityOf[s.id];
         if (id === undefined || id === null || !a)
@@ -664,48 +497,31 @@ Singleton {
         Compositor.setWindowActivities(id, [a], follow === true);
     }
 
-    // ⌃←/→ (Mod+Ctrl+Left/Right). With Spaces off, niri's workspaces are
-    // the desktops: step those (vertical in niri, so ← is up).
+    // The next (delta > 0) or previous space, wrapping around. With Spaces
+    // off, the virtual desktops.
     function step(delta) {
         if (!enabled) {
             Compositor.focusWorkspaceRelative(delta);
             return;
         }
-        run([delta > 0 ? "next" : "prev"]);
+        const n = spaces.length;
+        if (n === 0)
+            return;
+        const i = spaces.findIndex(x => x.id === activeId);
+        activate(spaces[i < 0 ? (delta > 0 ? 0 : n - 1) : (i + (delta > 0 ? 1 : n - 1)) % n]);
     }
 
-    // `loft-niri space open` (P3): gather + start the space's apps, activate.
-    // KWin: switch to its Activity, find / place / start its apps there.
+    // Switch to its Activity, and find / place / start its apps there.
     function open(key) {
         const s = find(key);
-        if (!s)
-            return;
-        if (byActivity)
+        if (s)
             spin(s, true);
-        else
-            run(["open", s.id]);
     }
 
     property string lastError: ""
 
-    Timer {
-        id: settleCap
-        interval: 1500
-        onTriggered: settle.restart()
-    }
-
-    // `notes` of an activation's report ("Couldn't find the editor window")
-    // → a banner in the island.
-    function report(text) {
-        let r = null;
-        try {
-            r = JSON.parse(text);
-        } catch (e) {
-            return;
-        }
-        reportNotes(r?.space, r?.notes ?? []);
-    }
-
+    // Notes of a report ("Couldn't find the editor window") → a banner in the
+    // island.
     function reportNotes(space, notes) {
         if (notes.length === 0)
             return;
@@ -721,47 +537,13 @@ Singleton {
         });
     }
 
-    Process {
-        id: runner
-        property bool activation: false
-        stdout: StdioCollector {
-            id: runOut
-        }
-        stderr: StdioCollector {
-            id: runErr
-        }
-        onExited: code => {
-            if (code === 0)
-                root.report(runOut.text);
-            root.lastError = code === 0 ? "" : (runErr.text.trim().split("\n").pop() || `loft-niri exited with ${code}`);
-            if (code !== 0)
-                console.warn(`Spaces: ${runner.command.join(" ")}: ${root.lastError}`);
-            if (activation) {
-                settleCap.stop();
-                settle.restart();
-            }
-            root.next();
-        }
-    }
-
-    // niri applies a pipelined activation within a few ms; let its events
-    // land, then derive once.
-    Timer {
-        id: settle
-        interval: 120
-        onTriggered: {
-            root.settling = false;
-            root.derive();
-        }
-    }
-
     // ── Editing (P6) ────────────────────────────────────────────────────
     // The last write's error ("" when it went through).
     property string editError: ""
     property bool writing: false
     property var writeQueue: []
 
-    // `loft-niri --json space <args>`; done(result) with { ok, id, error }.
+    // The helper's `space <args>`; done(result) with { ok, id, error }.
     function write(args, done) {
         writeQueue = writeQueue.concat([{ args: args, done: done ?? null }]);
         if (!writer.running)
@@ -771,14 +553,14 @@ Singleton {
     function nextWrite() {
         if (writeQueue.length === 0) {
             writing = false;
-            afterWrite();
+            reload();
             return;
         }
         const w = writeQueue[0];
         writeQueue = writeQueue.slice(1);
         writing = true;
         writer.done = w.done;
-        writer.command = ["loft-niri", "--json", "space"].concat(w.args);
+        writer.command = [LoftConfig.bin, "--json", "space"].concat(w.args);
         writer.running = true;
     }
 
@@ -796,10 +578,10 @@ Singleton {
             try {
                 r = JSON.parse(writeOut.text);
             } catch (e) {
-                r = { ok: false, error: writeErr.text.trim().split("\n").pop() || `loft-niri exited with ${code}` };
+                r = { ok: false, error: writeErr.text.trim().split("\n").pop() || `${LoftConfig.bin} exited with ${code}` };
             }
             if (code !== 0 && r.ok !== false)
-                r = { ok: false, error: r.error ?? `loft-niri exited with ${code}` };
+                r = { ok: false, error: r.error ?? `${LoftConfig.bin} exited with ${code}` };
             root.editError = r.ok === false ? (r.error ?? "") : "";
             if (r.ok === false)
                 console.warn(`Spaces: ${writer.command.slice(3).join(" ")}: ${r.error}`);
@@ -807,17 +589,6 @@ Singleton {
                 writer.done(r);
             root.nextWrite();
         }
-    }
-
-    // spaces.kdl follows the documents (binds by id, workspaces, rules),
-    // once spaces are in use; then the index.
-    function afterWrite() {
-        if (!enabled || byActivity || renderer.running) {
-            reload();
-            return;
-        }
-        renderer.command = ["sh", "-c", '[ -f "$1" ] || exit 0; loft-niri space render', "loft-spaces", root.spacesKdl];
-        renderer.running = true;
     }
 
     function create(doc, done) {
@@ -833,42 +604,26 @@ Singleton {
         write(["delete", id], done);
     }
 
-    // Move a space up (-1) or down (+1) in Mod+N order.
-    // KWin: the order is the Activities' "Switch to activity" keys, so the
-    // keys move (loft-kwin hands the digits in use to the new order).
+    // Move a space up (-1) or down (+1) in ⌘N order. The order is the
+    // Activities' "Switch to activity" keys, so the keys move (loft-kwin hands
+    // the digits in use to the new order).
     function move(id, delta) {
-        if (byActivity) {
-            const acts = spaces.map(s => s.activity);
-            const a = activityOf[id] ?? id;
-            const i = acts.indexOf(a);
-            const j = i + delta;
-            if (i < 0 || j < 0 || j >= acts.length)
-                return;
-            acts.splice(i, 1);
-            acts.splice(j, 0, a);
-            editActivity({ op: "reorder", order: acts });
-            return;
-        }
-        const ids = spaces.map(s => s.id);
-        const i = ids.indexOf(id);
+        const acts = spaces.map(s => s.activity);
+        const a = activityOf[id] ?? id;
+        const i = acts.indexOf(a);
         const j = i + delta;
-        if (i < 0 || j < 0 || j >= ids.length)
+        if (i < 0 || j < 0 || j >= acts.length)
             return;
-        ids.splice(i, 1);
-        ids.splice(j, 0, id);
-        write(["reorder"].concat(ids));
+        acts.splice(i, 1);
+        acts.splice(j, 0, a);
+        editActivity({ op: "reorder", order: acts });
     }
 
-    // "New Space from Current Desktop": what each display shows now.
-    // KWin: the current Activity's windows (not minimized, not Loft's own)
+    // "Save This Activity's Apps": the current Activity's windows (not minimized, not Loft's own)
     // become the apps of a new document linked to that Activity; nothing
     // moves, and the Activity itself isn't touched.
     function capture(name, icon, done) {
         const args = ["capture", "--save", "--name", name, "--icon", icon || ""];
-        if (!byActivity) {
-            write(args, done);
-            return;
-        }
         const act = Compositor.currentActivity;
         const here = all.find(s => s.activity === act);
         if (here?.linked) {
@@ -891,20 +646,19 @@ Singleton {
                 // Its windows are already open there: activating it again
                 // this session shouldn't start them twice.
                 markOpened(r.id);
-                // Made for this Activity: not a niri Space (§4.2).
                 write(["patch", r.id, JSON.stringify({ activity: act, niri: false })], done);
             } else if (done)
                 done(r);
         });
     }
 
-    // KWin: attach a library document's settings to an Activity (by id),
+    // Attach a library document's settings to an Activity (by id),
     // or detach them (activity ""). The Activity itself isn't touched.
     function link(docId, activity, done) {
         patch(docId, { activity: activity || null }, done);
     }
 
-    // KWin: Loft settings for a plain Activity, as a new document linked to
+    // Loft settings for a plain Activity, as a new document linked to
     // it (named and iconed like the Activity; no displays bound).
     function linkNew(activity, done) {
         const s = all.find(x => x.activity === activity);
@@ -925,7 +679,7 @@ Singleton {
         }, done);
     }
 
-    // ── KWin: managing the Activities (crates/loft-kwin/src/manage.rs) ──
+    // ── Managing the Activities (crates/loft-kwin/src/manage.rs) ────────
     // edit: { op: "create", name, icon } | { op: "rename", activity, name }
     // | { op: "icon", activity, icon } | { op: "reorder", order: [ids] } |
     // { op: "remove", activity }; done(answer: { ok, id, error, notes }).
@@ -935,8 +689,6 @@ Singleton {
     property string activityError: ""
     readonly property bool activityBusy: Object.keys(activityDone).length > 0
     function editActivity(edit, done) {
-        if (!byActivity)
-            return;
         const tag = `shell-${++activityTag}`;
         const d = Object.assign({}, activityDone);
         d[tag] = done ?? null;
@@ -964,7 +716,7 @@ Singleton {
         return n(a) !== "" && n(a) === n(b);
     }
     Connections {
-        target: root.byActivity ? KWin : null
+        target: KWin
         function onActivityEdited(r) {
             const tag = r.tag ?? "";
             if (!(tag in root.activityDone))
@@ -989,8 +741,7 @@ Singleton {
 
     // ── The index ───────────────────────────────────────────────────────
     function reload() {
-        // KWin: roles from KWin's outputs (niri isn't there to ask).
-        lister.command = ["loft-niri", "space", "list", "--json", "--archived"].concat(byActivity ? ["--displays", JSON.stringify(Compositor.impl.displays ?? [])] : []);
+        lister.command = [LoftConfig.bin, "space", "list", "--json", "--archived", "--displays", JSON.stringify(Compositor.impl.displays ?? [])];
         if (lister.running)
             relist = true;
         else
@@ -1007,7 +758,6 @@ Singleton {
                     root.library = v.spaces ?? [];
                     root.problems = v.problems ?? [];
                     root.layout = v.layout ?? [];
-                    root.templates = v.templates ?? [];
                     root.libraryLoaded = true;
                     root.loginSpin();
                     root.preview();
@@ -1023,53 +773,33 @@ Singleton {
         }
     }
 
-    // Is P3's `space open` there (KWin: `space specs`)? (Settings → Spaces
-    // shows Open only then.)
+    // Does the helper have `space specs`? (Settings → Spaces shows Open only then.)
     property bool canOpen: false
     Process {
         id: probe
-        command: ["loft-niri", "space", root.byActivity ? "specs" : "open", "--help"]
+        command: [LoftConfig.bin, "space", "specs", "--help"]
         onExited: code => root.canOpen = code === 0
     }
 
     Component.onCompleted: {
         reload();
         probe.running = true;
-        rerender.restart();
+        rerole.restart();
     }
 
-    // ── Outputs changed → render + ensure ──────────────────────────────
+    // ── Outputs changed: the roles do (Settings → Spaces, wallpapers) ───
     Connections {
         target: Compositor
         function onOutputsChanged() {
-            rerender.restart();
+            rerole.restart();
         }
     }
 
     Timer {
-        id: rerender
+        id: rerole
         interval: 800
-        onTriggered: {
-            if (root.byActivity) {
-                // KWin: only the roles change (Settings → Spaces, wallpapers).
-                if (root.enabled)
-                    root.reload();
-                return;
-            }
-            if (!root.enabled || renderer.running)
-                return;
-            renderer.command = ["sh", "-c", '[ -f "$1" ] || exit 0; loft-niri space render || exit; [ -n "$2" ] || exit 0; loft-niri space ensure "$2"; loft-niri space gather "$2"; exit 0', "loft-spaces", root.spacesKdl, root.activeId];
-            renderer.running = true;
-        }
-    }
-
-    Process {
-        id: renderer
-        stderr: StdioCollector {
-            onStreamFinished: if (text.trim())
-                console.info(`Spaces: render/ensure: ${text.trim()}`)
-        }
-        onExited: root.reload()
+        onTriggered: if (root.enabled)
+            root.reload()
     }
 
     // ── Space switcher overlay (Mod+Ctrl+S) ────────────────────────────
@@ -1094,7 +824,7 @@ Singleton {
         property string activeId: ""
         property bool dndBySpace: false
         property bool dndBefore: false
-        // KWin: the spaces spun up already ("a,b"), and `startup: login` done.
+        // The spaces spun up already ("a,b"), and `startup: login` done.
         property string opened: ""
         property bool loginDone: false
     }
@@ -1111,7 +841,7 @@ Singleton {
         function prev(): void {
             root.step(-1);
         }
-        // The focused window to a space (⌘⇧1…9 under KWin), staying here.
+        // The focused window to a space (⌘⇧1…9), staying here.
         function moveWindow(space: string): void {
             root.moveWindow(space);
         }
@@ -1125,8 +855,8 @@ Singleton {
                         displays: s.displays,
                         activity: root.activityOf[s.id] ?? null,
                         key: s.key ?? null,
-                        linked: root.byActivity ? s.linked : null,
-                        apps: root.byActivity ? (root.appsBySpace[s.id]?.apps ?? []).map(a => ({ app: a.app, role: a.role, display: a.display ?? null })) : null
+                        linked: s.linked,
+                        apps: (root.appsBySpace[s.id]?.apps ?? []).map(a => ({ app: a.app, role: a.role, display: a.display ?? null }))
                     })));
         }
         function active(): string {
@@ -1139,12 +869,12 @@ Singleton {
         function open(space: string): void {
             root.open(space);
         }
-        // Close a space's apps (KWin: its Activity's windows that are its
-        // apps; niri: `loft-niri space close`). The space itself stays.
+        // Close a space's apps (its Activity's windows that are its
+        // apps). The space itself stays.
         function close(space: string): void {
             root.close(space, false);
         }
-        // New Space from Current Desktop, named `name`.
+        // Save This Activity's Apps, named `name`.
         function capture(name: string): void {
             root.capture(name, "", null);
         }

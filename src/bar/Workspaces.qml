@@ -62,8 +62,8 @@ Item {
         if (spacesOn) {
             for (const s of Spaces.spaces)
                 out.push({ kind: "space", space: s, ws: null });
-            // KWin: the virtual desktops inside the current Activity.
-            const loose = Spaces.byActivity ? (workspaces.length > 1 ? workspaces : []) : Spaces.unownedOn(output);
+            // The virtual desktops inside the current Activity.
+            const loose = workspaces.length > 1 ? workspaces : [];
             if (loose.length > 0) {
                 out.push({ kind: "divider" });
                 for (const w of loose)
@@ -89,8 +89,8 @@ Item {
         const ws = activeWs;
         if (!ws)
             return -1;
-        // KWin: an Activity spans every display, so it's the active space.
-        const owner = spacesOn ? (Spaces.byActivity ? Spaces.activeId : Spaces.ownerOf(ws.name)) : "";
+        // An Activity spans every display, so it's the active space.
+        const owner = spacesOn ? Spaces.activeId : "";
         return cells.findIndex(c => owner ? c.kind === "space" && c.space.id === owner : c.kind === "ws" && c.ws.id === ws.id);
     }
     readonly property real activeX: {
@@ -110,7 +110,7 @@ Item {
     // What the pill shows: the space, or this display's workspace (its
     // name, or its number when it has none).
     readonly property string pillIcon: spacesOn ? (shown?.icon || "󰕰") : wsIcon(shownWs)
-    readonly property string pillText: spacesOn ? `${shown?.name ?? "Spaces"}${Spaces.byActivity && workspaces.length > 1 && activeWs ? ` · ${activeWs.idx}` : ""}` : shownWs ? (shownWs.name || `${shownWs.idx}`) : ""
+    readonly property string pillText: spacesOn ? `${shown?.name ?? "Spaces"}${workspaces.length > 1 && activeWs ? ` · ${activeWs.idx}` : ""}` : shownWs ? (shownWs.name || `${shownWs.idx}`) : ""
 
     // The widest workspace label on this display.
     readonly property real wsLabelWidth: wsPill ? Math.max(...workspaces.map(w => labelMetrics.advanceWidth(w.name || `${w.idx}`)), 0) : 0
@@ -212,14 +212,14 @@ Item {
 
                     readonly property bool isSpace: modelData.kind === "space"
                     readonly property bool isDivider: modelData.kind === "divider"
-                    // This display's workspaces of the space (or the one workspace).
-                    readonly property var mine: isSpace ? Spaces.workspacesOf(modelData.space.id, root.output) : modelData.ws ? [modelData.ws] : []
-                    // KWin: the space's Activity's windows on this display.
-                    readonly property var spaceWindows: isSpace && Spaces.byActivity ? Spaces.windowsOf(modelData.space.id, root.output) : null
-                    // KWin desktop cells: the current Activity's windows only.
-                    readonly property bool occupied: spaceWindows ? spaceWindows.length > 0 : mine.some(w => Compositor.windowsOn(w.id).some(x => !Spaces.byActivity || (x.kwin_activities ?? []).length === 0 || x.kwin_activities.includes(Compositor.currentActivity)))
-                    // KWin: the desktop shown now (the pacman sits on the Activity).
-                    readonly property bool current: Spaces.byActivity && root.spacesOn && !isSpace && !!modelData.ws?.is_active
+                    // A workspace cell's workspace.
+                    readonly property var mine: modelData.ws ? [modelData.ws] : []
+                    // The space's Activity's windows on this display.
+                    readonly property var spaceWindows: isSpace ? Spaces.windowsOf(modelData.space.id, root.output) : null
+                    // Desktop cells: the current Activity's windows only.
+                    readonly property bool occupied: spaceWindows ? spaceWindows.length > 0 : mine.some(w => Compositor.windowsOn(w.id).some(x => (x.kwin_activities ?? []).length === 0 || x.kwin_activities.includes(Compositor.currentActivity)))
+                    // The desktop shown now (the pacman sits on the Activity).
+                    readonly property bool current: root.spacesOn && !isSpace && !!modelData.ws?.is_active
                     readonly property bool urgent: spaceWindows ? spaceWindows.some(w => w.is_urgent) : mine.some(w => w.is_urgent)
                     readonly property bool here: spaceWindows ? true : mine.length > 0
                     // A named workspace's icon ("" = the dot glyphs).

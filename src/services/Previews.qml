@@ -77,8 +77,8 @@ Singleton {
     }
 
     // ── Where a window is ────────────────────────────────────────────────
-    function isParked(w) {
-        return (Compositor.workspaceMap[w.workspace_id]?.name ?? "").startsWith("hidden-");
+    function isHidden(w) {
+        return w.is_minimized === true;
     }
 
     // The window's rectangle on its display right now, in that display's
@@ -86,7 +86,7 @@ Singleton {
     // doesn't say or something may cover it.
     function screenRect(w) {
         const ws = Compositor.workspaceMap[w.workspace_id];
-        if (!ws || !ws.is_active || !ws.output || isParked(w) || Compositor.overviewOpen)
+        if (!ws || !ws.is_active || !ws.output || isHidden(w) || Compositor.overviewOpen)
             return null;
         const scr = Quickshell.screens.find(s => s.name === ws.output);
         const l = w.layout;

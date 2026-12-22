@@ -103,8 +103,6 @@ ColumnLayout {
             font.family: Theme.fontUi
             font.pixelSize: 11
             text: {
-                if (!Idle.kde)
-                    return "Under niri, swayidle locks and turns the displays off with programs.loft.idle; these settings apply in a Plasma (Loft) session.";
                 const k = Idle.kdeValues;
                 if (!k)
                     return "Plasma's locker and PowerDevil follow these while Loft runs.";
@@ -139,7 +137,6 @@ ColumnLayout {
             }
         }
         SettingsRow {
-            visible: Idle.kde
             label: "Sleep after"
             hint: "Keep Awake holds it off (Settings → Everyday)"
             SettingsSelect {
@@ -149,7 +146,6 @@ ColumnLayout {
             }
         }
         SettingsRow {
-            visible: Idle.kde
             label: "Unlock without password for"
             hint: "Right after an idle lock, a key or a move unlocks"
             SettingsSelect {
@@ -159,7 +155,6 @@ ColumnLayout {
             }
         }
         SettingsRow {
-            visible: Idle.kde
             label: "Lock before sleep"
             SettingsSwitch {
                 checked: Settings.idle.lockOnResume

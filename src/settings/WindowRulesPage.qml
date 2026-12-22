@@ -521,7 +521,6 @@ ColumnLayout {
                         font.weight: Font.DemiBold
                     }
                     SettingsRow {
-                        visible: WindowRules.kwin
                         label: "Activity"
                         hint: "One of your KDE Activities, wherever you are when it opens"
                         SettingsSelect {
@@ -531,7 +530,7 @@ ColumnLayout {
                         }
                     }
                     SettingsRow {
-                        label: WindowRules.kwin ? "Desktop" : "Workspace"
+                        label: "Desktop"
                         SettingsSelect {
                             options: WindowRules.desktopOptions()
                             current: appRow.rec["open-on-desktop"] ?? ""
@@ -558,7 +557,6 @@ ColumnLayout {
                         }
                     }
                     SettingsRow {
-                        visible: WindowRules.kwin
                         label: "Position"
                         SettingsSelect {
                             options: [{ value: "", label: "Default" }, { value: "center", label: "Centered" }, { value: "left", label: "Left half" }, { value: "right", label: "Right half" }]
@@ -567,7 +565,6 @@ ColumnLayout {
                         }
                     }
                     SettingsRow {
-                        visible: WindowRules.kwin
                         label: "Keep above others"
                         SettingsSwitch {
                             checked: appRow.rec["keep-above"] === true

@@ -63,58 +63,35 @@ Singleton {
     }
 
     // ── Window actions ───────────────────────────────────────────────────
-    function isParked(w) {
-        // KWin: Hide minimizes.
-        if (Compositor.capabilities.minimize)
-            return w.is_minimized === true;
-        const ws = Compositor.workspaceMap[w.workspace_id];
-        return ws ? MenuState.isParking(ws) : false;
+    // Hide minimizes.
+    function isHidden(w) {
+        return w.is_minimized === true;
     }
 
-    // Focus a window anywhere; a hidden (parked) one comes back first.
+    function forget(ids) {
+        MenuState.hidden = MenuState.hidden.filter(x => !ids.includes(x.id));
+    }
+
+    // Focus a window anywhere; a hidden one comes back (KWin restores it).
     function focus(w) {
-        if (isParked(w) && Compositor.capabilities.minimize) {
-            MenuState.hidden = MenuState.hidden.filter(x => x.id !== w.id);
-        } else if (isParked(w)) {
-            const h = MenuState.hidden.find(x => x.id === w.id);
-            const back = h && Compositor.workspaceMap[h.workspace] ? h.workspace : Compositor.focusedWorkspace?.id;
-            if (back !== undefined)
-                Compositor.moveWindowToWorkspace(w.id, back, false);
-            MenuState.hidden = MenuState.hidden.filter(x => x.id !== w.id);
-        }
+        if (isHidden(w))
+            forget([w.id]);
         Compositor.focusWindow(w.id);
     }
 
-    // Bring back every hidden (parked) window of the app; true if any.
+    // Bring back every hidden window of the app; true if any.
     function unhideApp(appId) {
-        const parked = DockData.windowsOf(appId).filter(w => isParked(w));
-        for (const w of parked) {
-            if (Compositor.capabilities.minimize) {
-                Compositor.setMinimized(w.id, false);
-                continue;
-            }
-            const h = MenuState.hidden.find(x => x.id === w.id);
-            const back = h && Compositor.workspaceMap[h.workspace] ? h.workspace : Compositor.focusedWorkspace?.id;
-            if (back !== undefined)
-                Compositor.moveWindowToWorkspace(w.id, back, false);
-        }
-        if (parked.length > 0)
-            MenuState.hidden = MenuState.hidden.filter(x => !parked.some(w => w.id === x.id));
-        return parked.length > 0;
+        const back = DockData.windowsOf(appId).filter(w => isHidden(w));
+        for (const w of back)
+            Compositor.setMinimized(w.id, false);
+        forget(back.map(w => w.id));
+        return back.length > 0;
     }
 
-    // Bring one hidden (parked) window back where it was, without focusing it.
+    // Bring one hidden window back, without focusing it.
     function unhide(w) {
-        if (Compositor.capabilities.minimize) {
-            Compositor.setMinimized(w.id, false);
-            MenuState.hidden = MenuState.hidden.filter(x => x.id !== w.id);
-            return;
-        }
-        const h = MenuState.hidden.find(x => x.id === w.id);
-        const back = h && Compositor.workspaceMap[h.workspace] ? h.workspace : Compositor.focusedWorkspace?.id;
-        if (back !== undefined)
-            Compositor.moveWindowToWorkspace(w.id, back, false);
-        MenuState.hidden = MenuState.hidden.filter(x => x.id !== w.id);
+        Compositor.setMinimized(w.id, false);
+        forget([w.id]);
     }
 
     function moveWindow(w, wsId) {
@@ -173,7 +150,7 @@ Singleton {
 
         // Windows, focused one checked (macOS lists them first).
         for (const w of windows) {
-            const label = shorten((isParked(w) ? "◇ " : "") + (w.title || name), 56);
+            const label = shorten((isHidden(w) ? "◇ " : "") + (w.title || name), 56);
             items.push(check(`win-${w.id}`, label, w.is_focused || MenuState.target?.id === w.id, () => root.focus(w)));
         }
         if (windows.length > 0)
@@ -202,7 +179,7 @@ Singleton {
         items.push(sep("s-new"));
 
         items.push({ key: "options", label: "Options", enabled: true, submenu: true, children: optionItems(appId, section, screen) });
-        // Window Rules ▸: Keep Opaque, blur, floating, … (WindowRules.qml).
+        // Window Rules ▸: Keep Opaque, blur, … (WindowRules.qml).
         if (!own)
             items.push({ key: "window-rules", label: "Window Rules", enabled: true, submenu: true, children: WindowRules.menuItems(appId) });
 
@@ -214,11 +191,11 @@ Singleton {
                         Compositor.toggleOverview();
                 } });
             if (Features.on("arrange")) {
-                const aw = windows.find(w => w.is_focused) ?? windows.find(w => !isParked(w)) ?? windows[0];
+                const aw = windows.find(w => w.is_focused) ?? windows.find(w => !isHidden(w)) ?? windows[0];
                 items.push({ key: "arrange", label: "Arrange", enabled: true, submenu: true, children: Arrange.items(aw) });
             }
-            items.push({ key: "hide", label: "Hide", enabled: windows.some(w => !isParked(w)), run: () => MenuState.hideApp(appId) });
-            const first = windows.find(w => !isParked(w)) ?? windows[0];
+            items.push({ key: "hide", label: "Hide", enabled: windows.some(w => !isHidden(w)), run: () => MenuState.hideApp(appId) });
+            const first = windows.find(w => !isHidden(w)) ?? windows[0];
             const others = Compositor.windows.filter(x => !DockData.sameApp(x.app_id, appId) && x.workspace_id === first.workspace_id);
             items.push({ key: "hide-others", label: "Hide Others", enabled: others.length > 0, run: () => MenuState.hideOthers(first) });
             if (MenuState.hidden.length > 0)
@@ -261,9 +238,9 @@ Singleton {
                 items.push(QuitGuard.menuItem(appId));
         }
 
-        // Assign To: a niri window rule (open-on-workspace).
+        // Assign To: a window rule (open-on-workspace).
         const assigned = DockData.assignedTo(appId);
-        const here = Compositor.workspaces.find(w => w.output === screen && w.is_active && !MenuState.isParking(w)) ?? Compositor.focusedWorkspace;
+        const here = Compositor.workspaces.find(w => w.output === screen && w.is_active) ?? Compositor.focusedWorkspace;
         items.push(sep("s-assign"));
         items.push(header("h-assign", "Assign To"));
         items.push({ key: "assign-all", label: "All Desktops", enabled: false, toggle: "radio", checked: false });
@@ -289,8 +266,6 @@ Singleton {
             if (outputs.length > 1)
                 items.push(header(`h-${o}`, o));
             for (const ws of Compositor.workspacesOn(o)) {
-                if (MenuState.isParking(ws))
-                    continue;
                 items.push(radio(`ws-${ws.id}`, MenuState.wsLabel(ws), windows.every(w => w.workspace_id === ws.id), () => root.moveAll(appId, ws.id)));
             }
             if (outputs.length > 1 && o !== outputs[outputs.length - 1])
@@ -308,7 +283,7 @@ Singleton {
         const w = Compositor.windowMap[id];
         if (!w)
             return [];
-        const parked = isParked(w);
+        const hidden = isHidden(w);
         const outputs = [...new Set(Compositor.workspaces.map(x => x.output ?? ""))].filter(o => o !== "");
         const here = Compositor.workspaceMap[w.workspace_id]?.output ?? "";
         const desktops = [];
@@ -316,19 +291,18 @@ Singleton {
             if (outputs.length > 1)
                 desktops.push(header(`h-${o}`, o));
             for (const ws of Compositor.workspacesOn(o))
-                if (!MenuState.isParking(ws))
-                    desktops.push(radio(`ws-${ws.id}`, MenuState.wsLabel(ws), ws.id === w.workspace_id, () => root.moveWindow(w, ws.id)));
+                desktops.push(radio(`ws-${ws.id}`, MenuState.wsLabel(ws), ws.id === w.workspace_id, () => root.moveWindow(w, ws.id)));
             if (outputs.length > 1 && o !== outputs[outputs.length - 1])
                 desktops.push(sep(`s-${o}`));
         }
         return [
             header("h-title", shorten(w.title || Apps.name(w.app_id), 48)),
-            { key: "focus", label: parked ? "Show and Focus" : "Focus", enabled: true, run: () => root.focus(w) },
+            { key: "focus", label: hidden ? "Show and Focus" : "Focus", enabled: true, run: () => root.focus(w) },
             sep("s-move"),
             { key: "move-ws", label: "Move to Desktop", enabled: desktops.length > 0, submenu: true, children: desktops },
-            { key: "move-out", label: "Move to Display", enabled: outputs.length > 1, submenu: outputs.length > 1, children: outputs.map(o => radio(`out-${o}`, o, !parked && o === here, () => root.moveWindowToOutput(w, o))) },
+            { key: "move-out", label: "Move to Display", enabled: outputs.length > 1, submenu: outputs.length > 1, children: outputs.map(o => radio(`out-${o}`, o, !hidden && o === here, () => root.moveWindowToOutput(w, o))) },
             sep("s-hide"),
-            parked ? { key: "show", label: "Show", enabled: true, run: () => root.unhide(w) } : { key: "hide", label: "Hide", enabled: true, run: () => MenuState.hideWindows([w]) },
+            hidden ? { key: "show", label: "Show", enabled: true, run: () => root.unhide(w) } : { key: "hide", label: "Hide", enabled: true, run: () => MenuState.hideWindows([w]) },
             { key: "close", label: "Close Window", enabled: true, run: () => root.closeWindow(w) }
         ];
     }

@@ -4,10 +4,10 @@ import qs.components
 import qs.services
 
 // Settings → Spaces: one space's editor (docs/SPACES.md §5, §6.4). Every
-// change is a JSON merge patch through Spaces.patch → `loft-niri space
+// change is a JSON merge patch through Spaces.patch → the helper's `space
 // patch`, which validates it against the whole library before writing (an
 // instance's patch lands in its `overrides`). `space` is the row of
-// `loft-niri space list --json` (looked up by id in Spaces.all: a model's
+// `space list --json` (looked up by id in Spaces.all: a model's
 // modelData would turn its lists into sequence wrappers); `doc` the
 // resolved document.
 ColumnLayout {
@@ -81,23 +81,8 @@ ColumnLayout {
         }
     }
 
-    // ── Name and icon ────────────────────────────────────────────────────
-    // KWin: the name is the Activity's (rename it in Plasma).
-    SettingsRow {
-        visible: !Spaces.byActivity
-        label: "Name"
-        hint: ed.isInstance ? `From the “${ed.space.template}” template; a name here overrides it` : ""
-        SettingsTextField {
-            implicitWidth: 220
-            text: ed.space.name
-            onCommitted: t => {
-                const v = t.trim();
-                if (v !== "" && v !== ed.space.name)
-                    ed.patch({ name: v });
-            }
-        }
-    }
-
+    // ── Icon ────────────────────────────────────────────────────
+    // The name is the Activity's (renamed on its card).
     RowLayout {
         Layout.fillWidth: true
         spacing: 16
@@ -122,9 +107,7 @@ ColumnLayout {
     }
     Text {
         Layout.fillWidth: true
-        // KWin: no workspaces (an Activity spans every display); a role only
-        // says where the space's apps open.
-        text: Spaces.byActivity ? "Which display each of this Activity's apps opens on, by role (where the display sits, not its connector). “Apps” gives a role its own apps (Save This Activity's Apps fills them in); “Keep” gives it none. Windows have no columns under KWin, so the apps' order and widths only matter under niri." : "What the space shows on each display, by role (where the display sits, not its connector). “Keep” leaves a display alone when the space activates, so a chat on the side stays visible."
+        text: "Which display each of this Activity's apps opens on, by role (where the display sits, not its connector). “Apps” gives a role its own apps (Save This Activity's Apps fills them in); “Keep” gives it none."
         color: Theme.subtext
         font.family: Theme.fontUi
         font.pixelSize: 11
@@ -163,7 +146,6 @@ ColumnLayout {
             readonly property var raw: (ed.doc.displays ?? {})[role]
             readonly property bool bound: raw !== undefined && raw !== null && raw !== "keep"
             readonly property var live: Spaces.layout.find(d => (d.roles ?? []).includes(role)) ?? null
-            readonly property string ws: ed.space.displays?.[role] ?? ""
             readonly property int apps: bound ? (raw.apps ?? []).length : 0
             Layout.fillWidth: true
             spacing: 10
@@ -187,20 +169,8 @@ ColumnLayout {
                     elide: Text.ElideRight
                 }
             }
-            // niri's workspace name (none under KWin).
-            SettingsTextField {
-                visible: roleRow.bound && !Spaces.byActivity
-                implicitWidth: 150
-                text: roleRow.raw?.workspace ?? ""
-                placeholder: roleRow.ws || "workspace"
-                onCommitted: t => {
-                    const d = {};
-                    d[roleRow.role] = { workspace: t.trim() || null };
-                    ed.patch({ displays: d });
-                }
-            }
             SettingsSegmented {
-                options: [{ value: "keep", label: "Keep" }, { value: "own", label: Spaces.byActivity ? "Apps" : "Workspace" }]
+                options: [{ value: "keep", label: "Keep" }, { value: "own", label: "Apps" }]
                 current: roleRow.bound ? "own" : "keep"
                 onActivated: v => {
                     if ((v === "own") === roleRow.bound)
@@ -413,7 +383,7 @@ ColumnLayout {
         Text {
             Layout.fillWidth: true
             visible: ed.confirmDelete
-            text: Spaces.byActivity ? `Remove Loft's settings for “${ed.space.name}” (${ed.space.id}.json)? The KDE Activity and its windows stay as they are.` : `Delete “${ed.space.name}”? Its windows stay where they are; the spaces after it move up a ⌘ number.`
+            text: `Remove Loft's settings for “${ed.space.name}” (${ed.space.id}.json)? The KDE Activity and its windows stay as they are.`
             color: Theme.warn
             font.family: Theme.fontUi
             font.pixelSize: 12
@@ -428,9 +398,9 @@ ColumnLayout {
             font.pixelSize: 10
             elide: Text.ElideMiddle
         }
-        // KWin: the document stays in the library, linked to nothing.
+        // The document stays in the library, linked to nothing.
         SettingsButton {
-            visible: Spaces.byActivity && !ed.confirmDelete
+            visible: !ed.confirmDelete
             text: "Unlink"
             onClicked: Spaces.link(ed.space.id, "", r => {
                 if (r.ok)
@@ -438,13 +408,8 @@ ColumnLayout {
             })
         }
         SettingsButton {
-            visible: ed.isInstance && !ed.confirmDelete && !Spaces.byActivity
-            text: "Archive"
-            onClicked: ed.patch({ archived: true })
-        }
-        SettingsButton {
             visible: !ed.confirmDelete
-            text: Spaces.byActivity ? "Remove Settings…" : "Delete Space…"
+            text: "Remove Settings…"
             onClicked: ed.confirmDelete = true
         }
         SettingsButton {

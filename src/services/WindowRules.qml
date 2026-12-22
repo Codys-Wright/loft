@@ -43,7 +43,6 @@ Singleton {
     readonly property var defaults: data.defaults ?? []
     readonly property var configRules: data.config ?? []
     readonly property var seedRules: data.seed?.rules ?? {}
-    readonly property bool kwin: Compositor.backend === "kwin"
     // connector → roles, most specific first (windows kwin-rules).
     property var roles: ({})
 
@@ -53,7 +52,7 @@ Singleton {
     // ── Reading ──────────────────────────────────────────────────────────
     function refresh() {
         listProc.running = true;
-        rolesProc.command = [LoftConfig.bin, "--json", "windows", "kwin-rules"].concat(kwin ? ["--displays", JSON.stringify(KWin.displays ?? [])] : []);
+        rolesProc.command = [LoftConfig.bin, "--json", "windows", "kwin-rules", "--displays", JSON.stringify(KWin.displays ?? [])];
         rolesProc.running = true;
     }
 
@@ -69,24 +68,15 @@ Singleton {
         return [{ value: "", label: "Wherever it opens" }].concat(names.map(n => ({ value: n, label: n })));
     }
 
-    // KWin: desktops by number (1 = first), with their names; niri: named workspaces.
+    // Desktops by number (1 = first), with their names.
     function desktopOptions() {
         const out = [{ value: "", label: "Wherever it opens" }];
         const seen = new Set();
-        if (kwin) {
-            const ws = Compositor.workspaces.slice().sort((a, b) => a.idx - b.idx);
-            for (const w of ws) {
-                if (seen.has(w.kwin_desktop))
-                    continue;
-                seen.add(w.kwin_desktop);
-                out.push({ value: w.idx, label: w.name ? `${w.idx} · ${w.name}` : `Desktop ${w.idx}` });
-            }
-        } else {
-            for (const w of Compositor.workspaces)
-                if (w.name && !seen.has(w.name) && !w.name.startsWith("hidden-")) {
-                    seen.add(w.name);
-                    out.push({ value: w.name, label: w.name });
-                }
+        for (const w of Compositor.workspaces.slice().sort((a, b) => a.idx - b.idx)) {
+            if (seen.has(w.kwin_desktop))
+                continue;
+            seen.add(w.kwin_desktop);
+            out.push({ value: w.idx, label: w.name ? `${w.idx} · ${w.name}` : `Desktop ${w.idx}` });
         }
         return out;
     }

@@ -7,9 +7,7 @@ import Quickshell.Io
 // When idle: lock after, displays off after, suspend after, the lock's grace
 // and lock before sleep (Settings → Lock Screen → When Idle; Settings.idle).
 //
-// Under niri, swayidle does the lock and displays-off with programs.loft.idle
-// (nix/modules/home.nix); these settings aren't read there yet. Under KWin,
-// idle is Plasma's (kscreenlocker in KWin, PowerDevil), so the shell writes
+// Idle is Plasma's (kscreenlocker in KWin, PowerDevil), so the shell writes
 // the effective values into kscreenlockerrc / powerdevilrc at start and on
 // every change (`loft idle apply`, cli/loft/kdeidle.py), and both reload
 // live. Loft's unit gives KDE's own values back when it stops (`loft idle
@@ -17,7 +15,6 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property bool kde: Compositor.backend === "kwin"
     readonly property var cfg: Settings.idle
 
     // `loft idle status --json`: { settings, kde, matches, applied }
@@ -36,14 +33,10 @@ Singleton {
         lockOnResume: cfg.lockOnResume
     })
     onGivenChanged: schedule()
-    onKdeChanged: schedule()
     Component.onCompleted: schedule()
 
     function schedule() {
-        if (kde)
-            debounce.restart();
-        else
-            refresh();
+        debounce.restart();
     }
 
     function refresh() {

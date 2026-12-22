@@ -569,7 +569,7 @@ Singleton {
         if (AppMenu.pref("moveCommands")) {
             items.push(sep("s-move"));
             items.push({ key: "workspace", label: "Move to Workspace", enabled: true, submenu: true, children: workspaceItems(w) });
-            if (Spaces.enabled && Spaces.byActivity)
+            if (Spaces.enabled)
                 items.push({ key: "space", label: "Move to Space", enabled: true, submenu: true, children: spaceItems(w) });
             const displays = displayItems(w);
             items.push({ key: "display", label: "Move to Display", enabled: displays.length > 0, submenu: displays.length > 0, children: displays });
@@ -750,8 +750,6 @@ Singleton {
             if (outputs.length > 1)
                 items.push({ key: `h-${o}`, label: o, enabled: false });
             for (const ws of Compositor.workspacesOn(o)) {
-                if (isParking(ws))
-                    continue;
                 items.push({
                     key: `ws-${ws.id}`,
                     label: wsLabel(ws),
@@ -782,45 +780,13 @@ Singleton {
                 }));
     }
 
-    // ── Hide: niri has no minimize, so windows park on a named workspace
-    // at the bottom of their output ("hidden-<output>"), and Show All
-    // brings them back. The parking workspace is unnamed again once empty.
-    function parkingName(output) {
-        return `hidden-${output}`;
-    }
-
-    function isParking(ws) {
-        return (ws.name ?? "").startsWith("hidden-");
-    }
-
+    // ── Hide: minimize; Show All and the dock bring them back ────────────
     function hideWindows(windows) {
         const moved = [];
-        // KWin: real minimize (Show All / the dock bring them back).
-        if (Compositor.capabilities.minimize) {
-            for (const x of windows) {
-                if (x.is_minimized)
-                    continue;
-                Compositor.setMinimized(x.id, true);
-                moved.push({ id: x.id, workspace: x.workspace_id, appId: x.app_id });
-            }
-            hidden = hidden.filter(h => !moved.some(m => m.id === h.id)).concat(moved);
-            return;
-        }
         for (const x of windows) {
-            const ws = Compositor.workspaces.find(s => s.id === x.workspace_id);
-            if (!ws || isParking(ws))
+            if (x.is_minimized)
                 continue;
-            const name = parkingName(ws.output ?? "");
-            let park = Compositor.workspaces.find(s => s.name === name);
-            if (!park) {
-                // niri keeps an empty workspace last on each output: claim it.
-                const last = Compositor.workspacesOn(ws.output).slice(-1)[0];
-                if (!last || last.id === ws.id)
-                    continue;
-                Compositor.setWorkspaceName(last.id, name);
-                park = last;
-            }
-            Compositor.moveWindowToWorkspace(x.id, park.id, false);
+            Compositor.setMinimized(x.id, true);
             moved.push({ id: x.id, workspace: x.workspace_id, appId: x.app_id });
         }
         hidden = hidden.filter(h => !moved.some(m => m.id === h.id)).concat(moved);
@@ -855,7 +821,7 @@ Singleton {
         const displays = displayItems(w);
         items.push({ key: "display", label: "Move to Display", enabled: displays.length > 0, submenu: displays.length > 0, children: displays });
         items.push({ key: "workspace", label: "Move to Workspace", enabled: true, submenu: true, children: workspaceItems(w) });
-        if (Spaces.enabled && Spaces.byActivity)
+        if (Spaces.enabled)
             items.push({ key: "space", label: "Move to Space", enabled: true, submenu: true, children: spaceItems(w) });
         return items;
     }
@@ -869,23 +835,10 @@ Singleton {
     }
 
     function showAll() {
-        if (Compositor.capabilities.minimize) {
-            for (const w of Compositor.windows)
-                if (w.is_minimized)
-                    Compositor.setMinimized(w.id, false);
-            hidden = [];
-            return;
-        }
-        for (const h of hidden) {
-            if (!Compositor.windowMap[h.id])
-                continue;
-            const back = Compositor.workspaceMap[h.workspace] ? h.workspace : (Compositor.focusedWorkspace?.id ?? 0);
-            Compositor.moveWindowToWorkspace(h.id, back, false);
-        }
+        for (const w of Compositor.windows)
+            if (w.is_minimized)
+                Compositor.setMinimized(w.id, false);
         hidden = [];
-        for (const ws of Compositor.workspaces)
-            if (isParking(ws))
-                Compositor.unsetWorkspaceName(ws.id);
     }
 
     // ── Quit: close every window of the process; if it outlives them,

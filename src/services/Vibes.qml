@@ -125,14 +125,13 @@ Singleton {
         return spaceWallpaper(screenName) || wallpaperAt(screenName, activeWorkspace(screenName));
     }
 
-    // KWin (docs/KWIN.md §4.2): the screen's wallpaper while a Space (an
+    // docs/KWIN.md §4.2: the screen's wallpaper while a Space (an
     // Activity) is active: the space's `wallpapers` for the display's most
     // specific role (SPACES.md §5), else the per-workspace choice made for
-    // the workspace the space binds to that role (under niri). One image per
+    // the workspace the space binds to that role (documents from before KWin). One image per
     // screen, swapped (crossfaded) on Activity switch. "" = no opinion.
-    // Under niri this stays with the workspaces, as before.
     function spaceWallpaper(screenName) {
-        if (!Spaces.byActivity || !Spaces.enabled || !Spaces.active)
+        if (!Spaces.enabled || !Spaces.active)
             return "";
         const doc = Spaces.active.doc ?? {};
         const roles = Spaces.layout.find(d => d.name === screenName)?.roles ?? [];
