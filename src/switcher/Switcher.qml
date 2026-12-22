@@ -142,6 +142,7 @@ PanelWindow {
     // once the pointer has moved. A move without a modifier also means that
     // the release was lost.
     property var pointerOrigin: null
+    property real steppedAt: 0
     readonly property int holdModifiers: Qt.MetaModifier | Qt.AltModifier | Qt.ControlModifier | Qt.GroupSwitchModifier
 
     function hovered(area, mouse, index) {
@@ -161,8 +162,14 @@ PanelWindow {
         target: Compositor
         enabled: Compositor.capabilities.shortcutKeys === true
         function onShortcutKey(id, state) {
-            if (state !== "released" && (id === "switcher-next" || id === "switcher-prev"))
-                root.step(id === "switcher-next" ? 1 : -1, true);
+            if (state === "released" || (id !== "switcher-next" && id !== "switcher-prev"))
+                return;
+            // A held Tab repeats 25 times a second: too fast to stop on an app.
+            const now = Date.now();
+            if (state === "repeated" && (!root.open || now - root.steppedAt < 150))
+                return;
+            root.steppedAt = now;
+            root.step(id === "switcher-next" ? 1 : -1, true);
         }
         function onModifiersHeld(held) {
             root.apply(Switching.modifiers(root.st, held));
