@@ -60,7 +60,7 @@ assert.strictEqual(P.deviceName(state), "Cody's iPhone"); // the supervised one,
 assert.strictEqual(P.batteryPercent(state), 80); // HFP BattChg 4 of 5
 assert.strictEqual(P.signalBars(state), 3);
 assert.strictEqual(P.carrier(state), "AT&T");
-assert.strictEqual(P.statusLine(state, true), "80%");
+assert.strictEqual(P.statusLine(state, true), "About 80%"); // a 20 % step, not a reading
 assert.strictEqual(P.detailLine(state, true), "Messages and contacts are connected.");
 assert.strictEqual(state.status.version, "0.2.35");
 
@@ -138,6 +138,7 @@ assert.strictEqual(P.batteryText(P.batteryInfo(state)), "About 80%");
 assert.deepStrictEqual(P.batteryInfo(state, 87), { percent: 87, exact: true, source: "ble" });
 assert.strictEqual(P.batteryText(P.batteryInfo(state, 87)), "87%");
 assert.strictEqual(P.statusLine(state, true, 87), "87%");
+assert.strictEqual(P.statusLine(link({ classic_connected: true, map_open: true, battery: 63, calls: { available: true, battery: 4 } }), true), "63%");
 assert.deepStrictEqual(P.batteryInfo(state, -1), P.batteryInfo(state)); // BlueZ has none
 // tether ≥ 0.3.0: top-level `battery` is Battery1, else HFP × 20, else null.
 const hfp4 = { available: true, battery: 4, signal: 3 };

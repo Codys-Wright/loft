@@ -20,7 +20,7 @@ ColumnLayout {
 
     PanelHeader {
         title: Phone.link === "offline" || Phone.link === "unpaired" ? "iPhone" : Phone.deviceName
-        trailing: Phone.battery >= 0 ? `${Phone.battery}%` : ""
+        trailing: Phone.batteryText
         subtitle: {
             switch (Phone.link) {
             case "offline":
