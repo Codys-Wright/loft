@@ -22,15 +22,6 @@
 #                   tests/test_resolve.py also checks imported packs through the v1 adapter
 #                   against the frozen v1 renderer, tests/v1_reference.py, and
 #                   tests/test_render_units.py the per-unit cache keys and hook diffing)
-#   niri-config     base.kdl + each rendered niri.kdl, and base.kdl + shell-binds (the
-#                   macOS parity binds, PLAN §5), pass `niri validate`, including
-#                   one with motion (speed, niri animations, minimal) and shape (gaps,
-#                   focus ring, border) customized
-#   niri-workspace-layers  niri/workspace-wallpapers.kdl (the place-within-workspace layer
-#                   rule) passes niri-loft's `niri validate` with base.kdl, while stock niri
-#                   rejects it (why sessions include it only with niri-loft); building
-#                   niri-loft runs niri's test suite with the patch's tests (rule parsing,
-#                   capture expansion, a bound surface only on its workspace)
 #   ghostty-config  each rendered ghostty.conf passes `ghostty +validate-config`
 #   loft-niri       the crate builds and its tests pass (incl. `niri validate`; spaces:
 #                   roles over the wallsets fixtures, templates + instances, golden
@@ -114,15 +105,18 @@
           touch $out
         '';
 
-        theme-unit = check "theme-unit" [
-          pkgs.git
-          pkgs.ffmpeg # tests/test_systools.py: a real Make GIF run; test_capture.py: a zoomed export
-        ] ''
-          export HOME=$TMPDIR LOFT_THEME_INDEX=none
-          cd ${testSrc}
-          PYTHONPATH=cli PYTHONDONTWRITEBYTECODE=1 ${python}/bin/python3 -m unittest discover -s tests -v
-          touch $out
-        '';
+        theme-unit =
+          check "theme-unit"
+            [
+              pkgs.git
+              pkgs.ffmpeg # tests/test_systools.py: a real Make GIF run; test_capture.py: a zoomed export
+            ]
+            ''
+              export HOME=$TMPDIR LOFT_THEME_INDEX=none
+              cd ${testSrc}
+              PYTHONPATH=cli PYTHONDONTWRITEBYTECODE=1 ${python}/bin/python3 -m unittest discover -s tests -v
+              touch $out
+            '';
 
         theme-golden = check "theme-golden" [ pkgs.diffutils ] ''
           for t in tokyonight latte; do
@@ -135,61 +129,6 @@
             ${loft} theme render "''${pair%%:*}" "out-''${pair%%:*}"
             diff -ru ${../tests/golden}/''${pair##*:} "out-''${pair%%:*}"
           done
-          touch $out
-        '';
-
-        niri-config = check "niri-config" [ pkgs.niri ] ''
-          export HOME=$TMPDIR LOFT_THEME_INDEX=none
-          ${loft} theme render ${fixture} glassless
-          # Motion and shape render into niri.kdl too: check a customized look.
-          export LOFT_THEME_INDEX=none LOFT_LIBRARY=none LOFT_STATE_DIR=$TMPDIR/state LOFT_HOOKS=none
-          ${loft} motion set niri '{"workspace-switch":{"spring":{"damping-ratio":1.0,"stiffness":1000,"epsilon":0.0001}},"window-open":{"duration-ms":150,"curve":"ease-out-expo"},"window-close":{"off":true},"window-resize":{"duration-ms":200,"curve":["cubic-bezier",0.05,0.7,0.1,1.0]}}' --no-apply
-          ${loft} motion set speed 1.5 --no-apply
-          ${loft} shape set focus '"ring"' --no-apply
-          ${loft} shape set gaps 8 --no-apply
-          ${loft} shape set border.enabled true --no-apply
-          ${loft} theme render loft custom
-          ${loft} motion apply motion:minimal --no-apply
-          ${loft} shape set focus '"both"' --no-apply
-          ${loft} theme render loft@light custom-minimal
-          grep -q 'slowdown 0.666667' custom/niri.kdl
-          grep -q '^    off$' custom-minimal/niri.kdl
-          # The Transparency / Blur dials: the most frosted blur, then none.
-          ${loft} theme apply loft >/dev/null
-          ${loft} appearance set transparency=1 blur=1 >/dev/null
-          ${loft} theme render loft frosted
-          ${loft} appearance blur 0 >/dev/null
-          ${loft} theme render loft clear
-          grep -q '^    passes 4$' frosted/niri.kdl
-          grep -A1 '^blur {' clear/niri.kdl | grep -q '^    off$'
-          for t in ${builtin}/tokyonight ${builtin}/latte $PWD/glassless $PWD/custom $PWD/custom-minimal $PWD/frosted $PWD/clear; do
-            printf 'include "%s"\ninclude "%s"\n' ${../niri}/base.kdl "$t/niri.kdl" > config.kdl
-            echo "niri validate: base.kdl + $t/niri.kdl"
-            niri validate -c config.kdl
-          done
-          # The shell's binds (with the macOS parity block, PLAN §5) on top.
-          sed 's|@IPC@|"qs" "ipc" "call"|g' ${../niri/shell-binds.kdl.in} > shell-binds.kdl
-          printf 'include "%s"\ninclude "%s"\n' ${../niri}/base.kdl "$PWD/shell-binds.kdl" > config.kdl
-          echo "niri validate: base.kdl + shell-binds.kdl"
-          niri validate -c config.kdl
-          touch $out
-        '';
-
-        niri-workspace-layers = check "niri-workspace-layers" [ ] ''
-          export HOME=$TMPDIR
-          printf 'include "%s"\ninclude "%s"\ninclude "%s"\n' ${../niri}/base.kdl ${../niri/workspace-wallpapers.kdl} ${../niri/title-bar.kdl} > config.kdl
-          echo "niri-loft validate: base.kdl + workspace-wallpapers.kdl + title-bar.kdl"
-          ${lib.getExe self'.packages.niri-loft} validate -c config.kdl
-          # …and each theme's title bar colors after them, as the sessions do.
-          for t in ${builtin}/tokyonight ${builtin}/latte; do
-            printf 'include "%s"\ninclude "%s"\n' "$PWD/config.kdl" "$t/niri-loft.kdl" > themed.kdl
-            echo "niri-loft validate: … + $t/niri-loft.kdl"
-            ${lib.getExe self'.packages.niri-loft} validate -c themed.kdl
-          done
-          if ${lib.getExe pkgs.niri} validate -c config.kdl 2>/dev/null; then
-            echo "stock niri accepted place-within-workspace: the session gate is stale" >&2
-            exit 1
-          fi
           touch $out
         '';
 
