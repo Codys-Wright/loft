@@ -113,6 +113,15 @@
       }
     },
     {
+      "id": "hermes-voice",
+      "name": "Right Ctrl = Hermes voice (Plasma)",
+      "section": "modmap",
+      "on": false,
+      "remap": {
+        "Ctrl_R": "F23"
+      }
+    },
+    {
       "id": "right-ctrl-mod",
       "name": "Right Ctrl = window-manager key",
       "section": "modmap",

@@ -356,6 +356,15 @@ PanelWindow {
             }
         }
 
+        HermesPill {
+            id: hermes
+            visible: Hermes.enabled && Hermes.screen === root.modelData && room >= 150
+            anchors.verticalCenter: parent.verticalCenter
+            readonly property real endX: face.wsPosition === "right" && workspaces.visible ? workspaces.x - 8 : statusRow.visible ? statusRow.x - 8 : parent.width - 10
+            room: endX - parent.width / 2 - face.islandHalf - 14 - (face.wsPosition === "island" ? face.wsRoom : 0)
+            x: endX - width
+        }
+
         // ── Right: status items (Controls; Settings → Menu Bar) ─────────────
         StatusItems {
             id: statusRow
@@ -376,7 +385,7 @@ PanelWindow {
             window: root
             screenName: root.modelData.name
             // Up to the island, or to the workspaces when they're on this side.
-            maxWidth: root.width / 2 - face.islandHalf - 10 - (face.wsPosition === "left" ? 0 : face.wsRoom)
+            maxWidth: Math.max(0, root.width / 2 - face.islandHalf - 10 - (face.wsPosition === "left" ? 0 : face.wsRoom) - (Hermes.enabled && Hermes.screen === root.modelData ? 210 : 0))
         }
     }
 

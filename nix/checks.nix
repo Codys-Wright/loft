@@ -84,7 +84,7 @@
       loft = lib.getExe self'.packages.loft;
       builtin = self'.packages.loft-themes-builtin;
       fixture = ../tests/fixtures/glassless;
-      python = pkgs.python3.withPackages (ps: [ ps.jsonschema ]);
+      python = pkgs.python3.withPackages (ps: [ ps.jsonschema ps.aiohttp ]);
       testSrc = lib.fileset.toSource {
         root = ../.;
         fileset = lib.fileset.unions [
@@ -95,6 +95,7 @@
           ../schemas
           ../spicetify
           ../tests
+          ../launcher/loft-launcher.sh # test_kwinkeys reads the launcher modes
           ../schemas
           ../spaces
           # tests/test_parity.py: the shell binds' generated block, and the

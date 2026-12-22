@@ -41,6 +41,57 @@ ColumnLayout {
         }
     }
 
+    SettingsCard {
+        visible: Compositor.backend === "kwin"
+        Component.onCompleted: if (visible) KeyRemaps.refresh()
+        PageHeader { title: "Hermes" }
+        SettingsRow {
+            label: "Show voice pill"
+            hint: "Click the mode to switch, Mic to mute Hermes only, or the reply to open its thread."
+            SettingsSwitch {
+                checked: Hermes.enabled
+                onToggled: on => AppMenu.setPref("hermesEnabled", on)
+            }
+        }
+        SettingsRow {
+            visible: Hermes.enabled
+            label: "Microphone"
+            hint: "Hold to talk, double-tap for conversation, tap again to leave. Wake listens for a phrase."
+            SettingsSegmented {
+                options: Hermes.modes
+                current: Hermes.mode
+                onActivated: v => Hermes.setMode(v)
+            }
+        }
+        SettingsRow {
+            visible: Hermes.enabled
+            label: "Use Right Ctrl"
+            hint: "Reserves this key for Hermes through Loft’s Plasma keyboard layer (F23), even when muted."
+            SettingsSwitch {
+                checked: KeyRemaps.groups.some(g => g.id === "hermes-voice" && g.on)
+                onToggled: on => KeyRemaps.setGroup("hermes-voice", on ? "on" : "off")
+            }
+        }
+        SettingsRow {
+            visible: Hermes.enabled
+            label: "Speak replies"
+            SettingsSwitch {
+                checked: Hermes.voice
+                onToggled: on => AppMenu.setPref("hermesVoice", on)
+            }
+        }
+        SettingsRow {
+            visible: Hermes.enabled
+            label: "Display"
+            hint: "Falls back to the rightmost display when disconnected."
+            SettingsSegmented {
+                options: [{ value: "auto", label: "Rightmost" }].concat(Displays.screens.map(s => ({ value: s.name, label: s.name })))
+                current: Displays.resolve(Hermes.output)?.name ?? "auto"
+                onActivated: v => AppMenu.setPref("hermesOutput", v === "auto" ? "" : (Displays.identity(v) || v))
+            }
+        }
+    }
+
     // ── Workspace icons ─────────────────────────────────────────────────
     SettingsCard {
         id: wsCard
