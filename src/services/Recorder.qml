@@ -6,8 +6,8 @@ import Quickshell.Io
 
 // Screen recording of an output, a region or (KWin) a window into
 // ~/Videos/Recordings (the Capture module re-points `dir`). Shown as a live
-// activity in the island. KWin has no
-// wlr-screencopy: `loft-kwin record` (KWin's zkde_screencast →
+// activity in the island. KWin has no wlr-screencopy:
+// `loft-kwin record` (KWin's zkde_screencast →
 // PipeWire → GStreamer, the same H.264 MP4; docs/KWIN.md §4.10).
 //
 // Audio: none | system (the default sink's monitor) | mic (the default
@@ -15,9 +15,8 @@ import Quickshell.Io
 // recorded alongside by ffmpeg and muxed in as a second audio track when
 // the recording stops (the recorder takes a single audio device).
 //
-// Pause is a cut, as on macOS: neither recorder can leave a stretch out
-// (SIGSTOP held the last frame for the whole pause)
-//, so each stretch between pauses is its own part
+// Pause is a cut, as on macOS: the recorder can't leave a stretch out
+// (SIGSTOP held the last frame for the whole pause), so each stretch between pauses is its own part
 // (Recording_….part1.mp4, part2, …, plus .mic1.wav … for "both"), and
 // `loft capture join` makes the one file when the recording stops.
 // IPC: recorder toggle|start|stop|pause.
