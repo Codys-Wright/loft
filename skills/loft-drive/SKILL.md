@@ -42,10 +42,23 @@ After each action, take a screenshot again to check the result before the next s
 Batch steps with `loft-input -s NAME script <<'EOF'`, one command per line, with
 `wait MS` and `shot ARGS…` lines in between.
 
+## Rendering: GPU by default
+
+Sessions render on the GPU (the first `/dev/dri/renderD*`; `LOFT_DEV_RENDER_NODE` picks another),
+offscreen and isolated, so an idle one costs next to no CPU. Don't pass flags for it.
+
+- `--software`: render on the CPU (llvmpipe), capped to 4 threads and 30 fps (`LOFT_DEV_FPS`).
+  Only when the test is about software rendering. Uncapped llvmpipe takes one thread per core.
+- No usable GPU, or it fails to start: loft-dev says so and falls back to `--software` itself.
+  `--gpu` makes that an error instead.
+- `--outputs WxH,WxH,…` (several monitors on niri) is always software. For several monitors on
+  the GPU use `--compositor kwin --output-count N`.
+
 ## KDE sessions (KWin)
 
 To test Loft's shell (or stock plasmashell) on KWin, start the session with
-`--compositor kwin [--shell loft|plasma]` (optionally `--size WxH --output-count N`). It
+`--compositor kwin [--shell loft|plasma]` (optionally `--size WxH --output-count N`; always on
+the GPU, no `--software`). It
 runs in the user unit `loft-dev-kwin-NAME` with a scratch `$HOME`; `loft-dev --stop NAME`
 stops all of it. Wait for `session.env` as above, then give the shell ~10 s to draw.
 
