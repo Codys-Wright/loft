@@ -9,7 +9,6 @@ import Quickshell.Io
 // $LOFT_STATE_DIR/overrides/niri.json and rendered into overrides/niri.kdl,
 // which the session includes; the user's own KDL is never edited (PLAN §4.1).
 //
-//   outputs   live outputs (modes, scale, transform, position, VRR, identity)
 //   keys      every managed setting: { value, source: override|config|default,
 //             config, default, file, line, kind, min, max, options }
 //   binds     every keybind in the config tree, with source and shadowing,
@@ -21,10 +20,7 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    property var outputs: []
     property var keys: ({})
-    // identity → recorded output override
-    property var outputOverrides: ({})
     property string configPath: ""
     property var bindsData: ({ binds: [], files: [], conflicts: [], errors: [] })
 
@@ -32,7 +28,7 @@ Singleton {
     readonly property bool busy: runner.running || queue.length > 0
     property var queue: []
 
-    readonly property bool hasOverrides: Object.values(keys).some(k => k.source === "override") || Object.keys(outputOverrides).length > 0
+    readonly property bool hasOverrides: Object.values(keys).some(k => k.source === "override")
 
     function value(key) {
         return keys[key]?.value;
@@ -46,12 +42,7 @@ Singleton {
         return Object.keys(keys).some(k => k.startsWith(prefix) && keys[k].source === "override");
     }
 
-    function outputByName(name) {
-        return outputs.find(o => o.name === name) ?? null;
-    }
-
     function refresh() {
-        outputsProc.running = true;
         showProc.running = true;
     }
 
@@ -80,15 +71,6 @@ Singleton {
 
     function unsetAll(list) {
         apply({ unset: list });
-    }
-
-    // Live only (pending confirmation), or recorded + rendered.
-    function setOutputs(changes, live, record, done) {
-        apply({ outputs: changes, live: live, record: record, render: record }, done);
-    }
-
-    function resetOutput(identity) {
-        apply({ reset_outputs: [identity] });
     }
 
     // Settings → Keyboard Shortcuts: [{ op: set|disable|enable|reset|add|reset_all,
@@ -141,22 +123,6 @@ Singleton {
     }
 
     Process {
-        id: outputsProc
-        command: ["loft-niri", "--json", "outputs"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const r = JSON.parse(text);
-                    if (Array.isArray(r))
-                        root.outputs = r;
-                } catch (e) {
-                    console.warn(`NiriSettings: bad outputs: ${e}`);
-                }
-            }
-        }
-    }
-
-    Process {
         id: showProc
         command: ["loft-niri", "--json", "show"]
         stdout: StdioCollector {
@@ -168,7 +134,6 @@ Singleton {
                         return;
                     }
                     root.keys = r.keys ?? {};
-                    root.outputOverrides = r.outputs ?? {};
                     root.configPath = r.config ?? "";
                 } catch (e) {
                     console.warn(`NiriSettings: bad show: ${e}`);
@@ -196,14 +161,9 @@ Singleton {
         }
     }
 
-    // niri reports no output events (26.04): refresh when the config is
-    // reloaded, the set of outputs with workspaces changes, or screens change.
+    // Re-read when the set of outputs or the screens change.
     Connections {
         target: Compositor
-        function onConfigLoaded() {
-            root.refresh();
-            root.refreshBinds();
-        }
         function onOutputsChanged() {
             root.refresh();
         }

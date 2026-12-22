@@ -832,15 +832,9 @@ Singleton {
         hidden = hidden.filter(h => !moved.some(m => m.id === h.id)).concat(moved);
     }
 
-    // The traffic lights niri draws on server-side-decorated windows: yellow
-    // hides (like the menu's Hide), a held green opens the window menu there.
+    // Loft's decoration: right-click or a held green opens the window menu.
     Connections {
         target: Compositor
-        function onWindowMinimizeRequested(id) {
-            const w = Compositor.windowMap[id];
-            if (w)
-                root.hideWindows([w]);
-        }
         function onWindowActionsMenuRequested(id, output, x, y) {
             if (Compositor.windowMap[id])
                 root.openContext(output, x, y, "pointer", () => root.trafficLightItems(Compositor.windowMap[id]));

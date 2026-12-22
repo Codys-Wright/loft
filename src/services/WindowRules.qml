@@ -397,13 +397,6 @@ Singleton {
         onExited: root.refresh()
     }
 
-    Connections {
-        target: Compositor
-        function onConfigLoaded() {
-            root.refresh();
-        }
-    }
-
     // `qs ipc call windowrules …` (also `loft windows …`, which talks to
     // loft-niri directly).
     IpcHandler {

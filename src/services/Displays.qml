@@ -10,20 +10,17 @@ import Quickshell.Io
 // (status extras, tray, Control Center) live on one display: the main one, or
 // the fallback while something on the main display is fullscreen.
 //
-// Settings.displays.main / .fallback name a display by niri's identity
+// Settings.displays.main / .fallback name a display by its identity
 // ("Make Model Serial", which survives connector renumbering) or by connector.
 // Empty = automatic: main = the largest display, fallback = the nearest
 // display to its right (else to its left).
 Singleton {
     id: root
 
-    // connector → niri identity, from `niri msg -j outputs` (under KWin:
-    // loft-kwin rebuilds the same "Make Model Serial" from KWin's outputs).
+    // connector → "Make Model Serial", rebuilt by loft-kwin from KWin's outputs.
     property var identities: ({})
     // connector → model name (for labels: "MPG491CX OLED").
     property var models: ({})
-
-    readonly property bool fromKWin: Compositor.backend === "kwin"
 
     // Outputs that are off drop out of KWin's screens: keep what was learnt.
     function fromKWinOutputs() {
@@ -38,7 +35,6 @@ Singleton {
 
     Connections {
         target: KWin
-        enabled: root.fromKWin
         function onDisplaysChanged() {
             root.fromKWinOutputs();
         }
@@ -47,31 +43,24 @@ Singleton {
     readonly property var screens: Quickshell.screens
 
     // ── Output settings (Settings → Displays, IdentifyOverlay) ────────────
-    // One interface, either backend: niri's through loft-niri (NiriSettings,
-    // recorded by identity in Loft's overrides), KWin's through KScreen
-    // (kscreen-doctor; KScreen saves them itself). Records have loft-niri's
-    // `outputs` shape: name, identity, description, modes, mode, scale,
-    // transform, logical, enabled, vrr_supported, vrr_enabled, …; KScreen's
-    // add primary, can_disable, hdr_supported, hdr_enabled, vrr_policy.
-    readonly property var outputs: fromKWin ? KScreen.outputs : NiriSettings.outputs
-    // identity → Loft's recorded override (niri only).
-    readonly property var overrides: fromKWin ? ({}) : NiriSettings.outputOverrides
-    readonly property string error: fromKWin ? KScreen.error : NiriSettings.error
+    // Through KScreen (kscreen-doctor; KScreen saves them itself). Records:
+    // name, identity, description, modes, mode, scale, transform, logical,
+    // enabled, vrr_supported, vrr_enabled, primary, can_disable,
+    // hdr_supported, hdr_enabled, vrr_policy.
+    readonly property var outputs: KScreen.outputs
+    // identity → a change recorded by Loft: none, KScreen keeps its own.
+    readonly property var overrides: ({})
+    readonly property string error: KScreen.error
     // What the page may offer beyond the common set.
     //   record    changes are Loft's overrides (Reset, "changed here")
     //   primary   KDE's primary display; hdr: HDR on/off
     //   backend   who reports the outputs, for messages
-    readonly property var outputCaps: fromKWin ? {
+    readonly property var outputCaps: ({
         record: false,
         primary: true,
         hdr: true,
         backend: "KDE (KScreen)"
-    } : {
-        record: true,
-        primary: false,
-        hdr: false,
-        backend: "niri"
-    }
+    })
 
     function outputByName(name) {
         return outputs.find(o => o.name === name) ?? null;
@@ -79,24 +68,17 @@ Singleton {
 
     // changes: { "<identity or connector>": { mode, scale, transform,
     // position: {x, y}, off, vrr, hdr, primary } }. `live` applies them,
-    // `record` keeps them (niri: Loft's overrides; KWin: already kept).
+    // `record` keeps them (KScreen already does).
     function setOutputs(changes, live, record, done) {
-        if (fromKWin)
-            KScreen.setOutputs(changes, live, record, done);
-        else
-            NiriSettings.setOutputs(changes, live, record, done);
+        KScreen.setOutputs(changes, live, record, done);
     }
 
     function resetOutputs(list) {
-        if (!fromKWin)
-            NiriSettings.apply({ reset_outputs: list });
+        // Nothing recorded by Loft to reset (outputCaps.record).
     }
 
     function refreshOutputs() {
-        if (fromKWin)
-            KScreen.refresh();
-        else
-            NiriSettings.refresh();
+        KScreen.refresh();
     }
 
     // Identify: every screen flashes its name (IdentifyOverlay).
@@ -138,41 +120,16 @@ Singleton {
         return right[0] ?? left[0] ?? others[0] ?? null;
     }
 
-    // The display's active workspace shows a fullscreen window: a tiled
-    // window in the workspace's active column whose tile covers the whole
-    // display. niri 26.04 has no fullscreen flag in its IPC; a fullscreen
-    // tile is exactly output-sized (a fixed-size window sits centred on a
-    // black backdrop the tile includes), while maximized and
-    // maximized-to-edges windows keep out of the bar's exclusive zone. This
-    // is when niri draws the Top layer (the bar) under the window
-    // (render_above_top_layer: the active column is fullscreen). With a
-    // floating window focused the active column is unknown: any fullscreen
-    // tile counts.
+    // The display's current desktop shows a fullscreen window.
     function fullscreenOn(screen) {
-        if (!screen)
-            return false;
-        const ws = Compositor.workspaces.find(w => w.output === screen.name && w.is_active);
-        if (!ws)
-            return false;
-        const active = Compositor.windowMap[ws.active_window_id] ?? null;
-        const column = active && !active.is_floating ? active.layout?.pos_in_scrolling_layout?.[0] : undefined;
-        // KWin has no tiling: every window counts as floating there, so the
-        // column test below never matches. Its windows say fullscreen outright.
-        if (Compositor.backend === "kwin")
-            return fullscreenWindowOn(screen) !== null;
-        return Compositor.windows.some(w => {
-            const size = w.layout?.tile_size;
-            if (w.workspace_id !== ws.id || w.is_floating || !size || size[0] < screen.width - 1 || size[1] < screen.height - 1)
-                return false;
-            return column === undefined || w.layout?.pos_in_scrolling_layout?.[0] === column;
-        });
+        return fullscreenWindowOn(screen) !== null;
     }
 
     // KWin: the fullscreen window on the display's current desktop and
     // Activity (the focused one first), or null. The bar's title strip acts
     // on it (Bar.qml).
     function fullscreenWindowOn(screen) {
-        if (!screen || Compositor.backend !== "kwin")
+        if (!screen)
             return null;
         const ws = Compositor.workspaces.find(w => w.output === screen.name && w.is_active);
         if (!ws)
@@ -194,10 +151,7 @@ Singleton {
     }
 
     function refresh() {
-        if (fromKWin)
-            fromKWinOutputs();
-        else
-            niriOutputs.running = true;
+        fromKWinOutputs();
     }
 
     Component.onCompleted: refresh()
@@ -206,26 +160,6 @@ Singleton {
         target: Compositor
         function onOutputsChanged() {
             root.refresh();
-        }
-    }
-
-    Process {
-        id: niriOutputs
-        command: ["niri", "msg", "-j", "outputs"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const m = {}, models = {};
-                    for (const [name, o] of Object.entries(JSON.parse(text))) {
-                        m[name] = `${o.make} ${o.model} ${o.serial ?? "Unknown"}`;
-                        models[name] = o.model || name;
-                    }
-                    root.identities = m;
-                    root.models = models;
-                } catch (e) {
-                    console.warn(`Displays: ${e}`);
-                }
-            }
         }
     }
 

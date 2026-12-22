@@ -53,7 +53,7 @@ Singleton {
     }
 
     // changes: { "<identity or connector>": { mode, scale, transform,
-    // position, off, vrr, hdr, primary } }, as NiriSettings.setOutputs.
+    // position, off, vrr, hdr, primary } }, as Displays.setOutputs.
     // `live` applies them; `record` alone (keeping a confirmed change) has
     // nothing to do: KScreen already saved it.
     function setOutputs(changes, live, record, done) {
