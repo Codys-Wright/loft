@@ -6,7 +6,7 @@ import Quickshell.Io
 
 // The shell side of Settings → Keyboard Shortcuts:
 //
-//   leaveAlone            Apps to leave alone (niri app ids): Loft's window
+//   leaveAlone            Apps to leave alone (app ids): Loft's window
 //                         shortcuts (⌘Q / hold to quit, Paste as Plain Text,
 //                         Snippets, Quick Panel, Arrange, custom
 //                         shortcuts' window actions) do nothing while one of
@@ -16,8 +16,8 @@ import Quickshell.Io
 //   pauseShellShortcuts   whether the shell part applies (the xremap part
 //                         always does)
 //
-// Stored in <state>/overrides/keyboard.json. The keybinds themselves are
-// niri's (NiriSettings → loft-niri, overrides/niri.kdl).
+// Stored in <state>/overrides/keyboard.json. The shortcuts themselves are
+// LoftConfig's.
 //
 // Custom shortcuts that run a Quick Panel action call this shell over IPC
 // (`… ipc --path <shell> call action run <id>`, everyday/Everyday.qml); the
@@ -87,7 +87,7 @@ Singleton {
     property string refreshedFor: ""
 
     function refreshLoftBinds() {
-        const shortcuts = NiriSettings.bindsData.shortcuts ?? [];
+        const shortcuts = LoftConfig.bindsData.shortcuts ?? [];
         const key = JSON.stringify(ipcPrefix);
         if (ipcPrefix.length === 0 || shortcuts.length === 0 || refreshedFor === key)
             return;
@@ -105,7 +105,7 @@ Singleton {
                 });
         }
         if (ops.length > 0)
-            NiriSettings.bindOps(ops);
+            LoftConfig.bindOps(ops);
     }
 
     Process {
@@ -115,13 +115,13 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 root.qsExe = text.trim();
-                NiriSettings.refreshBinds();
+                LoftConfig.refreshBinds();
             }
         }
     }
 
     Connections {
-        target: NiriSettings
+        target: LoftConfig
         function onBindsDataChanged() {
             root.refreshLoftBinds();
         }

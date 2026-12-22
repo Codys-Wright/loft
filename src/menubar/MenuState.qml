@@ -111,8 +111,8 @@ Singleton {
         anchor = null;
         open = true;
         notifyOpened(index);
-        if (index === 0 && (NiriSettings.bindsData.binds ?? []).length === 0)
-            NiriSettings.refreshBinds();
+        if (index === 0 && (LoftConfig.bindsData.binds ?? []).length === 0)
+            LoftConfig.refreshBinds();
     }
 
     function toggleTitle(screenName, index) {
@@ -519,9 +519,10 @@ Singleton {
         return { key: key, separator: true, label: "", enabled: true };
     }
 
-    // niri's bind for an action (no args), as a shortcut chord.
-    function niriShortcut(action, args) {
-        const binds = NiriSettings.bindsData.binds ?? [];
+    // The shortcut for a window action (Loft's shortcut file names them as niri
+    // did: "close-window"), as a chord.
+    function shortcutFor(action, args) {
+        const binds = LoftConfig.bindsData.binds ?? [];
         const b = binds.find(x => x.action === action && !x.shadowed && JSON.stringify(x.args ?? []) === JSON.stringify(args ?? []));
         if (!b)
             return [];
@@ -529,13 +530,13 @@ Singleton {
         return [(b.modifiers ?? []).map(m => names[m] ?? m).concat([b.trigger.length === 1 ? b.trigger.toUpperCase() : b.trigger])];
     }
 
-    // Close Window's chord: niri's close-window bind, else the shell's ⌘Q
+    // Close Window's chord: the close-window shortcut, else the shell's ⌘Q
     // bind (`quit keyAt`, everyday/QuitGuard.qml), which closes it too.
     function closeShortcut() {
-        const own = niriShortcut("close-window");
+        const own = shortcutFor("close-window");
         if (own.length > 0)
             return own;
-        const b = (NiriSettings.bindsData.binds ?? []).find(x => x.action === "spawn" && !x.shadowed && (x.args ?? []).some(a => / quit key(At)?\b/.test(String(a))) && (x.modifiers ?? []).length > 0 && x.trigger.length === 1);
+        const b = (LoftConfig.bindsData.binds ?? []).find(x => x.action === "spawn" && !x.shadowed && (x.args ?? []).some(a => / quit key(At)?\b/.test(String(a))) && (x.modifiers ?? []).length > 0 && x.trigger.length === 1);
         if (!b)
             return [];
         const names = { Mod: "Super", Super: "Super", Ctrl: "Control", Control: "Control", Alt: "Alt", Shift: "Shift" };
@@ -576,9 +577,9 @@ Singleton {
 
         if (AppMenu.pref("windowCommands")) {
             items.push(sep("s-window"));
-            items.push({ key: "fullscreen", label: "Toggle Full Screen", enabled: true, shortcut: niriShortcut("fullscreen-window"), run: () => Compositor.toggleFullscreen(w.id) });
+            items.push({ key: "fullscreen", label: "Toggle Full Screen", enabled: true, shortcut: shortcutFor("fullscreen-window"), run: () => Compositor.toggleFullscreen(w.id) });
             items.push({ key: "maximize", label: "Zoom", enabled: true, run: () => Compositor.maximizeToEdges(w.id) });
-            items.push({ key: "center", label: "Center", enabled: true, shortcut: niriShortcut("center-column"), run: () => Compositor.centerWindow(w.id) });
+            items.push({ key: "center", label: "Center", enabled: true, shortcut: shortcutFor("center-column"), run: () => Compositor.centerWindow(w.id) });
             if (Features.on("arrange"))
                 items.push({ key: "arrange", label: "Arrange", enabled: true, submenu: true, children: Arrange.items(w) });
             if (!own)
@@ -604,7 +605,7 @@ Singleton {
             { key: "about", label: "About loft", enabled: true, run: () => root.showAbout(null) },
             sep("s1"),
             { key: "settings", label: "Settings…", enabled: true, shortcut: [["Super", ","]], run: () => Panels.settingsOpen = true },
-            { key: "overview", label: "Overview", enabled: true, shortcut: niriShortcut("toggle-overview"), run: () => Compositor.toggleOverview() },
+            { key: "overview", label: "Overview", enabled: true, shortcut: shortcutFor("toggle-overview"), run: () => Compositor.toggleOverview() },
             sep("s2"),
             { key: "show-all", label: "Show All", enabled: hidden.length > 0, run: () => root.showAll() }
         ];
@@ -846,10 +847,10 @@ Singleton {
             items.push(...Arrange.tileRows(w));
             items.push(sep("s-tiles"));
         }
-        items.push({ key: "fullscreen", label: "Enter Full Screen", enabled: true, shortcut: niriShortcut("fullscreen-window"), run: () => Compositor.toggleFullscreen(w.id) });
+        items.push({ key: "fullscreen", label: "Enter Full Screen", enabled: true, shortcut: shortcutFor("fullscreen-window"), run: () => Compositor.toggleFullscreen(w.id) });
         items.push({ key: "maximize", label: "Zoom", enabled: true, run: () => Compositor.maximizeToEdges(w.id) });
         if (!Features.on("arrange"))
-            items.push({ key: "center", label: "Center", enabled: true, shortcut: niriShortcut("center-column"), run: () => Compositor.centerWindow(w.id) });
+            items.push({ key: "center", label: "Center", enabled: true, shortcut: shortcutFor("center-column"), run: () => Compositor.centerWindow(w.id) });
         items.push(sep("s-move"));
         const displays = displayItems(w);
         items.push({ key: "display", label: "Move to Display", enabled: displays.length > 0, submenu: displays.length > 0, children: displays });

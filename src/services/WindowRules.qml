@@ -6,7 +6,7 @@ import Quickshell.Io
 import qs.services
 
 // Settings → Window Rules: translucent windows ("window glass") and per-app
-// niri window rules, through `loft-niri` (crates/loft-niri/src/window_rules.rs).
+// window rules, through LoftConfig's helper (its src/window_rules.rs).
 //
 //   glass     { effective, theme, user }: on/off, focused / unfocused
 //             opacity, blur. The theme's come from theme.json `windows`
@@ -25,13 +25,9 @@ import qs.services
 //   config    every window-rule in the niri config tree: { file, line,
 //             origin (loft|theme|config), matches, excludes, settings }
 //
-// Writes go through NiriSettings.apply → `loft-niri apply`: stored in
-// overrides/niri.json, rendered into overrides/niri.kdl, checked with
-// `niri validate` (rolled back if niri rejects it), niri reloads.
-//
-// The rules are rendered when the shell starts and whenever the theme's
-// `windows` values change (a theme apply), so the fragment always carries
-// the global look and the built-in list.
+// Writes go through LoftConfig.apply; loft-kwin turns the rules into KWin's
+// (`windows kwin-rules`, docs/KWIN.md §4.17). Records may hold fields from
+// before KWin (open-floating, default-column-width): they are ignored.
 Singleton {
     id: root
 
@@ -48,7 +44,7 @@ Singleton {
     readonly property var configRules: data.config ?? []
     readonly property var seedRules: data.seed?.rules ?? {}
     readonly property bool kwin: Compositor.backend === "kwin"
-    // connector → roles, most specific first (loft-niri windows kwin-rules).
+    // connector → roles, most specific first (windows kwin-rules).
     property var roles: ({})
 
     // Settings → Window Rules opens on this app (the dock's "Window Rules…").
@@ -57,7 +53,7 @@ Singleton {
     // ── Reading ──────────────────────────────────────────────────────────
     function refresh() {
         listProc.running = true;
-        rolesProc.command = ["loft-niri", "--json", "windows", "kwin-rules"].concat(kwin ? ["--displays", JSON.stringify(KWin.displays ?? [])] : []);
+        rolesProc.command = [LoftConfig.bin, "--json", "windows", "kwin-rules"].concat(kwin ? ["--displays", JSON.stringify(KWin.displays ?? [])] : []);
         rolesProc.running = true;
     }
 
@@ -238,9 +234,9 @@ Singleton {
     // ── Writing ──────────────────────────────────────────────────────────
     function apply(batch, done) {
         error = "";
-        NiriSettings.apply(batch, r => {
+        LoftConfig.apply(batch, r => {
             if (!r.ok)
-                root.error = r.error ?? "loft-niri failed";
+                root.error = r.error ?? `${LoftConfig.bin} failed`;
             root.refresh();
             if (done)
                 done(r);
@@ -279,7 +275,7 @@ Singleton {
     }
 
     // Keep an app opaque (or not): through its built-in entry when it has
-    // one (and no per-app glass choice), else its own record (loft-niri's
+    // one (and no per-app glass choice), else its own record (the helper's
     // opaque_batch, mirrored).
     function setOpaque(appId, on) {
         const g = rule(appId).glass;
@@ -333,7 +329,7 @@ Singleton {
     // ── Plumbing ─────────────────────────────────────────────────────────
     Process {
         id: listProc
-        command: ["loft-niri", "--json", "windows", "list"]
+        command: [LoftConfig.bin, "--json", "windows", "list"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -364,35 +360,20 @@ Singleton {
         }
     }
 
-    // Render the fragment (no-op when unchanged): on start and when the
-    // theme's `windows` values change.
+    // On start and when the theme's `windows` values change (a theme apply):
+    // the effective glass is the theme's under the user's.
     readonly property string themeWindows: JSON.stringify(Theme.windows ?? {})
-    onThemeWindowsChanged: renderTimer.restart()
-    Component.onCompleted: renderTimer.restart()
+    onThemeWindowsChanged: refreshTimer.restart()
+    Component.onCompleted: refreshTimer.restart()
 
     Timer {
-        id: renderTimer
+        id: refreshTimer
         interval: 800
-        onTriggered: renderProc.running = true
-    }
-
-    Process {
-        id: renderProc
-        command: ["loft-niri", "--json", "render"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const r = JSON.parse(text);
-                    if (r.ok === false)
-                        console.warn(`WindowRules: render: ${r.error}`);
-                } catch (e) {}
-            }
-        }
-        onExited: root.refresh()
+        onTriggered: root.refresh()
     }
 
     // `qs ipc call windowrules …` (also `loft windows …`, which talks to
-    // loft-niri directly).
+    // the helper directly).
     IpcHandler {
         target: "windowrules"
 

@@ -15,7 +15,7 @@ ColumnLayout {
     readonly property int delay: KdeInput.repeatDelay
     readonly property int rate: KdeInput.repeatRate
     readonly property int remapCount: Object.keys(KeyRemaps.everywhere ?? {}).length + Object.keys(KeyRemaps.appRules ?? {}).length
-    readonly property int shortcutCount: NiriSettings.shortcuts.length
+    readonly property int shortcutCount: LoftConfig.shortcuts.length
 
     PageIntro {
         icon: "󰌌"

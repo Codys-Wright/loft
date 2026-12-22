@@ -102,37 +102,34 @@ Scope {
         }
     }
 
-    // The niri pages show live state: re-read it whenever they're opened.
+    // These pages show live state: re-read it whenever they're opened.
     // (Overviews show counts from them too: Keyboard & Mouse, Spaces &
     // Windows.)
-    function refreshNiri() {
+    function refreshPage() {
         if (!open)
             return;
         const s = current;
         if (s === "keybinds")
-            NiriSettings.refreshBinds();
+            LoftConfig.refreshBinds();
         else if (s === "windowrules")
             WindowRules.refresh();
         else if (s === "keyremaps")
             KeyRemaps.refresh();
         else if (s === "displays")
             Displays.refreshOutputs();
-        else if (s === "layout") {
-            NiriSettings.refresh();
+        else if (s === "layout")
             KdeMotion.reload();
-        } else if (s === "input") {
-            NiriSettings.refresh();
-            NiriSettings.refreshBinds();
+        else if (s === "input") {
+            LoftConfig.refreshBinds();
             KeyRemaps.refresh();
         } else if (s === "windows") {
-            NiriSettings.refresh();
             KdeMotion.reload();
             WindowRules.refresh();
         }
     }
-    onOpenChanged: refreshNiri()
+    onOpenChanged: refreshPage()
     onCurrentChanged: {
-        refreshNiri();
+        refreshPage();
         // A new page starts at its top (a search hit scrolls after this).
         content.contentY = 0;
     }
@@ -167,7 +164,7 @@ Scope {
         onTriggered: root.rowIndex = root.buildIndex()
     }
 
-    // SettingsRow / NiriRow (they have `hintColor`) and PageHeader titles
+    // SettingsRow (they have `hintColor`) and PageHeader titles
     // (`actions`) of every page slot, in page order.
     function buildIndex() {
         const out = [];

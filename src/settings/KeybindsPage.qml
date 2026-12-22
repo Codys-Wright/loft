@@ -6,20 +6,18 @@ import qs.palette
 import qs.services
 
 // Settings → Keyboard Shortcuts (macOS's Keyboard Shortcuts pane): every
-// niri bind of the session — Loft's, the theme's and the user's own niri
-// config — grouped (Loft, Screenshots, Windows, Workspaces, …), searchable.
+// shortcut of the session, grouped (Loft, Screenshots, Windows, Workspaces,
+// …), searchable.
 //
-// Click a shortcut to record a new one (a key niri already uses has to be
-// typed: niri runs it before the window sees it). A combination another
+// Click a shortcut to record a new one (a key KWin already uses has to be
+// typed: KWin runs it before the window sees it). A combination another
 // shortcut has asks first and then takes it over (that one shows as
 // replaced). The check box turns a shortcut off; ↺ restores one; custom
-// shortcuts run a Quick Panel action, a command or a niri action.
+// shortcuts run a Loft action or a command.
 //
-// Changes go through loft-niri (crates/loft-niri/src/shortcuts.rs): stored
-// in <state>/overrides/niri.json, rendered into overrides/niri.kdl (included
-// last, so it wins over every other file), checked with `niri validate`
-// first and rolled back if niri rejects it. Theme changes and home-manager
-// switches don't touch them.
+// Changes go through LoftConfig, which refuses an invalid one and leaves the
+// shortcuts as they were. Theme changes and home-manager switches don't
+// touch them.
 //
 // The second tab: Apps to leave alone (services/Shortcuts.qml).
 ColumnLayout {
@@ -37,7 +35,7 @@ ColumnLayout {
     property string lastError: ""
     property bool confirmRestore: false
 
-    readonly property var rows: NiriSettings.shortcuts
+    readonly property var rows: LoftConfig.shortcuts
     readonly property var categoryOrder: ["Custom", "Loft", "Screenshots", "Windows", "Workspaces", "Displays", "Apps", "Media & Hardware", "System", "Other"]
 
     function changed(r) {
@@ -68,7 +66,7 @@ ColumnLayout {
     readonly property int changedCount: rows.filter(changed).length
 
     // ── Combos ───────────────────────────────────────────────────────────
-    // loft-niri's normalization (binds.rs `normalize`): canonical modifier
+    // The helper's normalization (binds.rs `normalize`): canonical modifier
     // names and order, single characters upper-cased. "" when invalid.
     function canon(text) {
         const parts = String(text).trim().split("+").map(p => p.trim());
@@ -127,23 +125,23 @@ ColumnLayout {
         case "custom":
             return "Custom";
         }
-        return `Your niri config · ${(r.file ?? "").replace(/^.*\//, "")}:${r.line}`;
+        return `Your config · ${(r.file ?? "").replace(/^.*\//, "")}:${r.line}`;
     }
 
     // ── Changes ──────────────────────────────────────────────────────────
     function run(ops) {
         lastError = "";
-        NiriSettings.bindOps(ops, res => {
+        LoftConfig.bindOps(ops, res => {
             if (!res.ok)
-                page.lastError = shortError(res.error ?? "loft-niri failed");
+                page.lastError = shortError(res.error ?? `${LoftConfig.bin} failed`);
         });
     }
 
-    // `niri validate`'s report, down to its point (the change was rolled back).
+    // The helper's report, down to its point (the change was rolled back).
     function shortError(e) {
         const key = /invalid key: ([^\n]+)/.exec(e);
         if (key)
-            return `niri doesn't know the key “${key[1].trim()}” — nothing was changed.`;
+            return `There is no key called “${key[1].trim()}” — nothing was changed.`;
         if (!e.startsWith("niri rejected"))
             return e;
         const points = e.split("\n").filter(l => l.includes("×")).map(l => l.replace(/^.*×\s*/, "").trim());
@@ -161,7 +159,7 @@ ColumnLayout {
         const c = canon(combo);
         const r = rowById(id);
         if (c === "" || !r) {
-            lastError = `“${combo}” isn't a shortcut niri understands (e.g. Mod+Shift+T, Super+F5)`;
+            lastError = `“${combo}” isn't a shortcut Loft understands (e.g. Mod+Shift+T, Super+F5)`;
             return;
         }
         if (r.combo && r.combo.toLowerCase() === c.toLowerCase() && r.state !== "disabled")
@@ -184,42 +182,12 @@ ColumnLayout {
 
     // ── Adding ───────────────────────────────────────────────────────────
     property bool adding: false
-    // loft | command | niri
+    // loft | command
     property string addKind: "loft"
     property string addLoft: ""
     property string addCommand: ""
-    property string addNiri: "toggle-overview"
-    property string addNiriArg: ""
     property string addTitle: ""
     property string addCombo: ""
-
-    readonly property var niriActions: [
-        { value: "toggle-overview", label: "Overview" },
-        { value: "close-window", label: "Close window" },
-        { value: "fullscreen-window", label: "Full screen" },
-        { value: "toggle-windowed-fullscreen", label: "Windowed full screen" },
-        { value: "maximize-column", label: "Maximize column" },
-        { value: "center-column", label: "Center column" },
-        { value: "toggle-window-floating", label: "Float / tile window" },
-        { value: "switch-focus-between-floating-and-tiling", label: "Focus floating / tiled" },
-        { value: "switch-preset-column-width", label: "Next column width" },
-        { value: "set-column-width", label: "Set column width…", arg: "50%" },
-        { value: "consume-or-expel-window-left", label: "Join / split column (left)" },
-        { value: "toggle-column-tabbed-display", label: "Tabbed column" },
-        { value: "focus-column-left", label: "Focus column left" },
-        { value: "focus-column-right", label: "Focus column right" },
-        { value: "move-column-left", label: "Move column left" },
-        { value: "move-column-right", label: "Move column right" },
-        { value: "focus-workspace", label: "Focus workspace…", arg: "1" },
-        { value: "move-column-to-workspace", label: "Move column to workspace…", arg: "1" },
-        { value: "focus-workspace-previous", label: "Previous workspace" },
-        { value: "focus-monitor-next", label: "Focus next display" },
-        { value: "move-window-to-monitor-next", label: "Move window to next display" },
-        { value: "screenshot", label: "niri screenshot (interactive)" },
-        { value: "screenshot-screen", label: "niri screenshot screen" },
-        { value: "power-off-monitors", label: "Turn displays off" },
-        { value: "show-hotkey-overlay", label: "niri's hotkey overlay" }
-    ]
 
     function addRecord() {
         switch (addKind) {
@@ -227,18 +195,6 @@ ColumnLayout {
             return addLoft === "" ? null : Shortcuts.actionRecord(addLoft, addTitle || Actions.label(addLoft));
         case "command":
             return addCommand.trim() === "" ? null : { action: "spawn-sh", args: [addCommand.trim()], title: addTitle || addCommand.trim() };
-        case "niri":
-            {
-                const a = niriActions.find(x => x.value === addNiri);
-                if (!a)
-                    return null;
-                const r = { action: addNiri, title: addTitle || a.label.replace(/…$/, "") };
-                if (a.arg !== undefined) {
-                    const v = addNiriArg.trim() || a.arg;
-                    r.args = [/^-?\d+$/.test(v) ? parseInt(v) : v];
-                }
-                return r;
-            }
         }
         return null;
     }
@@ -313,7 +269,7 @@ ColumnLayout {
 
             Text {
                 Layout.fillWidth: true
-                text: `${page.rows.length} shortcuts · click one to change it. Changes are checked with niri validate and win over every niri file, your Nix config included.`
+                text: `${page.rows.length} shortcuts · click one to change it. Changes win over your Nix config.`
                 color: Theme.subtext
                 font.family: Theme.fontUi
                 font.pixelSize: 11
@@ -364,7 +320,7 @@ ColumnLayout {
 
         // Errors: ours (validation) and the config tree's.
         Repeater {
-            model: (page.lastError ? [page.lastError] : []).concat(NiriSettings.bindsData.errors ?? [])
+            model: (page.lastError ? [page.lastError] : []).concat(LoftConfig.bindsData.errors ?? [])
             delegate: Text {
                 required property string modelData
                 Layout.fillWidth: true
@@ -428,7 +384,7 @@ ColumnLayout {
         SettingsRow {
             label: "Does"
             SettingsSegmented {
-                options: [{ value: "loft", label: "Loft action" }, { value: "command", label: "Command" }, { value: "niri", label: "niri action" }]
+                options: [{ value: "loft", label: "Loft action" }, { value: "command", label: "Command" }]
                 current: page.addKind
                 onActivated: v => page.addKind = v
             }
@@ -464,28 +420,8 @@ ColumnLayout {
         }
 
         SettingsRow {
-            visible: page.addKind === "niri"
-            label: "niri action"
-            RowLayout {
-                spacing: 8
-                SettingsSelect {
-                    implicitWidth: 240
-                    options: page.niriActions
-                    current: page.addNiri
-                    onActivated: v => page.addNiri = v
-                }
-                SettingsTextField {
-                    visible: page.niriActions.find(a => a.value === page.addNiri)?.arg !== undefined
-                    implicitWidth: 90
-                    placeholder: page.niriActions.find(a => a.value === page.addNiri)?.arg ?? ""
-                    onEdited: t => page.addNiriArg = t
-                }
-            }
-        }
-
-        SettingsRow {
             label: "Name"
-            hint: "Shown here and in niri's hotkey overlay"
+            hint: "Shown here and in Plasma's Shortcuts settings"
             SettingsTextField {
                 implicitWidth: 240
                 placeholder: page.addKind === "loft" && page.addLoft ? Actions.label(page.addLoft) : "optional"
@@ -671,7 +607,7 @@ ColumnLayout {
                         SettingsTextField {
                             id: typeField
                             Layout.fillWidth: true
-                            placeholder: "e.g. Mod+Shift+T — keys niri already uses never reach this window"
+                            placeholder: "e.g. Mod+Shift+T — keys KWin already uses never reach this window"
                             onCommitted: t => {
                                 if (t.trim() !== "")
                                     page.propose(row.r.id, t);
@@ -693,7 +629,7 @@ ColumnLayout {
         Layout.topMargin: 20
         visible: page.tab === "shortcuts" && page.groups.length === 0
         horizontalAlignment: Text.AlignHCenter
-        text: page.rows.length === 0 ? "No shortcuts found — is the niri config readable?" : "No shortcuts match."
+        text: page.rows.length === 0 ? "No shortcuts found" : "No shortcuts match."
         color: Theme.subtext
         font.family: Theme.fontUi
         font.pixelSize: 13

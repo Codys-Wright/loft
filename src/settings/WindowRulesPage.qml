@@ -6,16 +6,13 @@ import qs.services
 
 // Settings → Window Rules: translucent windows (every app window frosted,
 // the focused one too, with separate focused / unfocused opacity), the apps
-// kept opaque, and per-app niri window rules (open maximized /
-// full screen, square corners, hidden from screen capture, Assign To).
+// kept opaque, and per-app window rules (open maximized / full screen, where
+// it opens, square corners, hidden from screen capture, Assign To).
 //
-// Read-only: the window-rules in the niri config — Loft's base.kdl, the
-// theme's fragment and the user's own files, with file:line — per app and
-// the rest (global / title rules) at the bottom.
+// Read-only: rules set by files (Loft's, the theme's, the user's), with
+// file:line — per app and the rest (global / title rules) at the bottom.
 //
-// Writes go through WindowRules → loft-niri: stored in overrides/niri.json,
-// rendered into overrides/niri.kdl (included last), checked with `niri
-// validate` first and rolled back if niri rejects it.
+// Writes go through WindowRules → LoftConfig.
 ColumnLayout {
     id: page
     spacing: 12
@@ -33,7 +30,7 @@ ColumnLayout {
     property Flickable flick: null
     // The Settings window is open (SettingsApp). Every page is built when
     // the shell starts, so the app list (a row and an AppIcon per app, with
-    // every app id your niri config names) is only built while it shows.
+    // every app id your config names) is only built while it shows.
     property bool shown: true
     readonly property bool active: visible && shown
 
@@ -143,7 +140,7 @@ ColumnLayout {
         case "theme":
             return `Theme · ${where}`;
         }
-        return `Your niri config · ${where}`;
+        return `Your config · ${where}`;
     }
 
     function addApp(id) {
@@ -152,7 +149,7 @@ ColumnLayout {
         selected = id;
     }
 
-    // Installed apps: { value: niri app id (StartupWMClass, else the entry id), label }.
+    // Installed apps: { value: app id (StartupWMClass, else the entry id), label }.
     readonly property var installed: !active ? [] : Apps.entries.filter(e => !e.noDisplay).map(e => ({
                 value: e.startupClass || e.id,
                 label: e.name
@@ -252,7 +249,7 @@ ColumnLayout {
             spacing: 8
             Text {
                 Layout.fillWidth: true
-                text: "niri fades the whole window, text included. Apps that draw their own see-through background (a terminal's background opacity) look sharper with “App's own”. niri can't tell full-screen windows apart, so video players and games are kept opaque below; keep any other app opaque from its dock menu (Window Rules ▸ Keep Opaque) or here."
+                text: "A translucent window fades whole, text included. Apps that draw their own see-through background (a terminal's background opacity) look sharper with “App's own”. Video players and games are kept opaque below; keep any other app opaque from its dock menu (Window Rules ▸ Keep Opaque) or here."
                 color: Theme.subtext
                 font.family: Theme.fontUi
                 font.pixelSize: 11
@@ -273,7 +270,7 @@ ColumnLayout {
         }
 
         Repeater {
-            model: (WindowRules.error ? [WindowRules.error] : []).concat(NiriSettings.error && NiriSettings.error !== WindowRules.error ? [NiriSettings.error] : [])
+            model: (WindowRules.error ? [WindowRules.error] : []).concat(LoftConfig.error && LoftConfig.error !== WindowRules.error ? [LoftConfig.error] : [])
             delegate: Text {
                 required property string modelData
                 Layout.fillWidth: true
@@ -697,7 +694,7 @@ ColumnLayout {
         }
         Text {
             Layout.fillWidth: true
-            text: "Window rules for all windows or by title, from Loft, the theme and your niri config. Edit them in their files."
+            text: "Window rules for all windows or by title, from Loft, the theme and your config. Edit them in their files."
             color: Theme.subtext
             font.family: Theme.fontUi
             font.pixelSize: 11
