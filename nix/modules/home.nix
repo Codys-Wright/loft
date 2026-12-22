@@ -1274,7 +1274,7 @@
             started=" "
             # The same for a plain xremap.service once Loft runs the keyboard
             # layer: two xremaps would remap every key twice.
-            for pair in studio-shell:loft-shell studio-launcher:loft-launcher${lib.optionalString cfg.keyboard.enable " xremap:loft-keys"}; do
+            for pair in studio-shell:loft-plasma-shell studio-launcher:loft-plasma-launcher${lib.optionalString cfg.keyboard.enable " xremap:loft-plasma-keys"}; do
               if ${pkgs.systemd}/bin/systemctl --user is-active --quiet "''${pair%%:*}.service"; then
                 run ${pkgs.systemd}/bin/systemctl --user stop "''${pair%%:*}.service" || true
                 run ${pkgs.systemd}/bin/systemctl --user start "''${pair#*:}.service" || true
