@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# End-to-end scenarios on an isolated headless KWin session (docs/TESTING.md).
+#   tests/e2e/run [-l] [NAME|FILE.sh ...]      no names: every tests/e2e/scenarios/*.sh
+# Each scenario gets a fresh session. Exit 0: all passed. 1: one failed. 2: bad usage.
+# E2E_READY_TIMEOUT (s, default 90), E2E_OUT (artifacts), E2E_ALLOW (extra log regex).
+set -uo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+root="$(cd "$here/../.." && pwd)"
+ready_timeout="${E2E_READY_TIMEOUT:-90}"
+out="${E2E_OUT:-${XDG_CACHE_HOME:-$HOME/.cache}/loft-e2e/$(date +%Y%m%d-%H%M%S)-$$}"
+
+case "${1:-}" in
+  -l | --list) for f in "$here"/scenarios/*.sh; do basename "$f" .sh; done; exit 0 ;;
+  -h | --help) sed -n '2,6s/^# \?//p' "$0"; exit 0 ;;
+esac
+files=()
+for a in "$@"; do
+  if [ -f "$a" ]; then files+=("$(realpath "$a")")
+  elif [ -f "$here/scenarios/$a.sh" ]; then files+=("$here/scenarios/$a.sh")
+  else echo "e2e: no scenario $a (see --list)" >&2; exit 2; fi
+done
+[ $# -gt 0 ] || files=("$here"/scenarios/*.sh)
+mkdir -p "$out"
+
+dev="$(command -v loft-dev || true)"
+if [ -z "$dev" ]; then
+  nix run "$root#dev" -- --list > /dev/null 2> "$out/build.log" ||
+    { echo "e2e: could not build loft-dev:" >&2; tail -20 "$out/build.log" >&2; exit 1; }
+  dev="$(nix eval --raw "$root#apps.$(uname -m)-linux.dev.program" 2>> "$out/build.log")"
+fi
+[ -x "$dev" ] || { echo "e2e: no loft-dev (see $out/build.log)" >&2; exit 1; }
+
+# shellcheck source=tests/e2e/lib.sh
+. "$here/lib.sh"
+session=""
+trap 'stop_session' EXIT
+trap 'exit 130' INT TERM
+
+pass=0 fail=0
+for f in "${files[@]}"; do
+  name="$(basename "$f" .sh)"; art="$out/$name"; mkdir -p "$art"
+  session="e2e-$$-$((pass + fail))"
+  t0=$SECONDS; why=""
+  if ! start_session > "$art/start.log" 2>&1; then
+    why="session not ready: $(tail -1 "$art/start.log")"
+  else
+    # Not in an `if`: bash ignores `set -e` there.
+    (trap 'release' EXIT; set -e; . "$f") > "$art/scenario.log" 2>&1
+    rc=$?
+    [ "$rc" = 0 ] || why="$(tail -1 "$art/scenario.log")"
+    [ "$rc" = 0 ] || why="${why:-exit $rc}"
+  fi
+  save_log
+  if errs="$(qml_errors)"; then why="${why:+$why; }QML errors: $(head -1 <<< "$errs")"; printf '%s\n' "$errs" > "$art/qml-errors.log"; fi
+  [ -z "$why" ] || shot "$art/failure.png" || true
+  stop_session
+  if [ -z "$why" ]; then pass=$((pass + 1)); echo "ok    $name ($((SECONDS - t0))s)"
+  else fail=$((fail + 1)); echo "FAIL  $name ($((SECONDS - t0))s): $why"; echo "      artifacts: $art"; fi
+done
+echo "e2e: $pass passed, $fail failed"
+[ "$fail" = 0 ]

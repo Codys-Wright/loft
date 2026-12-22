@@ -379,6 +379,34 @@ marker lives in the session's runtime dir, and no installed unit is touched.
 
 Agents: this changes the person's desktop. Only start it when asked.
 
+## Automated scenarios: tests/e2e/run
+
+```sh
+tests/e2e/run                 # every scenario; --list names them
+tests/e2e/run settings        # one, or a path to a .sh file
+```
+
+Each scenario gets its own headless KWin session (`loft-dev --compositor kwin`), waited for
+with a timeout (`E2E_READY_TIMEOUT`, 90 s) and always torn down. It fails when a command
+fails or when the session's log has QML errors (`E2E_ALLOW=REGEX` skips known ones). The logs,
+and a `failure.png` when it failed, land in `~/.cache/loft-e2e/` (`E2E_OUT`). Commands run in
+the session refuse to start without its private D-Bus.
+
+To add a test, put a few lines in `tests/e2e/scenarios/NAME.sh`:
+
+```sh
+ipc settings toggle                            # shell IPC: TARGET FUNCTION [ARG...]
+wait_until 10 window_open 'Loft Settings'      # regex on "CLASS<TAB>TITLE", layer surfaces too
+press Escape
+wait_until 10 window_closed 'Loft Settings'
+assert_eq false "$(ipc motion status | jq .reduce)"
+```
+
+Also `hold KEY [TAP...]` / `release`, `type_text`, `click X Y`, `shot FILE`, `assert COMMAND`
+and `in_session COMMAND` (never call `loft-kwin`, `qdbus` or `gdbus` without it: they would
+reach the live desktop). `tests/e2e/examples/hold-release.sh` holds Super, taps Tab,
+screenshots the switcher and lets go. The helpers are in `tests/e2e/lib.sh`.
+
 ## Worked example
 
 ```sh
