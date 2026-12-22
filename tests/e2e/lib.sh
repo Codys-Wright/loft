@@ -58,7 +58,8 @@ start_session() {
 stop_session() {
   release > /dev/null 2>&1 || true
   [ -n "$session" ] || return 0
-  "$dev" --stop "$session" > /dev/null 2>&1
+  # A second Ctrl-C (or timeout's TERM to the group) must not cut this short.
+  (trap '' INT TERM; "$dev" --stop "$session") > /dev/null 2>&1
   [ -z "${dev_pid:-}" ] || { kill "$dev_pid"; wait "$dev_pid"; } 2> /dev/null
   rm -rf "${XDG_RUNTIME_DIR:?}/loft-dev-$session"
   session=""; dev_pid=""
