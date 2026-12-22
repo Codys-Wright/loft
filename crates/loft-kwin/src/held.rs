@@ -54,19 +54,29 @@ fn held(devices: &[File]) -> Option<bool> {
     known
 }
 
+/// A test session's stand-in for the kernel: LOFT_DEV_HELD_KEYS names a file
+/// with the key codes that are down (tests/e2e writes it). None: unreadable.
+fn held_in_file(path: &std::path::Path) -> Option<bool> {
+    let text = std::fs::read_to_string(path).ok()?;
+    Some(text.split_whitespace().filter_map(|c| c.parse().ok()).any(|c: usize| MODIFIERS.contains(&c)))
+}
+
 /// Wait for the release after a switcher shortcut. A newer press takes over.
-/// Not in a loft-dev session: its keys are virtual, the kernel's are the host's.
+/// Never the kernel's keys in a loft-dev session: its keys are virtual, the
+/// kernel's are the host's. There, LOFT_DEV_HELD_KEYS or nothing.
 pub(crate) fn watch(emit: fn(&Value)) {
-    if std::env::var_os("LOFT_DEV_HOST_RUNTIME").is_some() || std::env::var_os("LOFT_SESSION").is_some() {
+    let session = std::env::var_os("LOFT_DEV_HOST_RUNTIME").is_some() || std::env::var_os("LOFT_SESSION").is_some();
+    let file = std::env::var_os("LOFT_DEV_HELD_KEYS").filter(|_| session).map(std::path::PathBuf::from);
+    if session && file.is_none() {
         return;
     }
     let mine = WATCH.fetch_add(1, Ordering::Relaxed) + 1;
     // A thread: opening and closing evdev nodes can block for milliseconds.
     std::thread::spawn(move || {
-        let devices = devices();
+        let devices = if file.is_some() { Vec::new() } else { devices() };
         let mut told = false;
         while WATCH.load(Ordering::Relaxed) == mine {
-            match held(&devices) {
+            match file.as_deref().map_or_else(|| held(&devices), held_in_file) {
                 None => return,
                 Some(false) => return emit(&json!({ "Modifiers": { "held": false } })),
                 Some(true) => {
@@ -103,5 +113,16 @@ mod tests {
     fn no_device_is_unknown_not_released() {
         assert_eq!(held(&[]), None);
         assert_eq!(held(&[File::open("/dev/null").unwrap()]), None);
+    }
+
+    #[test]
+    fn a_test_sessions_file_stands_in_for_the_kernel() {
+        let path = std::env::temp_dir().join(format!("loft-held-{}", std::process::id()));
+        for (text, want) in [("125\n", true), ("15 42", false), ("15 125", true), ("", false)] {
+            std::fs::write(&path, text).unwrap();
+            assert_eq!(held_in_file(&path), Some(want), "{text:?}");
+        }
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(held_in_file(&path), None);
     }
 }

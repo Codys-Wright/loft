@@ -1422,7 +1422,8 @@ toggling the wheel: it never stayed open. The signals on `/component/kwin`
    `Released` fires for Tab, not ⌘, and the surface misses a ⌘ let go before KWin gives it
    the keyboard. `crates/loft-kwin/src/held.rs` polls the modifiers (`EVIOCGKEY`, needs the
    `input` group) from the press to the release and prints `{"Modifiers": {"held": …}}`.
-   Off in loft-dev sessions, where the surface's own key events decide.
+   In loft-dev sessions, whose keys are virtual, it reads the key codes in the file
+   `LOFT_DEV_HELD_KEYS` names instead; without one, the surface's own key events decide.
 4. **Quit guard**: `QuitGuard.shortcut(state)`. pressed = the bind's press (protected app:
    the pill; other apps: close the window once); repeated = keeps a hold going, never a
    second close; released before the hold completes = cancel at once (instead of after
