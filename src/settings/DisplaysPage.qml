@@ -227,7 +227,7 @@ ColumnLayout {
 
         Text {
             Layout.fillWidth: true
-            text: page.outs.length === 0 ? (Displays.fromKWin ? "No outputs reported by KScreen (kscreen-doctor)" : "No outputs reported by niri (is $NIRI_SOCKET set?)") : "Drag displays to arrange them. Edges snap together." + (page.caps.record ? "" : " KDE remembers the arrangement.")
+            text: page.outs.length === 0 ? "No outputs reported by KScreen (kscreen-doctor)" : "Drag displays to arrange them. Edges snap together." + (page.caps.record ? "" : " KDE remembers the arrangement.")
             color: Theme.subtext
             font.family: Theme.fontUi
             font.pixelSize: 11

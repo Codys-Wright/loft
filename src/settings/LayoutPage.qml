@@ -2,22 +2,19 @@ import QtQuick
 import QtQuick.Layouts
 import qs.services
 
-// Settings → Layout & Motion: gaps, column widths, struts, animations.
-// Theme-owned looks (focus ring, borders, shadows, radius) live in the theme.
-// Under niri all of it is niri's. Under KWin (no columns) the page is KWin's
-// motion instead: KDE's animation speed and KWin's effects, through
-// KdeMotion (docs/KWIN.md §4.21).
+// Settings → Layout & Motion: KDE's animation speed and KWin's effects,
+// through KdeMotion (docs/KWIN.md §4.21). Theme-owned looks (focus ring,
+// borders, shadows, radius) live in the theme.
 ColumnLayout {
     id: page
     spacing: 12
-    readonly property bool niri: Compositor.backend === "niri"
-    readonly property bool kde: Compositor.backend === "kwin"
+    // Column widths, gaps and struts: no KWin counterpart yet (#79), hidden.
+    readonly property bool columns: Compositor.capabilities.columns
 
     // KDE's speed steps (slow → instant), as names.
     readonly property var speedNames: ["Slowest", "Slow", "Relaxed", "Normal", "Quick", "Fast", "Instant"]
 
     SettingsCard {
-        visible: page.kde
         PageHeader {
             title: "Motion"
         }
@@ -48,7 +45,7 @@ ColumnLayout {
     }
 
     SettingsCard {
-        visible: page.kde && KdeMotion.togglesIn("effects").length > 0
+        visible: KdeMotion.togglesIn("effects").length > 0
         PageHeader {
             title: "Effects"
         }
@@ -67,7 +64,7 @@ ColumnLayout {
     }
 
     SettingsCard {
-        visible: page.kde && KdeMotion.togglesIn("windows").length > 0
+        visible: KdeMotion.togglesIn("windows").length > 0
         PageHeader {
             title: "Window overviews"
         }
@@ -78,7 +75,7 @@ ColumnLayout {
     }
 
     SettingsCard {
-        visible: page.kde && (KdeMotion.choicesIn("accessibility").length + KdeMotion.togglesIn("accessibility").length) > 0
+        visible: (KdeMotion.choicesIn("accessibility").length + KdeMotion.togglesIn("accessibility").length) > 0
         PageHeader {
             title: "Accessibility"
         }
@@ -94,7 +91,7 @@ ColumnLayout {
 
     Text {
         Layout.fillWidth: true
-        visible: page.kde && KdeMotion.error !== ""
+        visible: KdeMotion.error !== ""
         text: KdeMotion.error
         color: Theme.urgent
         font.family: Theme.fontUi
@@ -165,7 +162,7 @@ ColumnLayout {
     }
 
     SettingsCard {
-        visible: page.niri
+        visible: page.columns
         PageHeader {
             title: "Windows"
             SettingsButton {
@@ -234,7 +231,7 @@ ColumnLayout {
     }
 
     SettingsCard {
-        visible: page.niri
+        visible: page.columns
         PageHeader {
             title: "Struts"
         }
@@ -266,49 +263,9 @@ ColumnLayout {
         }
     }
 
-    SettingsCard {
-        visible: page.niri
-        PageHeader {
-            title: "Motion"
-            SettingsButton {
-                visible: NiriSettings.anyOverridden("animations.")
-                text: "Reset"
-                onClicked: NiriSettings.unset("animations")
-            }
-        }
-
-        NiriRow {
-            key: "animations.off"
-            label: "Animations"
-            extraHint: "Window, workspace and overview animations"
-            SettingsSwitch {
-                checked: !(NiriSettings.value("animations.off") ?? false)
-                onToggled: on => NiriSettings.set("animations.off", !on)
-            }
-        }
-
-        NiriRow {
-            key: "animations.slowdown"
-            label: "Animation speed"
-            extraHint: "Slower ← → faster"
-            enabled: !(NiriSettings.value("animations.off") ?? false)
-            opacity: enabled ? 1 : 0.5
-            // niri's slowdown multiplies durations; show it as a speed.
-            SettingsSlider {
-                from: -2
-                to: 2
-                step: 0.1
-                // log2(slowdown), inverted: right = faster
-                value: -Math.log2(NiriSettings.value("animations.slowdown") ?? 1)
-                format: v => `${(1 / Math.pow(2, -v)).toFixed(2)}×`
-                onCommitted: v => NiriSettings.set("animations.slowdown", Math.round(Math.pow(2, -v) * 100) / 100)
-            }
-        }
-    }
-
     Text {
         Layout.fillWidth: true
-        visible: page.niri && NiriSettings.error !== ""
+        visible: page.columns && NiriSettings.error !== ""
         text: NiriSettings.error
         color: Theme.urgent
         font.family: Theme.fontUi
