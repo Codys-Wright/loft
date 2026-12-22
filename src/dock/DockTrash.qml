@@ -1,6 +1,5 @@
 import QtQuick
 import qs.components
-import Quickshell
 import qs.services
 
 // The Trash, at the far end of the dock: empty / full icon; click opens it
@@ -17,7 +16,7 @@ DockTile {
         sources: {
             const out = [];
             for (const n of DockData.trashFull ? ["user-trash-full", "trashcan_full", "user-trash"] : ["user-trash", "trashcan_empty", "user-trash-empty"]) {
-                const p = Quickshell.iconPath(n, true);
+                const p = Apps.themed(n);
                 if (p && !out.includes(p))
                     out.push(p);
             }

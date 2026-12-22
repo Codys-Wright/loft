@@ -1,6 +1,5 @@
 import QtQuick
 import qs.components
-import Quickshell
 import qs.services
 
 // Launchpad, the dock's second icon (macOS): toggles the app grid on this
@@ -19,7 +18,7 @@ DockTile {
         sources: {
             const out = [];
             for (const n of ["launchpad", "view-app-grid", "applications-all", "view-grid", "start-here"]) {
-                const p = Quickshell.iconPath(n, true);
+                const p = Apps.themed(n);
                 if (p && !out.includes(p))
                     out.push(p);
             }
