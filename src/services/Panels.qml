@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Io
 
 // Which popup panels are open, and on which screen. Bar buttons and IPC
-// (`qs ipc call controlcenter toggle`, bindable from niri) drive it.
+// (`qs ipc call controlcenter toggle`, bindable) drive it.
 // Kept across hot reloads (PersistentProperties), so editing a panel's QML
 // doesn't close it or lose the Settings page you're designing.
 Singleton {

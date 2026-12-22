@@ -51,7 +51,7 @@ Singleton {
                 // (minutes; 0 = until turned off).
                 property int defaultMinutes: 0
                 // Rules: stay awake while any of these hold.
-                // App ids (niri app-id): while one of them has a window.
+                // App ids (window app-id): while one of them has a window.
                 property list<string> apps: []
                 property bool onAC: false
                 property bool externalDisplay: false

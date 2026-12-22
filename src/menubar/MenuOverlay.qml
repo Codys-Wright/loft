@@ -285,7 +285,7 @@ PanelWindow {
                     if (MenuState.mode === "confirm")
                         return `${MenuState.pendingQuit?.count ?? 0} windows are open. Unsaved work in them may be lost.`;
                     if (!root.w)
-                        return "niri + Quickshell, Liquid Glass";
+                        return "KDE Plasma + Quickshell, Liquid Glass";
                     return root.entry?.comment || root.entry?.genericName || root.w.title || "";
                 }
                 visible: text !== ""

@@ -85,7 +85,7 @@ ColumnLayout {
 
         SettingsRow {
             label: "A wallpaper per workspace"
-            hint: "Each niri workspace shows its own wallpaper of the collection"
+            hint: "Each workspace shows its own wallpaper of the collection"
             SettingsSwitch {
                 checked: Vibes.perWorkspace
                 onToggled: on => Vibes.setChoice("perWorkspace", on)
@@ -94,7 +94,7 @@ ColumnLayout {
 
         SettingsRow {
             label: "Wallpapers move with workspaces"
-            hint: WorkspaceWallpapers.supported ? "Each workspace's wallpaper slides with it when you switch, and shows behind it in the overview" : "Needs Loft's niri (niri-loft, per-workspace layers); this niri swaps the wallpaper when you switch"
+            hint: WorkspaceWallpapers.supported ? "Each workspace's wallpaper slides with it when you switch, and shows behind it in the overview" : "Not available under KWin: the wallpaper is swapped when you switch"
             SettingsSwitch {
                 enabled: WorkspaceWallpapers.supported
                 checked: WorkspaceWallpapers.supported && Settings.wallpaper.moveWithWorkspaces

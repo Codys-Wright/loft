@@ -9,7 +9,7 @@ import qs.services
 // The action catalog behind the Quick Panel: every
 // control of the Control Center registry (Controls.qml — toggles, actions,
 // panels), plus tools (capture modes, OCR, color, clipboard, snippets,
-// scratchpad, timers), niri window actions and app launches.
+// scratchpad, timers), window actions and app launches.
 //
 //   entry = { id, label, icon, group, kind, feature, hint }
 //     kind  "toggle" (has an on state: active(id)), "action", "panel"

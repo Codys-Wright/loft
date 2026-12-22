@@ -11,7 +11,7 @@ import qs.services
 Scope {
     id: root
 
-    // Lazy singletons that must run from startup (they watch niri / power).
+    // Lazy singletons that must run from startup (they watch windows / power).
     readonly property var services: [KeepAwake, QuitOnClose, Cleaning]
 
     LazyLoader {

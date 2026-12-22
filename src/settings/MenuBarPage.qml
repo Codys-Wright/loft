@@ -103,7 +103,7 @@ ColumnLayout {
         Text {
             visible: WorkspaceIcons.enabled && wsCard.rows.length === 0
             Layout.fillWidth: true
-            text: "No named workspaces. Name them in your niri config (workspace \"music\" { … }) and they show up here."
+            text: "No named desktops. Rename them in System Settings → Virtual Desktops and they show up here."
             color: Theme.subtext
             font.family: Theme.fontUi
             font.pixelSize: 11

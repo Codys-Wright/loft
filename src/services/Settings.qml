@@ -100,9 +100,8 @@ Singleton {
                 property var displays: ({})
                 // Window previews (feature dockPreview): open on "hover"
                 // (after previewDelay ms) or on "click" (an app with several
-                // windows); previewThumbnails = window pictures where niri
-                // allows (niri-loft: every window; stock niri: floating and
-                // fullscreen ones on screen).
+                // windows); previewThumbnails = window pictures where
+                // KWin allows (KWinThumbs).
                 property string preview: "hover"
                 property int previewDelay: 450
                 property bool previewThumbnails: true
@@ -211,8 +210,7 @@ Singleton {
                 property string design: ""
             }
             // When idle: seconds, 0 = never, -1 = programs.loft.idle (else
-            // Loft's default). Under niri swayidle does these with the Nix
-            // values; under KWin Idle.qml writes them into kscreenlockerrc /
+            // Loft's default). Idle.qml writes them into kscreenlockerrc /
             // powerdevilrc (cli/loft/kdeidle.py, docs/KWIN.md §4.20).
             property JsonObject idle: JsonObject {
                 property int lockAfter: -1

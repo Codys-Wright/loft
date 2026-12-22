@@ -108,7 +108,7 @@ ColumnLayout {
 
     // The app list: the selected app, then apps with rules, then running
     // apps and apps your config names; filtered by the search.
-    // Joined into a string first: niri's window events (focus, titles,
+    // Joined into a string first: window events (focus, titles,
     // layout) re-run this, and a string only notifies when the list really
     // changes, so the Repeater doesn't rebuild every row on each event.
     readonly property string appsKey: {
@@ -631,7 +631,7 @@ ColumnLayout {
                         }
                     }
 
-                    // Rules from the niri config that name this app.
+                    // Rules from the config that name this app.
                     Repeater {
                         model: WindowRules.configRulesFor(appRow.app)
                         delegate: ConfigRule {}

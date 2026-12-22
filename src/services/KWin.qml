@@ -24,7 +24,7 @@ Singleton {
     readonly property var focusedWorkspace: workspaces.find(w => w.is_focused) ?? null
     // KWin's Overview / Grid View / Present Windows effect is running
     // (loft-bridge asks KWin, docs/KWIN.md §4.9): wallpapers and the bar
-    // react as they do to niri's overview.
+    // react to it.
     property bool overviewOpen: false
     property var keyboardLayouts: ({ names: [], current_idx: 0 })
     property var activities: []
@@ -324,7 +324,7 @@ Singleton {
         send({ cmd: "toggleOverview" });
     }
 
-    // Like niri's screenshot-window: writes `path`, copies it, then
+    // Writes `path`, copies it, then
     // screenshotTaken(path).
     function screenshotWindow(id, path, showPointer) {
         const w = windowMap[id];
@@ -362,7 +362,7 @@ Singleton {
         send({ cmd: "activities" });
     }
 
-    // A space's apps (`loft-niri space specs`) into its Activity: loft-kwin
+    // A space's apps (`space specs`) into its Activity: loft-kwin
     // finds the open ones, moves them to their displays, starts the rest
     // (crates/loft-kwin/src/spinup.rs). focus: switch to the Activity first.
     function openSpace(space, activity, apps, notes, focus) {

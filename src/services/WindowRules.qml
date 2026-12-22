@@ -22,7 +22,7 @@ import qs.services
 //             match-app-id, exclude-app-id (docs/KWIN.md §4.17) }
 //   seed      the Nix seed's records (programs.loft.windowRules): { path, rules }
 //   roles     connector → display roles (main, right, …) of the live layout
-//   config    every window-rule in the niri config tree: { file, line,
+//   config    every window-rule in the config tree: { file, line,
 //             origin (loft|theme|config), matches, excludes, settings }
 //
 // Writes go through LoftConfig.apply; loft-kwin turns the rules into KWin's
@@ -99,8 +99,8 @@ Singleton {
         return out;
     }
 
-    // The niri app id behind a dock / launcher id: a window's, else the id.
-    function niriId(appId) {
+    // The window app id behind a dock / launcher id: a window's, else the id.
+    function windowId(appId) {
         const w = DockData.windowsOf(appId)[0];
         return w?.app_id || appId;
     }
@@ -303,7 +303,7 @@ Singleton {
 
     // ── Menus (the dock's Window Rules ▸, the app menu) ──────────────────
     function menuItems(appId) {
-        const id = niriId(appId);
+        const id = windowId(appId);
         const opaque = isOpaque(id);
         const blur = blurOn(id);
         return [

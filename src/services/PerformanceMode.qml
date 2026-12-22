@@ -14,7 +14,7 @@ import Quickshell.Io
 //                  wallpaper swaps on switch instead of sliding)
 //   "ultra"        no wallpaper images at all: each screen is one flat
 //                  surface in the theme's background color, and the shell's
-//                  surfaces stop asking niri for blur (blurring a flat color
+//                  surfaces stop asking for blur (blurring a flat color
 //                  shows nothing; Theme.blur)
 //
 // Persists in Settings.performance.mode. Control Center tile `performanceMode`,

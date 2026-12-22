@@ -703,7 +703,7 @@ Singleton {
     }
 
     // Log Out: let the shell write what it has pending first (Scratchpad's
-    // debounced save; Settings write at once), then quit niri.
+    // debounced save; Settings write at once), then end the session.
     function logOut() {
         Scratchpad.flush();
         logOutLater.restart();
@@ -1084,9 +1084,9 @@ Singleton {
             root.close();
         }
 
-        // ⌘H (Super+H, niri/shell-binds.kdl.in): hide the focused app, like
-        // the menu's Hide. ⌘M: niri has no minimize, so the focused window
-        // alone hides (the dock or Show All brings it back).
+        // ⌘H (Super+H): hide the focused app, like
+        // the menu's Hide. ⌘M: the focused window alone
+        // hides (the dock or Show All brings it back).
         function hide(): void {
             const w = Compositor.focusedWindow;
             if (w)

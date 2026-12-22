@@ -7,16 +7,11 @@ import Quickshell
 // the window thumbnails it shows.
 //
 // Thumbnails, best first:
-// - niri-loft (nix/niri/toplevel-export.patch): each card captures its own
-//   window, wherever it is — tiled, on another workspace, hidden — live
-//   while the popover is open (components/WindowThumb.qml, WindowCapture).
-// - Elsewhere (stock niri: wlr-screencopy of whole displays only), a window
-//   is cropped out of a still of its display (dock/WindowThumbs.qml) when
-//   niri says where it is on screen: floating windows
-//   (tile_pos_in_workspace_view) and fullscreen ones, on a workspace that is
-//   showing. Tiled windows get no position in niri's IPC, so they show their
-//   app icon unless an earlier snapshot is cached. Snapshots are kept per
-//   window (in memory) until it closes.
+// - KWin's stills of single windows, wherever they are (components/
+//   WindowThumb.qml, WindowCapture, KWinThumbs).
+// - Where those are missing, a window that is showing is cropped out of a
+//   still of its display (dock/WindowThumbs.qml), kept per window (in
+//   memory) until it closes; else the app icon.
 // Capture is only attempted where `loft dock capture` says it's safe
 // (WindowCapture); elsewhere every card shows its app icon.
 Singleton {
@@ -27,7 +22,7 @@ Singleton {
     readonly property string mode: Settings.dock.preview === "click" ? "click" : "hover"
     readonly property int delay: Math.max(0, Settings.dock.previewDelay)
     readonly property bool thumbnails: Settings.dock.previewThumbnails && (WindowCapture.canWindows || canCapture || stillPath !== "")
-    // Cards capture their own windows (niri-loft).
+    // Cards capture their own windows .
     readonly property bool windowThumbs: Settings.dock.previewThumbnails && WindowCapture.canWindows
 
     readonly property var support: WindowCapture.support
@@ -82,7 +77,7 @@ Singleton {
     }
 
     // The window's rectangle on its display right now, in that display's
-    // logical px — { output, x, y, width, height } — or null when niri
+    // logical px — { output, x, y, width, height } — or null when KWin
     // doesn't say or something may cover it.
     function screenRect(w) {
         const ws = Compositor.workspaceMap[w.workspace_id];
@@ -94,7 +89,7 @@ Singleton {
             return null;
         const others = Compositor.windows.filter(x => x.id !== w.id && x.workspace_id === ws.id);
         let r = null;
-        if (w.is_floating && l.tile_pos_in_workspace_view) {
+        if (l.tile_pos_in_workspace_view) {
             const off = l.window_offset_in_tile ?? [0, 0];
             r = {
                 x: l.tile_pos_in_workspace_view[0] + off[0],
@@ -102,21 +97,16 @@ Singleton {
                 width: l.window_size[0],
                 height: l.window_size[1]
             };
-            // Another floating window over it? Only the focused one is surely on top.
+            // Another window over it? Only the focused one is surely on top.
             const overlaps = others.some(x => {
                 const o = x.layout;
-                if (!x.is_floating || !o?.tile_pos_in_workspace_view)
+                if (!o?.tile_pos_in_workspace_view)
                     return false;
                 const ox = o.tile_pos_in_workspace_view[0], oy = o.tile_pos_in_workspace_view[1];
                 return ox < r.x + r.width && ox + o.tile_size[0] > r.x && oy < r.y + r.height && oy + o.tile_size[1] > r.y;
             });
             if (overlaps && !w.is_focused)
                 return null;
-        } else if (!w.is_floating && l.window_size && l.window_size[0] >= scr.width && l.window_size[1] >= scr.height) {
-            // Fullscreen: the whole display, if it's the one showing there.
-            if (ws.active_window_id !== w.id || others.some(x => x.is_floating))
-                return null;
-            r = { x: 0, y: 0, width: scr.width, height: scr.height };
         } else {
             return null;
         }

@@ -1,6 +1,6 @@
 .pragma library
 
-// A niri workspace's icon in the menu bar (WorkspaceIcons.qml); tested by
+// A workspace's icon in the menu bar (WorkspaceIcons.qml); tested by
 // tests/wsicons.test.js.
 //
 // Built-in guesses from common workspace names, Material Design glyphs

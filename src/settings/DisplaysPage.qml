@@ -9,10 +9,8 @@ import qs.services
 // Edits are staged, then applied together. Arrangement and VRR apply
 // directly; resolution, scale, rotation and turning a display off are first
 // applied live only, with 15 s to keep them before they revert (like macOS),
-// so a mode the monitor can't show undoes itself. Under niri, kept changes
-// are recorded by the output's Make/Model/Serial identity, never its
-// connector; under KWin, KScreen applies and saves them (Displays.outputs /
-// setOutputs pick the backend).
+// so a mode the monitor can't show undoes itself. KScreen
+// applies and saves the changes (Displays.outputs / setOutputs).
 ColumnLayout {
     id: page
     spacing: 12

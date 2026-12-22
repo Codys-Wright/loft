@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.services
 
-// Keyboard layouts (niri's xkb layouts): pick one.
+// Keyboard layouts (KDE's xkb layouts): pick one.
 ColumnLayout {
     id: root
 

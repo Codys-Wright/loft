@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Io
 import "wsicons.js" as WsIcons
 
-// Icons for named niri workspaces in the menu bar (bar/Workspaces.qml,
+// Icons for named workspaces in the menu bar (bar/Workspaces.qml,
 // without Spaces): one per workspace name, so each display's bar shows
 // which workspace it is on.
 //

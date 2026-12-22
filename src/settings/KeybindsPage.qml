@@ -145,7 +145,7 @@ ColumnLayout {
         if (!e.startsWith("niri rejected"))
             return e;
         const points = e.split("\n").filter(l => l.includes("×")).map(l => l.replace(/^.*×\s*/, "").trim());
-        return `niri rejected it (${points[points.length - 1] ?? "invalid config"}) — nothing was changed.`;
+        return `It was rejected (${points[points.length - 1] ?? "invalid config"}) — nothing was changed.`;
     }
 
     function startRecording(id) {
@@ -591,7 +591,7 @@ ColumnLayout {
                         }
                     }
 
-                    // While recording: niri runs the combinations it has before
+                    // While recording: KWin runs the combinations it has before
                     // this window sees them, so those can be typed.
                     RowLayout {
                         Layout.fillWidth: true
@@ -734,7 +734,7 @@ ColumnLayout {
         Text {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: "niri itself still runs its own bindings in these apps (it can't hand a key to one app and not another). Apps that grab the keyboard — VM viewers and remote desktops usually do while focused (keyboard-shortcuts-inhibit) — get every key, niri's included, until they let go."
+            text: "KWin still runs its own shortcuts in these apps (it can't hand a key to one app and not another). Apps that grab the keyboard — VM viewers and remote desktops usually do while focused (keyboard-shortcuts-inhibit) — get every key, KWin's included, until they let go."
             color: Theme.subtext
             font.family: Theme.fontUi
             font.pixelSize: 11

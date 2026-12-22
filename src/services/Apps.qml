@@ -4,7 +4,7 @@ import QtQuick
 import Quickshell
 import "appicons.js" as AppIcons
 
-// App identity: maps niri app-ids to desktop entries (name, icon, launch).
+// App identity: maps window app-ids to desktop entries (name, icon, launch).
 Singleton {
     id: root
 
@@ -13,7 +13,7 @@ Singleton {
             "org.quickshell": { name: "Settings", icon: "preferences-system" }
         })
 
-    // niri app_id → DesktopEntry (or null). Cached; lookups are heuristic.
+    // window app_id → DesktopEntry (or null). Cached; lookups are heuristic.
     property var cache: ({})
 
     // Entries are scanned asynchronously and rescanned whenever anything

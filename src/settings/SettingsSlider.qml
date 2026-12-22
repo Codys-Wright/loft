@@ -2,7 +2,7 @@ import QtQuick
 import qs.services
 
 // A slider. moved(v) fires while dragging, committed(v) once on release —
-// use committed for settings that are expensive to apply (niri config).
+// use committed for settings that are expensive to apply.
 // While dragging it shows its own value, so the owner may keep `value`
 // bound to the stored setting.
 Item {

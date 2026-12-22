@@ -225,7 +225,7 @@ Scope {
         IdentifyOverlay {}
     }
 
-    // ── Row building blocks (SettingsRow.qml, …; shared with the niri pages)
+    // ── Row building blocks (SettingsRow.qml, …; shared with the other pages)
     component Row_: SettingsRow {}
     component Switch_: SettingsSwitch {}
     component Slider_: SettingsSlider {}
@@ -247,7 +247,7 @@ Scope {
         implicitWidth: 920
         implicitHeight: 660
         color: "transparent"
-        // Closing the window (niri's close-window, Escape) clears the state.
+        // Closing the window (a window close, Escape) clears the state.
         onVisibleChanged: if (!visible)
             Panels.settingsOpen = false
 

@@ -6,7 +6,6 @@ import Quickshell.Io
 
 // Settings → Layout & Motion under KWin (docs/KWIN.md §4.21): KWin's
 // animation speed and its effects, through `loft-kwin motion [set JSON]`.
-// Only read under KWin; niri's motion settings are NiriSettings'.
 //
 //   speed     kdeglobals [KDE] AnimationDurationFactor (0 instant, 1 normal,
 //             4 slow); KWin follows it at once

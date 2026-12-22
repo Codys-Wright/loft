@@ -4,7 +4,7 @@ import qs.services
 
 // The frame of the shell's own windows (Settings, System Monitor,
 // Scratchpad …), Golden Gate style: one glass surface with the theme's
-// window radius (niri clips every window to the same one), an optional
+// window radius (the one for every window), an optional
 // edge-to-edge full-height sidebar (no inset, no shadow; SidebarItem rows
 // with colored badges), a uniform toolbar (title + `toolbar` items on the
 // right; drag it to move the window) and the traffic lights. The glass dims
@@ -45,7 +45,7 @@ Item {
     // starts at the top.
     readonly property bool decorated: Compositor.capabilities.serverDecorations ?? false
     readonly property int sidebarTop: decorated ? 10 : toolbarHeight
-    // Active = niri's focused window is this one.
+    // Active = the focused window is this one.
     readonly property bool active: {
         if (!Compositor.available)
             return true;
@@ -66,7 +66,7 @@ Item {
     signal closeRequested
     // Enter in the sidebar's search field.
     signal searchAccepted
-    // niri has no minimize; by default hiding closes (the owner keeps state).
+    // By default hiding closes (the owner keeps state).
     signal hideRequested
 
     function clearSearch() {

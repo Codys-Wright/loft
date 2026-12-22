@@ -25,7 +25,7 @@ import qs.services
 // the pill names it on every display, as wide as this display's longest
 // name so the cells never move (hover a cell to see its name; click the
 // pill for the overview). Icons off: plain dots, no pill. Design from
-// javiiervm/dotfiles; data from niri.
+// javiiervm/dotfiles; data from Compositor.
 //
 // KWin: the space dots are the KDE Activities (every display at once), and
 // when there is more than one virtual desktop, the desktops follow the

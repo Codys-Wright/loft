@@ -6,7 +6,7 @@ import Quickshell.Io
 
 // Outputs under KWin, for Settings → Displays (docs/KWIN.md §4.11), through
 // `loft-kwin displays` (crates/loft-kwin/src/displays.rs): KScreen's outputs
-// in loft-niri's `outputs` shape, and changes applied with kscreen-doctor.
+// in the shape Displays.qml uses, and changes applied with kscreen-doctor.
 // KScreen applies and persists them itself; nothing is recorded by Loft.
 // Consumers go through Displays (Displays.outputs / setOutputs), never here.
 Singleton {
@@ -14,7 +14,7 @@ Singleton {
 
     readonly property bool wanted: Compositor.backend === "kwin"
 
-    // loft-niri-shaped records, identities filled in from the bridge.
+    // records in that shape, identities filled in from the bridge.
     property var outputs: []
     property string error: ""
     readonly property bool busy: lister.running || runner.running || queue.length > 0
