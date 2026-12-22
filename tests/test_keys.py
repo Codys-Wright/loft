@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 from loft import keys
+from xremap_sim import Xremap
 
 BASE = {
     "modmap": [
@@ -89,7 +90,8 @@ class Defaults(Scratch):
         cfg = keys.render(keys.resolve(self.state))
         keys.check(cfg)
         names = [e["name"] for e in cfg["keymap"]]
-        self.assertEqual(names[0], "App and tab switching")
+        # The DAW entries (their own mode, or REAPER only), then the groups.
+        self.assertEqual(names[2], "App and tab switching")
         self.assertNotIn("Symbols layer (Right Super held)", names, "off by default")
         # Class references are expanded.
         term = next(e for e in cfg["keymap"] if e["name"] == "Cmd shortcuts (terminal)")
@@ -197,6 +199,138 @@ class Layers(Scratch):
 
 
 
+class DawSystemShortcuts(Scratch):
+    """⌘ is Ctrl in REAPER, except for the shortcuts macOS keeps for itself:
+    physical keys in, what the compositor gets out, on the generated config."""
+
+    HOLD = ["+Ctrl_L", "+Super_L", "-Ctrl_L"]  # ⌘ down, then the switcher key turns it into Super
+
+    def each(self, app="REAPER"):
+        for wm in keys.WM_KEYS:
+            cfg = keys.render(keys.resolve(self.state), leave=keys.leave_alone(self.state), wm=wm)
+            keys.check(cfg)
+            # xremap hands the Esc tap / hold key's tap on as Esc: press that.
+            cfg["modmap"] = [e for e in cfg["modmap"] if "Esc" not in e["remap"]]
+            with self.subTest(wm=wm):
+                yield wm, Xremap(cfg, app)
+
+    def assertUp(self, x):
+        self.assertEqual((x.down, x.mods, x.pressed, x.mode), (set(), [], {}, "default"))
+
+    def test_switchers_hold_super_until_cmd_is_let_go(self):
+        for key in ("Tab", "grave"):
+            for _, x in self.each():
+                self.assertEqual(x.keys("+Super_L", key), [*self.HOLD, f"+{key}", f"-{key}"])
+                self.assertEqual(x.down, {"Super_L"})
+                # More steps, backwards too: Super never goes up in between.
+                self.assertEqual(x.keys(key, "+Shift_L", key, "-Shift_L"), [f"+{key}", f"-{key}", "+Shift_L", f"+{key}", f"-{key}", "-Shift_L"])
+                self.assertEqual(x.keys("-Super_L"), ["-Super_L"])
+                self.assertUp(x)
+
+    def test_switchers_backwards_first(self):
+        for key in ("Tab", "grave"):
+            for _, x in self.each():
+                self.assertEqual(x.keys("+Super_L", "+Shift_L", key), ["+Ctrl_L", "+Shift_L", "+Super_L", "-Ctrl_L", f"+{key}", f"-{key}"])
+                self.assertEqual(x.keys("-Shift_L", "-Super_L"), ["-Shift_L", "-Super_L"])
+                self.assertUp(x)
+
+    def test_quick_tap_lets_go_of_super_before_tab(self):
+        for _, x in self.each():
+            self.assertEqual(x.keys("+Super_L", "+Tab", "-Super_L", "-Tab"), [*self.HOLD, "+Tab", "-Super_L", "-Tab"])
+            self.assertUp(x)
+
+    def test_focus_moves_while_cmd_is_held(self):
+        # Also to an app that is left alone, where every other remap is off.
+        self.write_list(["steam_app_1"])
+        for app in ("firefox", "kitty", "steam_app_1", ""):
+            for _, x in self.each():
+                x.keys("+Super_L", "Tab")
+                x.app = app
+                self.assertEqual(x.keys("Tab", "-Super_L"), ["+Tab", "-Tab", "-Super_L"], app)
+                self.assertUp(x)
+            for _, x in self.each():  # no switcher: ⌘ was pressed as Ctrl
+                x.keys("+Super_L")
+                x.app = app
+                self.assertEqual(x.keys("-Super_L"), ["-Ctrl_L"], app)
+                self.assertUp(x)
+            for _, x in self.each(app):  # and into REAPER
+                x.keys("+Super_L")
+                x.app = "REAPER"
+                self.assertEqual(x.keys("Tab", "-Super_L"), ["+Tab", "-Tab", "-Super_L"], app)
+                self.assertUp(x)
+
+    def test_cmd_is_ctrl_again_for_the_next_shortcut(self):
+        for _, x in self.each():
+            x.keys("+Super_L", "Tab", "Esc")
+            self.assertEqual(x.down, {"Super_L"})
+            self.assertEqual(x.keys("s"), ["+Ctrl_L", "-Super_L", "+s", "-s"])
+            self.assertEqual(x.keys("s", "-Super_L"), ["+s", "-s", "-Ctrl_L"])
+            self.assertUp(x)
+
+    def test_one_shot_shortcuts(self):
+        hide = {keys.WM_RALT: {"Super_R"}, keys.WM_META: {"Ctrl_L", "Alt_L", "Super_L"}}
+        for wm, x in self.each():
+            for mods, key, want in (
+                ([], "Space", {"Super_L"}),
+                (["Alt_L"], "Esc", {"Super_L", "Alt_L"}),
+                ([], "h", hide[wm]),
+                (["Shift_L"], "3", {"Super_R", "Shift_L"}),
+                (["Shift_L"], "4", {"Super_R", "Shift_L"}),
+                (["Shift_L"], "5", {"Super_R", "Shift_L"}),
+                (["Ctrl_L"], "q", {"Super_L", "Ctrl_L"}),  # ⌃⌘Q: both keys swapped, the same chord
+            ):
+                x.keys("+Super_L", *(f"+{m}" for m in mods))
+                before, held = set(x.down), set()
+                for e in x.keys(key):
+                    if e == f"+{key}":
+                        held = set(before)
+                    (before.add if e[0] == "+" else before.discard)(e[1:])
+                self.assertEqual(held, want, key)
+                self.assertIn("Ctrl_L", x.down, "⌘ is Ctrl again")
+                x.keys(*(f"-{m}" for m in mods), "-Super_L")
+                self.assertUp(x)
+
+    def test_every_other_cmd_shortcut_stays_ctrl(self):
+        system = {("Tab", ""), ("Tab", "Shift_L"), ("grave", ""), ("grave", "Shift_L"), ("Space", ""), ("Esc", "Alt_L"), ("h", "")}
+        system |= {(d, "Shift_L") for d in "345"}
+        for _, x in self.each():
+            for key in keys.WM_PASS_KEYS:
+                for mod in ("", "Shift_L", "Alt_L"):
+                    if (key, mod) in system:
+                        continue
+                    x.keys("+Super_L", *([f"+{mod}"] if mod else []))
+                    self.assertEqual(x.keys(key), [f"+{key}", f"-{key}"], (mod, key))
+                    self.assertEqual(x.down, {"Ctrl_L", mod} - {""})
+                    x.keys("-Super_L", *([f"-{mod}"] if mod else []))
+            self.assertUp(x)
+
+    def test_same_targets_as_in_other_apps(self):
+        for wm in keys.WM_KEYS:
+            cfg = keys.render(keys.resolve(self.state), wm=wm)
+            parity = next(e for e in cfg["keymap"] if e["name"].startswith("macOS system shortcuts"))["remap"]
+            daw = next(e for e in cfg["keymap"] if e["name"].startswith("DAWs:"))["remap"]
+            for daw_key, key in (("Ctrl_L-Space", "Super_L-Space"), ("Ctrl_L-Alt-Esc", "Super_L-Alt-Esc"), ("Ctrl_L-h", "Super_L-h")):
+                self.assertEqual(daw[daw_key], parity[key], (wm, key))
+
+    def test_goes_with_the_daw_group(self):
+        # Without the swap a physical Control is Ctrl, so none of this may apply.
+        def names(cfg):
+            return [e["name"] for e in cfg["modmap"] + cfg["keymap"] if "DAWs:" in e["name"] or e.get("mode")]
+
+        self.assertEqual(len(names(keys.render(keys.resolve(self.state)))), 4)
+        self.seed.write_text(json.dumps({"groups": {"daw-cmd": False}}))
+        self.assertEqual(names(keys.render(keys.resolve(self.state))), [])
+        self.seed.write_text(json.dumps({"apps": {"REAPER": {"off": ["daw-cmd"]}}}))
+        for _, x in self.each():
+            self.assertEqual(x.keys("+Ctrl_L", "Tab", "-Ctrl_L"), ["+Ctrl_L", "+Tab", "-Tab", "-Ctrl_L"])
+            self.assertUp(x)
+
+    def test_press_and_release_keys_are_checked(self):
+        for bad in ({"press": "Nope"}, {"release": "Ctrl-a"}):
+            with self.assertRaises(keys.KeysError):
+                keys.check({"keymap": [{"name": "x", "remap": {"a": [bad]}}]})
+
+
 class WmKey(Scratch):
     """The window-manager key: Right Alt for niri, Meta (via a virtual
     modifier) for Plasma (keys.py module docstring, docs/KWIN.md §4.5)."""
@@ -224,9 +358,9 @@ class WmKey(Scratch):
         self.seed.write_text(json.dumps({"groups": {"right-ctrl-mod": True, "symbols": True}}))
         cfg = self.render(keys.WM_META)
         self.assertEqual(cfg["virtual_modifiers"], [keys.WM_VMOD])
-        holds = {k: v["hold"] for e in cfg["modmap"] for k, v in e["remap"].items() if isinstance(v, dict)}
+        holds = {k: v["hold"] for e in cfg["modmap"] for k, v in e["remap"].items() if "hold" in v}
         self.assertEqual(holds, {"Esc": "F24", "CapsLock": "F24", "Ctrl_R": "F24"})
-        taps = {k: v["tap"] for e in cfg["modmap"] for k, v in e["remap"].items() if isinstance(v, dict)}
+        taps = {k: v["tap"] for e in cfg["modmap"] for k, v in e["remap"].items() if "tap" in v}
         self.assertEqual(taps, {"Esc": "Esc", "CapsLock": "Esc", "Ctrl_R": "Ctrl_R"})
         # First, before per-app and every other entry, so nothing else takes the key.
         first = cfg["keymap"][0]

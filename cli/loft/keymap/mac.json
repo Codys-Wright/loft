@@ -137,7 +137,7 @@
       "id": "daw-cmd",
       "name": "DAWs: ⌘ is Ctrl, Control is Super (same keys as macOS)",
       "section": "modmap",
-      "description": "The physical keys match REAPER on macOS, for shortcuts and mouse modifiers alike: left ⌘ reaches DAWs as Ctrl (REAPER stores macOS ⌘ and Linux Ctrl as one modifier) and left Control as Super (REAPER's macOS Control modifier); ⌥ is already Alt. Text editing, app switching, macOS system shortcuts, the symbols layer and Right ⌘ stay out of DAWs, where those keys are the DAW's own; the window-manager key (Caps Lock / Esc held) still works.",
+      "description": "The physical keys match REAPER on macOS, for shortcuts and mouse modifiers alike: left ⌘ reaches DAWs as Ctrl (REAPER stores macOS ⌘ and Linux Ctrl as one modifier) and left Control as Super (REAPER's macOS Control modifier); ⌥ is already Alt. The ⌘ shortcuts macOS keeps from apps still reach the desktop as Super (`systemRemap`): ⌘Tab and ⌘` (⇧ backwards; Super stays held until ⌘ is let go), ⌘Space, ⌥⌘Esc, ⌘H, ⌘⇧3/4/5; ⌃⌘Q is the same chord after the swap. Text editing, ⌃+arrows, the symbols layer and Right ⌘ stay out of DAWs; the window-manager key (Caps Lock / Esc held) still works.",
       "application": {
         "only": [
           "@daws"
@@ -146,6 +146,73 @@
       "remap": {
         "Super_L": "Ctrl_L",
         "Ctrl_L": "Super_L"
+      },
+      "systemRemap": {
+        "Ctrl_L-Tab": [
+          {
+            "press": "Super_L"
+          },
+          {
+            "release": "Ctrl_L"
+          },
+          {
+            "press": "Tab"
+          },
+          {
+            "set_mode": "super-held"
+          }
+        ],
+        "Ctrl_L-Shift-Tab": [
+          {
+            "press": "Super_L"
+          },
+          {
+            "release": "Ctrl_L"
+          },
+          {
+            "press": "Tab"
+          },
+          {
+            "set_mode": "super-held"
+          }
+        ],
+        "Ctrl_L-grave": [
+          {
+            "press": "Super_L"
+          },
+          {
+            "release": "Ctrl_L"
+          },
+          {
+            "press": "grave"
+          },
+          {
+            "set_mode": "super-held"
+          }
+        ],
+        "Ctrl_L-Shift-grave": [
+          {
+            "press": "Super_L"
+          },
+          {
+            "release": "Ctrl_L"
+          },
+          {
+            "press": "grave"
+          },
+          {
+            "set_mode": "super-held"
+          }
+        ],
+        "Ctrl_L-Space": "Super_L-Space",
+        "Ctrl_L-Alt-Esc": "Super_L-Alt-Esc",
+        "Ctrl_L-h": "Super_R-h",
+        "Ctrl_L-Shift-3": "Super_R-Shift-3",
+        "Ctrl_L-Shift-4": "Super_R-Shift-4",
+        "Ctrl_L-Shift-5": "Super_R-Shift-5"
+      },
+      "plasmaSystemRemap": {
+        "Ctrl_L-h": "Ctrl-Alt-Super_L-h"
       }
     },
     {
