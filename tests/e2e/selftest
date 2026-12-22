@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# The harness's own safety check: in_session refuses a session without a
+# private D-Bus. No KWin, and never the live bus: a throwaway dbus-daemon plays
+# the live desktop's, and each bad session.env leads to it.
+set -uo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+tmp="$(mktemp -d)"; pids=()
+trap 'kill "${pids[@]}" 2> /dev/null; rm -rf "$tmp"' EXIT
+export XDG_RUNTIME_DIR="$tmp" DBUS_SESSION_BUS_ADDRESS="unix:path=$tmp/bus"
+shell_path="$PATH" session=bad
+# shellcheck source=tests/e2e/lib.sh
+. "$here/lib.sh"
+
+d="$tmp/loft-dev-$session"; mkdir -p "$d/run"
+printf '<busconfig><type>session</type><listen>unix:path=%s</listen><auth>EXTERNAL</auth><policy context="default"><allow send_destination="*"/><allow receive_sender="*"/><allow own="*"/></policy></busconfig>' "$tmp/bus" > "$tmp/bus.conf"
+sed "s|$tmp/bus|$d/own-bus|" "$tmp/bus.conf" > "$tmp/own.conf"
+dbus-daemon --config-file="$tmp/bus.conf" --nofork & pids+=($!)
+dbus-daemon --config-file="$tmp/own.conf" --nofork & pids+=($!)
+for _ in $(seq 50); do [ -S "$tmp/bus" ] && [ -S "$d/own-bus" ] && break; sleep 0.1; done
+
+fail=0
+call() { in_session busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetId; }
+# check NAME refused|runs [LINE...]   session.env with these lines (none: no file)
+check() {
+  local name="$1" want="$2" got=refused msg; shift 2
+  rm -f "$d/session.env"
+  [ $# = 0 ] || printf '%s\n' "$@" > "$d/session.env"
+  msg="$(call 2>&1)" && got=runs
+  [ "$got" = "$want" ] && { echo "ok    $name: $got"; return; }
+  echo "FAIL  $name: $got, wanted $want ($msg)"; fail=1
+}
+own="DBUS_SESSION_BUS_ADDRESS=unix:path=$d/own-bus" rt="XDG_RUNTIME_DIR=$d/run"
+# The dummy answers: a refusal below is the guard, not a dead bus.
+busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetId > /dev/null || { echo "FAIL  the dummy bus doesn't answer"; exit 1; }
+check "a private bus" runs "$own" "$rt"
+check "no session.env" refused
+check "session.env without a bus" refused "$rt"
+check "an empty bus address" refused "DBUS_SESSION_BUS_ADDRESS=" "$rt"
+check "the caller's bus" refused "DBUS_SESSION_BUS_ADDRESS=unix:path=$tmp/bus" "$rt"
+check "the caller's bus, with a guid" refused "DBUS_SESSION_BUS_ADDRESS=unix:path=$tmp/bus,guid=0123" "$rt"
+check "the caller's runtime dir" refused "$own" "XDG_RUNTIME_DIR=$tmp"
+check "no runtime dir" refused "$own"
+ln -s "$tmp/bus" "$d/link-bus"
+check "a link to the caller's bus" refused "DBUS_SESSION_BUS_ADDRESS=unix:path=$d/link-bus" "$rt"
+exit "$fail"

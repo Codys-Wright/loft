@@ -3,6 +3,7 @@
 ipc settings toggle
 wait_until 10 window_open 'Loft Settings'
 hold super Tab            # super stays down
-shot "$art/held.png"      # the switcher, while held
+wait_until 10 switcher_open
+shot "$art/held.png"      # Loft's switcher, while held
 release                   # super up: the switcher commits
-assert window_open 'Loft Settings'
+wait_until 10 switcher_closed
