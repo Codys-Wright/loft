@@ -12,14 +12,23 @@ Singleton {
 
     signal command(string cmd)
 
+    // KWin reported this keypress itself (Switcher.qml, onShortcutKey): this
+    // is its slower twin, seconds late when the machine is busy. Handled, it
+    // would open the switcher again after ⌘ was let go.
+    function twin(id) {
+        return Compositor.shortcutRecent(id, 10000);
+    }
+
     IpcHandler {
         target: "switcher"
 
         function next(): void {
-            root.command("next");
+            if (!root.twin("switcher-next"))
+                root.command("next");
         }
         function prev(): void {
-            root.command("prev");
+            if (!root.twin("switcher-prev"))
+                root.command("prev");
         }
         function commit(): void {
             root.command("commit");

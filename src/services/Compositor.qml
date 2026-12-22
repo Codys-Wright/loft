@@ -104,6 +104,9 @@ Singleton {
     // "released". The shortcut's own command still runs too (later: through
     // systemd and `quickshell ipc`); shortcutRecent() tells them apart.
     signal shortcutKey(string id, string state)
+    // KWin, after a switcher shortcut: the keyboard's real modifier state
+    // (crates/loft-kwin/src/held.rs), held, then let go.
+    signal modifiersHeld(bool held)
 
     // The compositor reported a press of shortcut `id` in the last `ms`, or
     // it is still held: a command that arrives now from that shortcut is the
@@ -153,6 +156,9 @@ Singleton {
         }
         function onShortcutKey(id, state) {
             root.shortcutKey(id, state);
+        }
+        function onModifiersHeld(held) {
+            root.modifiersHeld(held);
         }
 
         function onSpaceOpened(report) {
