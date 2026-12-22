@@ -209,8 +209,14 @@ PanelWindow {
 
         focus: root.open
         readonly property bool hasKeyboard: Window.active
+        // Later: closing here hides the window, which changes hasKeyboard
+        // again while it is still being evaluated (a binding loop).
         onHasKeyboardChanged: if (!hasKeyboard && root.open)
-            root.apply(Switching.focusLost(root.st))
+            Qt.callLater(lostKeyboard)
+        function lostKeyboard() {
+            if (!hasKeyboard && root.open)
+                root.apply(Switching.focusLost(root.st));
+        }
         Keys.onReleased: event => {
             // ⌘ let go → commit. ⌘ is Super, the Level3 key (AltGr /
             // Mode_switch) with lv3:lwin_switch, or Alt when niri is nested.
