@@ -176,6 +176,8 @@
 
       checks.greeter-vm = pkgs.testers.runNixOSTest {
         name = "loft-greeter";
+        # Takes about 35 s; the driver's default is an hour, as long as the CI job.
+        globalTimeout = 300;
         nodes.machine = {
           imports = [ machine ];
           environment.systemPackages = [ self.packages.${pkgs.stdenv.hostPlatform.system}.loft ];

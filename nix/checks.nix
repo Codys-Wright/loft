@@ -101,6 +101,8 @@
           # binds niri already has.
           ../niri/shell-binds.kdl.in
           ../niri/base.kdl
+          # tests/test_kwinkeys.py: the launcher's modes.
+          ../launcher/loft-launcher.sh
         ];
       };
       check =
