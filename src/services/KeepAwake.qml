@@ -4,26 +4,26 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
+import "keepawake.js" as Rules
 
 // Keep Awake (formerly Caffeine): keep the session from idling — no screen
-// blanking, no idle lock, optionally no suspend — by hand for a while, or
+// blanking, no idle lock, no idle sleep — by hand for a while, or
 // while a rule holds:
 //
 //   by hand    Panels.caffeine (indefinitely) or until `until` (ms epoch)
 //   rules      EverydayConfig.keepAwake: while an app has a window, while on
 //              AC power (UPower), while an external display is connected
 //
-// While awake: the bar's Wayland IdleInhibitor (niri honours it for its
-// idle notifier → swayidle and friends) plus a systemd-logind inhibitor
-// (`systemd-inhibit`, from the system's systemd like nmcli/busctl):
-// idle (+ sleep with blockSleep, + handle-lid-switch with lidClosed). The
-// inhibitor process dies with the shell, so nothing outlives it.
+// While awake, idle is held off by PowerDevil: loft-kwin holds one of its
+// inhibitions (PolicyAgent.AddInhibition, ChangeScreenSettings: no dimming,
+// no displays off, no idle lock, and so no idle sleep either), released when
+// Keep Awake ends or loft-kwin exits (docs/KWIN.md §4.20). The bar's Wayland
+// idle inhibitor says the same to KWin.
 //
-// Under KWin, idle is PowerDevil's and kscreenlocker's: loft-kwin holds a
-// PowerDevil inhibition (PolicyAgent.AddInhibition, ChangeScreenSettings:
-// no dimming, no displays off, no idle lock, and so no idle sleep either),
-// released when Keep Awake ends or loft-kwin exits (docs/KWIN.md §4.20). No
-// logind inhibitor there: PowerDevil does lid and sleep itself.
+// Sleep that is asked for (Suspend, the lid) needs systemd-logind: with
+// `lidClosed` on a laptop, or `blockSleep` elsewhere, a `systemd-inhibit`
+// child holds a `sleep` lock (keepawake.js has the rules and why). It ends
+// with the shell, so nothing outlives it.
 Singleton {
     id: root
 
@@ -113,12 +113,11 @@ Singleton {
     }
     readonly property bool active: reason !== ""
 
-    // ── KDE: PowerDevil's inhibition, held by loft-kwin ─────────────────
-    readonly property bool kde: Compositor.backend === "kwin"
-    readonly property string kdeWhy: kde && active ? `Keep Awake (${reason})` : ""
-    onKdeWhyChanged: KWin.setKeepAwake(kdeWhy)
-    Component.onCompleted: if (kdeWhy !== "")
-        KWin.setKeepAwake(kdeWhy)
+    // ── Idle: PowerDevil's inhibition, held by loft-kwin ────────────────
+    readonly property string powerDevilWhy: active ? `Keep Awake (${reason})` : ""
+    onPowerDevilWhyChanged: KWin.setKeepAwake(powerDevilWhy)
+    Component.onCompleted: if (powerDevilWhy !== "")
+        KWin.setKeepAwake(powerDevilWhy)
 
     // One line for the Control Center tile / menu.
     function format(ms) {
@@ -179,14 +178,19 @@ Singleton {
         }
     }
 
-    // ── logind inhibitor ─────────────────────────────────────────────────
+    // ── Sleep: systemd-logind's lock ─────────────────────────────────────
     // Its last error ("Failed to inhibit: Access denied" outside an active
-    // logind session / without polkit rights); the idle inhibitor still works.
+    // logind session / without polkit rights); idle is still held off.
     property string inhibitError: ""
-    readonly property string what: kde ? "" : ["idle"].concat(cfg.blockSleep ? ["sleep"] : []).concat(cfg.lidClosed && hasBattery ? ["handle-lid-switch"] : []).join(":")
-    readonly property string inhibitKey: active && what !== "" ? what : ""
+    readonly property string inhibitKey: Rules.logindLocks({
+        active: active,
+        laptop: hasBattery,
+        blockSleep: cfg.blockSleep,
+        lidClosed: cfg.lidClosed
+    })
     onInhibitKeyChanged: {
         inhibitor.running = false;
+        inhibitError = "";
         if (inhibitKey !== "")
             restartInhibit.restart();
     }
@@ -199,7 +203,8 @@ Singleton {
 
     Process {
         id: inhibitor
-        command: ["systemd-inhibit", `--what=${root.what}`, "--who=Loft", `--why=Keep Awake (${root.reason})`, "--mode=block", "sleep", "infinity"]
+        command: Rules.inhibitCommand(root.inhibitKey, root.reason)
+        stdinEnabled: true
         onStarted: root.inhibitError = ""
         stderr: SplitParser {
             onRead: line => {

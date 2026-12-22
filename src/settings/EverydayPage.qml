@@ -30,7 +30,7 @@ ColumnLayout {
             title: "Keep Awake"
         }
         Note {
-            text: KeepAwake.kde ? (KWin.keepAwake.error ? `${KWin.keepAwake.error}. ` : "") + `Now: ${KeepAwake.status}. While awake, PowerDevil neither dims nor turns the displays off, Plasma's locker doesn't lock on idle and the system doesn't sleep on idle (a PowerDevil inhibition, listed in Plasma's battery applet as Loft's). Closing the lid does what PowerDevil's lid setting says.` : (KeepAwake.inhibitError ? `systemd-logind refused the inhibitor (${KeepAwake.inhibitError}); idle is still inhibited through Wayland. ` : "") + `Now: ${KeepAwake.status}. While awake the screen doesn't blank or lock on idle (an idle inhibitor, which niri passes to swayidle and friends) and, with the option below, the system doesn't suspend (a systemd-logind inhibitor).`
+            text: (KWin.keepAwake.error ? `${KWin.keepAwake.error}. ` : "") + (KeepAwake.inhibitError ? `systemd-logind refused to block sleep (${KeepAwake.inhibitError}). ` : "") + `Now: ${KeepAwake.status}. While awake, PowerDevil neither dims nor turns the displays off, Plasma's locker doesn't lock on idle and the system doesn't sleep on idle (a PowerDevil inhibition, listed in Plasma's battery applet as Loft's).`
         }
 
         SettingsRow {
@@ -43,19 +43,19 @@ ColumnLayout {
             }
         }
         SettingsRow {
-            // Under KWin, PowerDevil's inhibition always holds off idle sleep.
-            visible: !KeepAwake.kde
+            // On a laptop the lid's setting decides (keepawake.js).
+            visible: !KeepAwake.hasBattery
             label: "Also block suspend"
-            hint: "systemd-inhibit --what=idle:sleep while awake"
+            hint: "While awake, Sleep in the menus and the power button's sleep do nothing; off: only idle sleep is held off"
             SettingsSwitch {
                 checked: page.cfg.keepAwake.blockSleep
                 onToggled: on => page.cfg.keepAwake.blockSleep = on
             }
         }
         SettingsRow {
-            visible: KeepAwake.hasBattery && !KeepAwake.kde
+            visible: KeepAwake.hasBattery
             label: "Stay awake with the lid closed"
-            hint: "While awake, closing the lid doesn't suspend (logind handle-lid-switch inhibitor)"
+            hint: "While awake, closing the lid doesn't sleep, and neither does Sleep in the menus. Off: the lid does what Plasma's power settings say"
             SettingsSwitch {
                 checked: page.cfg.keepAwake.lidClosed
                 onToggled: on => page.cfg.keepAwake.lidClosed = on

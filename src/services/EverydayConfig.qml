@@ -55,11 +55,11 @@ Singleton {
                 property list<string> apps: []
                 property bool onAC: false
                 property bool externalDisplay: false
-                // Also block suspend (systemd-logind sleep inhibitor), not
-                // only the screen blanking / idle lock.
+                // Also block Suspend itself (a systemd-logind sleep lock),
+                // not only idle. Without a lid only (keepawake.js).
                 property bool blockSleep: true
                 // Laptops: keep running with the lid closed while awake
-                // (logind handle-lid-switch inhibitor).
+                // (the same sleep lock, so Suspend is blocked too).
                 property bool lidClosed: false
             }
 
