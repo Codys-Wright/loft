@@ -9,7 +9,7 @@ description: Configure the Loft desktop (Loft's Quickshell shell in a KDE Plasma
 normal Plasma session ("Loft" in SDDM, `loft-plasma-session`): KWin is the
 compositor, KDE's services (PowerDevil, kscreenlocker, KScreen, kglobalaccel,
 Activities) stay, and Loft draws the bar, dock, Spotlight, Control Center, island
-and Settings. **niri is abandoned (2026-11-18):** the niri session still builds but
+and Settings. **niri is dropped (#76, removal in progress in #91):** the niri session still builds but
 gets no new work. Write, test and document for KDE; see "Legacy: niri" at the end
 only when a machine still runs it.
 

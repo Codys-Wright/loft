@@ -1,7 +1,7 @@
 # Loft on KWin: running the shell in a Plasma session
 
 Status: **Loft's platform.** On 2026-11-18 Cody decided Loft runs on KDE Plasma only:
-the niri session is abandoned (it still builds, gets no new work). Every step in §7 is
+niri is dropped entirely (#76; removing its code is in progress, #91). Every step in §7 is
 done, and the fleet's desktops (THEBATTLESHIP, electric) run this session. New features
 are designed and tested for KWin first (`loft-dev --compositor kwin`, §6); a niri-only
 path that breaks is reported, not fixed by default.
@@ -2362,7 +2362,15 @@ What it took:
 
 - **The host needs a GPU renderer.** With loft-dev's default pixman host, KWin's wayland
   backend quits ("The used windowing system requires compositing"). `KWIN_COMPOSE=Q`
-  doesn't help. So `--compositor kwin` implies `--gpu`. Still headless.
+  doesn't help. So `--compositor kwin` is always on the GPU (strict, like `--gpu`: no
+  `--software`, no fallback). Still headless.
+  - Without the sway host: `kwin_wayland --virtual --width W --height H` (no host, same
+    `--socket`, `--exit-with-session`) renders the whole Loft shell on the GPU too
+    (`KWin::VirtualBackend`, OpenGL ES on the render node). Tried by hand: idle CPU 0.19 cores
+    against 0.17 nested, so nothing gained there. It saves the sway process and about half a
+    gigabyte, but `loft-shot` and `loft-input` drive a KWin session through its host (grim
+    needs wlr-screencopy, which KWin lacks; Spectacle's `-b -f -n -o FILE` does capture it),
+    so loft-dev doesn't use it.
 - **`$HOME` must be scratch, unlike niri sessions.** plasmashell, KWin, kded and Akonadi
   write their config on startup. With `HOME` + XDG dirs pointed at `<session dir>/home`
   nothing outside it changes (checked: no KDE files in the real `~/.config` or

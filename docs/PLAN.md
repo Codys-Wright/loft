@@ -1,11 +1,16 @@
 # Loft — Plan
 
-> **Status:** draft for discussion (2026-10-13). **Superseded on the platform:** since
-> 2026-11-18 Loft runs on KDE Plasma (KWin) only and niri is abandoned; see
-> [KWIN.md](KWIN.md). The niri parts below are history.
+> **Platform decision (2026-12-21,
+> [#76](https://github.com/Codys-Wright/loft/issues/76)): KDE Plasma (KWin) is the only
+> target. niri is dropped entirely.** Removing the niri backend, patches and tooling is in
+> progress ([#91](https://github.com/Codys-Wright/loft/issues/91)), not finished. The
+> platform plan is [KWIN.md](KWIN.md). Where the sections below say niri, they record how
+> Loft got here; they are not work to do.
+>
+> **Status:** draft for discussion (2026-10-13), platform updated 2026-12-22.
 >
 > **Loft** is a desktop for creative work, music production and
-> programming: niri + our own Quickshell shell, a macOS-inspired Liquid Glass
+> programming: KDE Plasma's KWin + our own Quickshell shell, a macOS-inspired Liquid Glass
 > design language, fully themeable at runtime. It's a standalone flake (you
 > can `nix run` it) that the NixOS fleet (`~/.flake`, Codys-Wright/nix-config)
 > consumes as an input. Themes live in a separate repo, **loft-themes**.
@@ -17,7 +22,7 @@
 
 ## 1. Goal
 
-A desktop we own end to end, macOS-inspired in look and feel, built on niri and
+A desktop we own end to end, macOS-inspired in look and feel, built on KDE Plasma (KWin) and
 our own Quickshell shell:
 
 1. **Our own shell.** A Quickshell (QML) shell living in this repo with a menu
@@ -25,7 +30,7 @@ our own Quickshell shell:
    switcher. It replaces Noctalia once it reaches parity, then keeps growing
    into the system we need.
 2. **Runtime-flexible everything.** NixOS sets the *defaults* (theme, shell
-   settings, niri config). Anything can be changed at runtime without a
+   settings, KWin config). Anything can be changed at runtime without a
    rebuild. A **save-back tool** promotes runtime changes into the repo once
    we decide we like them.
 3. **Mac-like design language, fully themeable.** The *components* are
@@ -37,7 +42,7 @@ our own Quickshell shell:
    design.
 4. **Runtime theming across the whole desktop**, the way
    [Cozytile](https://github.com/Darkkal44/Cozytile) does it. A theme is one
-   switch that recolors the shell, niri, terminals, GTK, launcher, lock screen,
+   switch that recolors the shell, terminals, GTK, launcher, lock screen,
    greeter and wallpaper. We also build our own theme selector.
 5. **A theme manager, outside the NixOS build.** Themes are packs you
    *install* at runtime (`loft theme install …`), author yourself, and share
@@ -732,6 +737,9 @@ changes both the lock screen and the login screen with no rebuild.
   is untested: the nested dev session has a single output.
 
 ### Phase 6: Cut-over + keyboard parity *(in progress)*
+
+> The cut-over target is a Loft session on KDE Plasma on every desktop host, not niri + Loft
+> (#4, [CUTOVER.md](CUTOVER.md)).
 
 > **Status (2026-10-31):** nix-config #61 already replaced Noctalia with Loft
 > on every desktop host, but isn't deployed yet; [CUTOVER.md](CUTOVER.md) has

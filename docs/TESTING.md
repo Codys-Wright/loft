@@ -48,11 +48,31 @@ loft-dev --stop NAME                                       # stop yours
 
 A named session is, by default:
 
-- **headless**: niri runs fullscreen inside a headless wlroots compositor (sway, pixman
-  renderer) whose single output is exactly `--size` (default 1600x1000). Everything renders in
-  software (Mesa llvmpipe). The session never touches the GPU, never appears on a monitor,
-  causes no modesets on the host, and works while the desktop is locked. Its screenshots
-  always have the same size.
+- **headless**: niri runs fullscreen inside a headless wlroots compositor (sway) whose single
+  output is exactly `--size` (default 1600x1000). **It renders on the GPU by default**: the
+  host uses gles2 on a render node (`LOFT_DEV_RENDER_NODE`, default the first
+  `/dev/dri/renderD*`) and niri and the shell use that GPU's EGL. It never appears on a
+  monitor, causes no modesets on the host, and works while the desktop is locked. Its
+  screenshots always have the same size.
+  - `--software` renders on the CPU instead (pixman host, Mesa llvmpipe), capped so an idle
+    session costs little: `LP_NUM_THREADS=4` (unless you set it) and 30 frames per second
+    (`LOFT_DEV_FPS`). Without the caps llvmpipe starts one thread per core and repaints at
+    60 Hz: about 4.5 cores per idle session on a 32-core machine, enough to freeze the
+    desktop of whoever owns the machine.
+  - With no usable render node (none in `/dev/dri`, not openable by you), or if the host or
+    niri fails to start on the GPU, `loft-dev` says so and starts the same session with
+    `--software` by itself. `--gpu` turns that off: the GPU or an error.
+  - Idle CPU of one session (1600x1000, default theme, 30–60 s after start, 40 s windows, RTX
+    4080 on a 32-core machine, cores busy summed over the session's processes):
+
+    | session | cores |
+    |---|---|
+    | niri, software, uncapped (the old default) | 4.4 – 4.7 (niri 3.3, shell 1.0) |
+    | niri, GPU (the default) | 0.3 |
+    | niri, `--software` (4 threads, 30 fps) | 2.2 |
+    | niri, `--software`, `LOFT_DEV_FPS=10` | 1.2 |
+    | niri, `--outputs` with two outputs (software; old / new) | 0.27 / 0.38 |
+    | `--compositor kwin --shell loft` (in the sway host) | 0.17 (1.4 while starting) |
 - **isolated**:
   - its own D-Bus session bus, with service activation off, so the launcher (walker), the
     notification server and the global-menu registrar never meet the live desktop's;
@@ -68,11 +88,11 @@ A named session is, by default:
     PATH; create the dir before starting the session), then `quickshell ipc … call drives refresh`.
 - **silent**: no audio server, so dragging the volume slider can't change the real volume.
   `--share-audio` links the host's PipeWire in, but only do that when the test is about audio.
-- **no screen capture**: niri runs on a software renderer here, so it offers dmabuf only at v3,
-  and Quickshell's ScreencopyView would end the shell with a protocol error (it always asks for
-  v4 feedback). The switcher and the dock preview check first (`loft dock capture`) and show
-  icons. To test window thumbnails, use `--gpu` (still headless; niri-loft's toplevel export
-  and dmabuf v5 are there). To test the stock-niri crop fallback without a GPU, start the shell
+- **no screen capture with `--software` or `--outputs`**: niri runs on a software renderer
+  there, so it offers dmabuf only at v3, and Quickshell's ScreencopyView would end the shell
+  with a protocol error (it always asks for v4 feedback). The switcher and the dock preview
+  check first (`loft dock capture`) and show icons. Default (GPU) sessions have niri-loft's
+  toplevel export and dmabuf v5, so window thumbnails work. To test the stock-niri crop fallback without a GPU, start the shell
   with `LOFT_DEV_PREVIEW_STILL=<a loft-shot PNG of the session>` in its environment: that
   still stands in for the display capture.
 
@@ -88,8 +108,13 @@ niri's nested (winit) backend only ever has one output, so `--outputs` runs niri
 `nix/dev/niri-headless-outputs.patch`, the `loft-niri-headless` package), with no host
 compositor at all. Each entry becomes `headless-1`, `headless-2`, … in that order, placed left
 to right unless `+X+Y` gives a position. Their identities are `niri headless 1`, … (so roles
-and `open-on-output` by identity work). Frames are paced at 60 Hz, clients render with shm
-(Mesa llvmpipe), and screenshots work as usual (`loft-shot --output headless-2`).
+and `open-on-output` by identity work). Frames are paced at `LOFT_DEV_FPS` (default 30; the
+backend's `NIRI_HEADLESS_FPS`), clients render with shm (Mesa llvmpipe, `LP_NUM_THREADS=4`),
+and screenshots work as usual (`loft-shot --output headless-2`).
+
+`--outputs` is always software-rendered: niri's virtual outputs have no GPU path (its
+headless backend has no render-node selection and no dmabuf). For several monitors on the
+GPU use `--compositor kwin --output-count N` (below). `--gpu --outputs` is refused.
 
 - niri here (and in nested sessions) is `niri-loft`, with per-workspace wallpaper surfaces on
   (`niri/workspace-wallpapers.kdl` included, `LOFT_NIRI_WORKSPACE_LAYERS=1` for the shell).
@@ -127,8 +152,10 @@ so QML hot-reloads, `LOFT_DEV=1`, state in the session dir) plus the checkout's 
 
 What differs from niri sessions:
 
-- **Always GPU-rendered** (as `--gpu`): with the pixman host KWin quits ("requires
-  compositing"). Still headless: no monitor, no modeset.
+- **Always GPU-rendered**, no `--software` and no fallback: with the pixman host KWin quits
+  ("requires compositing"). Without a usable render node it stops with an error. Still
+  headless: no monitor, no modeset. This is the way to test several monitors on the GPU
+  (`--output-count N`).
 - **Scratch `$HOME`.** KDE writes config on start (`kwinrc`, `…-appletsrc`,
   `kglobalshortcutsrc`, an Akonadi DB), so `HOME` and `XDG_{CONFIG,DATA,CACHE,STATE}_HOME`
   point into `<session dir>/home`. It's fresh on every start (about 90 MB, on the runtime
@@ -430,9 +457,11 @@ the shell's children by name (duplicate long-running helpers, zombies) and the j
 `quickshell ipc … call videowallpapers stats` lists every player (screen, display copy or
 original, size, playing, why it is held).
 
-**Measuring video on the real GPU**: named sessions render in software (llvmpipe; the shell then
-decodes video in software too, `QT_FFMPEG_DECODING_HW_DEVICE_TYPES=,`), so for GPU paths use
-`loft-dev --session NAME --gpu --size 2560x1440 CHECKOUT`: the same offscreen, isolated session
+**Measuring video on the real GPU**: named sessions render on the GPU (`--software` and
+`--outputs` sessions use llvmpipe; the shell then decodes video in software too,
+`QT_FFMPEG_DECODING_HW_DEVICE_TYPES=,`), so
+`loft-dev --session NAME --size 2560x1440 CHECKOUT` (add `--gpu` to make a missing GPU an
+error instead of a software fallback) is the offscreen, isolated session
 with the host sway rendering through gles2 on the first GPU render node (`LOFT_DEV_RENDER_NODE`
 picks another) and niri + the shell on its EGL, decoding with VAAPI as the packaged shell does.
 One output only (`--outputs` is software). Give it a live wallpaper by writing a same-stem
@@ -556,9 +585,10 @@ the refresh rate of each display live (240 + 180 + 180 Hz).
 - `nix/dev/loft-dev.sh`: session dirs `$XDG_RUNTIME_DIR/loft-dev[-NAME]`, with
   `session.env` (NIRI_SOCKET, WAYLAND_DISPLAY, NIRI_PID, XDG_RUNTIME_DIR,
   DBUS_SESSION_BUS_ADDRESS, …). The headless host is `sway` with `WLR_BACKENDS=headless
-  WLR_RENDERER=pixman`, and the session renders through Mesa's EGL vendor with
-  `LIBGL_ALWAYS_SOFTWARE=1`. The CPU cost is near zero when idle and a few cores during
-  animations.
+  WLR_RENDERER=gles2 WLR_RENDER_DRM_DEVICE=<render node>` (the default; picked by
+  `pick_render_node`), or with `--software` (and on fallback) `WLR_RENDERER=pixman` and the
+  session renders through Mesa's EGL vendor with `LIBGL_ALWAYS_SOFTWARE=1`,
+  `LP_NUM_THREADS=4` and the host output at `LOFT_DEV_FPS`.
 - `--compositor kwin` (`run_kwin` in loft-dev.sh): writes `kwin-run.sh` (the unit's main:
   host sway on `gles2`, then `dbus-run-session -- env WAYLAND_DISPLAY=<host> kwin_wayland
   --exit-with-session kde-session.sh`) and `kde-session.sh` (runs inside KWin: updates the

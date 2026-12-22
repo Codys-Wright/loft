@@ -5,7 +5,7 @@ description: See and drive the Loft desktop in an isolated test session — a he
 
 # Driving a Loft test session
 
-Loft is a shell for KDE Plasma (niri was abandoned on 2026-11-18), so test in a
+Loft is a shell for KDE Plasma (niri is dropped), so test in a
 **KDE session**: `--compositor kwin`. Full reference: `docs/TESTING.md` and
 docs/KWIN.md §6 in the Loft checkout. The tools are `nix run .#dev`, `.#shot` and
 `.#input`, or `loft-dev` (also `loft dev`), `loft-shot` and `loft-input` on PATH.
@@ -50,6 +50,12 @@ After each action, take a screenshot again to check the result before the next s
 
 Batch steps with `loft-input -s NAME script <<'EOF'`, one command per line, with
 `wait MS` and `shot ARGS…` lines in between.
+
+## Rendering
+
+KDE sessions always render on the GPU (the first `/dev/dri/renderD*`; `LOFT_DEV_RENDER_NODE`
+picks another), offscreen and isolated. Don't pass `--software`; it's for the old niri
+sessions only. For several monitors use `--output-count N`.
 
 ## Facts that save time
 

@@ -8,10 +8,13 @@
 #                                            on KDE likewise via KWin
 #   loft-dev --session NAME [--size WxH]     a named test session: headless
 #                                            (an offscreen output of exactly
-#                                            WxH), its own runtime dir, D-Bus
+#                                            WxH, rendered on the GPU; software
+#                                            with --software or when there is
+#                                            no GPU), its own runtime dir, D-Bus
 #                                            and state — for agents
 #   loft-dev --session NAME --outputs WxH,WxH,…   the same with several
-#                                            monitors (niri on virtual outputs)
+#                                            monitors (niri on virtual outputs,
+#                                            software rendering)
 #   loft-dev --session NAME --compositor kwin [--shell loft|plasma]
 #                                            a KDE session instead: KWin
 #                                            nested in the headless host, its
@@ -28,7 +31,7 @@
 
 usage() {
   cat >&2 <<'EOF'
-usage: loft-dev [--session NAME] [--size WxH | --outputs WxH[+X+Y],…] [--headless | --gpu | --on-host]
+usage: loft-dev [--session NAME] [--size WxH | --outputs WxH[+X+Y],…] [--headless | --gpu | --software | --on-host]
                 [--output NAME | --windowed]
                 [--isolated | --shared | --private-bus | --private-runtime]
                 [--share-audio] [--stock-wallpapers] [CHECKOUT]
@@ -44,16 +47,29 @@ usage: loft-dev [--session NAME] [--size WxH | --outputs WxH[+X+Y],…] [--headl
                      1440x2560,5120x1440,2560x1440 (left to right) or with
                      positions 5120x1440+1440+0,1440x2560+0+0,… — niri runs on
                      virtual outputs headless-1, headless-2, … (in this order;
-                     identities "niri headless 1", …). Headless only.
+                     identities "niri headless 1", …). Headless only, always
+                     software-rendered (niri's virtual outputs have no GPU
+                     path): for several monitors on the GPU use
+                     `--compositor kwin --output-count N`.
                      `niri msg output headless-2 off|on` unplugs / replugs one.
-  --headless         run on an offscreen output (a headless wlroots host,
-                     software rendering): exact size, never on screen, works
-                     while the desktop is locked — the default for named sessions
-  --gpu              headless, but rendered on the GPU (the host sway on
-                     the first GPU render node, gles2; niri and the shell on
-                     its EGL): for measuring GPU paths such as video
-                     wallpapers (VAAPI zero-copy). Still offscreen and
-                     isolated. LOFT_DEV_RENDER_NODE picks the node.
+  --headless         run on an offscreen output (a headless wlroots host): exact
+                     size, never on screen, works while the desktop is locked —
+                     the default for named sessions. Rendered on the GPU
+                     (below) unless --software is given.
+  --gpu              headless, rendered on the GPU: the host sway on a render
+                     node (gles2; niri and the shell on its EGL). This is the
+                     default, so the flag only makes it strict: with no usable
+                     render node, or if the GPU fails to start, loft-dev stops
+                     instead of falling back to software. Still offscreen and
+                     isolated. LOFT_DEV_RENDER_NODE picks the node (default:
+                     the first /dev/dri/renderD*).
+  --software         headless, rendered in software (Mesa llvmpipe, pixman
+                     host), as before: for a machine without a GPU, or to
+                     test what a software renderer shows. Capped so an idle
+                     session costs little: LP_NUM_THREADS=4 (llvmpipe
+                     threads; override by setting it) and LOFT_DEV_FPS frames
+                     per second (default 30). Also what loft-dev falls back to,
+                     with a message, when the GPU can't be used.
   --on-host          a window on this desktop instead (on niri: floating at
                      --size; the dev session: fullscreen on --output or the
                      rightmost monitor) — the default for `dev`
@@ -74,7 +90,8 @@ usage: loft-dev [--session NAME] [--size WxH | --outputs WxH[+X+Y],…] [--headl
                      niri/workspace-wallpapers.kdl included.
 
 KDE sessions (--compositor kwin): KWin 6 from the system nested in a headless
-GPU host (implies --gpu: KWin needs compositing), a private D-Bus with service
+GPU host (always on the GPU: KWin needs compositing, so no --software and no
+fallback), a private D-Bus with service
 activation, a private XDG_RUNTIME_DIR and a scratch HOME + XDG dirs in the
 session dir, so KDE's config writes never reach the real ~/.config. The whole
 session (KWin, kded, Akonadi, portals, FUSE mounts) runs in the user unit
@@ -119,6 +136,9 @@ bus=""
 runtime=""
 headless=""
 gpu=0
+# How the headless host renders: auto (GPU when there is a usable render node,
+# else software, with a message), force (--gpu: the GPU or an error), off (--software).
+gpu_req=auto
 audio=0
 ws_layers=1
 compositor=niri
@@ -139,7 +159,13 @@ while [ $# -gt 0 ]; do
     --output) [ $# -ge 2 ] || usage; output="$2"; shift 2 ;;
     --windowed) windowed=1; shift ;;
     --headless) headless=1; shift ;;
-    --gpu) headless=1; gpu=1; shift ;;
+    --gpu)
+      [ "$gpu_req" != off ] || { echo "loft-dev: --gpu and --software don't mix" >&2; exit 2; }
+      headless=1; gpu_req=force; shift ;;
+    --software)
+      [ "$gpu_req" != force ] || { echo "loft-dev: --gpu and --software don't mix" >&2; exit 2; }
+      [ -n "$headless" ] || headless=1
+      gpu_req=off; shift ;;
     --on-host) headless=0; shift ;;
     --isolated) bus=1; runtime=1; shift ;;
     --shared) bus=0; runtime=0; shift ;;
@@ -173,6 +199,25 @@ session_dir() {
   if [ "$1" = dev ]; then echo "$rt/loft-dev"; else echo "$rt/loft-dev-$1"; fi
 }
 env_get() { sed -n "s/^$2=//p" "$1/session.env" 2>/dev/null | head -n1; }
+
+# The GPU render node a headless session renders on: LOFT_DEV_RENDER_NODE, else
+# the first /dev/dri/renderD*. Prints nothing when that isn't a render node this
+# user can open (no GPU, no driver, a container without /dev/dri, no permission).
+pick_render_node() {
+  local n="${LOFT_DEV_RENDER_NODE:-}"
+  if [ -z "$n" ]; then
+    for n in /dev/dri/renderD*; do [ -e "$n" ] && break; done
+  fi
+  if [ -c "$n" ] && [ -r "$n" ] && [ -w "$n" ]; then echo "$n"; fi
+}
+
+# The software-rendering caps: a session on llvmpipe otherwise spins one thread
+# per core repainting at the host's 60 Hz, which is what froze the owner's desktop.
+# LP_NUM_THREADS from the caller's environment wins; LOFT_DEV_FPS is the frame rate.
+sw_fps="${LOFT_DEV_FPS:-30}"
+if ! [[ "$sw_fps" =~ ^[0-9]+$ ]] || [ "$sw_fps" -lt 1 ] || [ "$sw_fps" -gt 240 ]; then
+  echo "loft-dev: LOFT_DEV_FPS wants a whole number from 1 to 240, got $sw_fps" >&2; exit 2
+fi
 
 # FUSE mounts a KDE session's D-Bus-activated helpers left in its runtime
 # dir (the document portal, gvfs): their auto-unmount helper dies with the
@@ -280,6 +325,10 @@ run_kwin() {
   case "$kshell" in loft | plasma) ;; *) echo "loft-dev: --shell wants loft or plasma" >&2; exit 2 ;; esac
   if [ -n "$outputs" ]; then echo "loft-dev: --compositor kwin takes --size and --output-count, not --outputs" >&2; exit 2; fi
   if [ "$headless" = 0 ]; then echo "loft-dev: --compositor kwin is headless only" >&2; exit 2; fi
+  if [ "$gpu_req" = off ]; then
+    echo "loft-dev: --compositor kwin has no software mode (with a pixman host KWin quits: \"requires compositing\"); drop --software" >&2
+    exit 2
+  fi
   if ! [[ "$output_count" =~ ^[1-8]$ ]]; then echo "loft-dev: --output-count wants 1-8" >&2; exit 2; fi
   if ! [[ "$kwin_scale" =~ ^[1-4](\.[0-9]+)?$ ]]; then echo "loft-dev: --kwin-scale wants a number from 1 to 4, e.g. 1.25" >&2; exit 2; fi
   size="${size:-1600x1000}"
@@ -385,8 +434,12 @@ PW
   local path="$dir/bin:$PATH"
   [ -d "$root/target/debug" ] && path="$root/target/debug:$path"
 
-  local node="${LOFT_DEV_RENDER_NODE:-$(for n in /dev/dri/renderD*; do [ -e "$n" ] && echo "$n" && break; done)}"
-  [ -n "$node" ] || { echo "loft-dev: no GPU render node (/dev/dri/renderD*); KWin needs one" >&2; exit 1; }
+  local node
+  node="$(pick_render_node)"
+  if [ -z "$node" ]; then
+    echo "loft-dev: no usable GPU render node (${LOFT_DEV_RENDER_NODE:-/dev/dri/renderD*}, openable by $(id -un)); KWin needs one: its host has to render on the GPU" >&2
+    exit 1
+  fi
 
   # The host: one headless output, N KWin outputs wide; KWin's nested
   # windows (titled "KDE Wayland Compositor WL-<i> …") side by side on it.
@@ -603,8 +656,9 @@ fi
 # per entry; the sway host can't help here, niri nested has one output.
 output_sizes=""
 output_kdl=""
-if [ -n "$outputs" ] && [ "$gpu" = 1 ]; then
-  echo "loft-dev: --gpu runs one output (--size), not --outputs" >&2; exit 2
+if [ -n "$outputs" ] && [ "$gpu_req" = force ]; then
+  echo "loft-dev: --gpu runs one output (--size); --outputs is software-rendered (niri's virtual outputs have no GPU path). For several monitors on the GPU use --compositor kwin --output-count N" >&2
+  exit 2
 fi
 if [ -n "$outputs" ]; then
   if [ -n "$size" ]; then echo "loft-dev: --size and --outputs don't mix" >&2; exit 2; fi
@@ -624,6 +678,29 @@ if [ -n "$outputs" ]; then
   done
 fi
 if [ -z "$size" ] && { [ "$named" = 1 ] || [ "$headless" = 1 ]; }; then size=1600x1000; fi
+
+# How a headless session renders: on the GPU by default, in software with
+# --software, with --outputs (no GPU path there), or when there is no usable
+# render node; then the reason is printed once the session starts.
+node=""
+render_note=""
+if [ "$headless" = 1 ] && [ "$gpu_req" != off ]; then
+  if [ -n "$output_sizes" ]; then
+    render_note="--outputs renders in software (niri's virtual outputs have no GPU path); for several monitors on the GPU use --compositor kwin --output-count N"
+  elif node="$(pick_render_node)" && [ -n "$node" ]; then
+    gpu=1
+  elif [ "$gpu_req" = force ]; then
+    echo "loft-dev: --gpu: no usable GPU render node (${LOFT_DEV_RENDER_NODE:-/dev/dri/renderD*}, openable by $(id -un)); use --software to render on the CPU" >&2
+    exit 1
+  else
+    render_note="no usable GPU render node (${LOFT_DEV_RENDER_NODE:-/dev/dri/renderD*}, openable by $(id -un)): rendering in software"
+  fi
+fi
+# Software rendering: llvmpipe starts one thread per core, so cap it (a caller's
+# LP_NUM_THREADS wins). The frame rate is capped where the frames come from, below.
+if [ "$headless" = 1 ] && [ "$gpu" = 0 ]; then
+  export LP_NUM_THREADS="${LP_NUM_THREADS:-4}"
+fi
 # The headless host's sockets live in the session's runtime dir.
 [ "$headless" = 0 ] || runtime=1
 
@@ -726,6 +803,17 @@ fi
 
 extra_kdl=""
 host_pid=""
+# The GPU didn't work and nobody asked for it with --gpu: start the same session
+# again with --software (this process is replaced; host and niri are ended first).
+gpu_fallback() {
+  echo "loft-dev: GPU rendering failed ($1); falling back to software rendering (--software: llvmpipe, capped to ${LP_NUM_THREADS:-4} threads and $sw_fps fps)" >&2
+  [ -z "$host_pid" ] || kill "$host_pid" 2>/dev/null || true
+  [ -z "${niri_pid:-}" ] || kill "$niri_pid" 2>/dev/null || true
+  # This process already moved into the session's runtime dir; the new one must
+  # still find the real one, and keep the bus the first run made.
+  export LOFT_DEV_HOST_RUNTIME="$rt" LOFT_DEV_HOST_BUS="$host_bus"
+  exec "$0" "${orig_args[@]}" --software
+}
 # niri-loft: the place-within-workspace layer rule (per-workspace wallpapers).
 niri_bin=@NIRI_LOFT@
 [ "$ws_layers" = 1 ] || niri_bin=@NIRI_STOCK@
@@ -733,31 +821,35 @@ nested=1
 if [ -n "$output_sizes" ]; then
   # niri on virtual outputs (nix/dev/niri-headless-outputs.patch): no host
   # compositor at all; software rendering for screenshots (grim → screencopy).
+  # NIRI_HEADLESS_FPS: the patch's frame pacing (60 Hz otherwise).
   niri_bin=@NIRI_HEADLESS@
   nested=0
-  export NIRI_HEADLESS_OUTPUTS="$output_sizes"
+  export NIRI_HEADLESS_OUTPUTS="$output_sizes" NIRI_HEADLESS_FPS="$sw_fps"
   export __EGL_VENDOR_LIBRARY_FILENAMES=@MESA_EGL_VENDOR@ LIBGL_ALWAYS_SOFTWARE=1
   unset WAYLAND_DISPLAY WAYLAND_SOCKET DISPLAY NIRI_SOCKET
 elif [ "$headless" = 1 ]; then
-  # A headless wlroots compositor (sway: WLR_BACKENDS=headless, pixman) is
-  # the host: one offscreen output of exactly --size, niri fullscreen on it.
-  # Everything renders in software (Mesa llvmpipe), so the session never
-  # touches the GPU, never shows on a monitor, and doesn't care whether the
-  # desktop is locked or which workspace is visible.
+  # A headless wlroots compositor (sway: WLR_BACKENDS=headless) is the host:
+  # one offscreen output of exactly --size, niri fullscreen on it. On the GPU
+  # (the default) it renders with gles2 on a render node and niri and the shell
+  # use that GPU's EGL; with --software everything renders in software (pixman
+  # host, Mesa llvmpipe). Either way the session never shows on a monitor and
+  # doesn't care whether the desktop is locked or which workspace is visible.
   hrt="$dir/host"
   mkdir -p "$hrt"
   chmod 700 "$hrt"
   rm -f "$hrt"/wayland-* "$hrt"/sway-ipc.*
+  # Software: the host's refresh is the frame rate niri gets callbacks at.
+  host_mode=""
+  [ "$gpu" = 1 ] || host_mode="mode --custom $size@${sw_fps}Hz"
   cat > "$dir/host-sway.conf" <<EOF
-output HEADLESS-1 resolution $size position 0,0 bg #000000 solid_color
+output HEADLESS-1 ${host_mode:-resolution $size} position 0,0 bg #000000 solid_color
 default_border none
 default_floating_border none
 for_window [app_id="niri"] fullscreen enable
 EOF
   if [ "$gpu" = 1 ]; then
-    # --gpu: the host renders with gles2 on a GPU render node (sway needs
+    # The host renders with gles2 on the GPU render node (sway needs
     # --unsupported-gpu for NVIDIA's); niri and the shell use its EGL.
-    node="${LOFT_DEV_RENDER_NODE:-$(for n in /dev/dri/renderD*; do [ -e "$n" ] && echo "$n" && break; done)}"
     env -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$hrt" WLR_BACKENDS=headless WLR_RENDERER=gles2 \
       WLR_RENDER_DRM_DEVICE="$node" WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1 \
       @SWAY@ --unsupported-gpu -c "$dir/host-sway.conf" > "$dir/host.log" 2>&1 &
@@ -773,11 +865,15 @@ EOF
       [ -S "$s" ] && hsock="$s"
     done
     [ -n "$hsock" ] && break
+    kill -0 "$host_pid" 2>/dev/null || break
     sleep 0.1
   done
   if [ -z "$hsock" ]; then
-    echo "loft-dev: the headless host did not start (see $dir/host.log)" >&2
     kill "$host_pid" 2>/dev/null || true
+    if [ "$gpu" = 1 ] && [ "$gpu_req" = auto ]; then
+      gpu_fallback "the headless host could not start on $node, see $dir/host.log"
+    fi
+    echo "loft-dev: the headless host did not start (see $dir/host.log)" >&2
     exit 1
   fi
   export WAYLAND_DISPLAY="$hsock"
@@ -873,10 +969,13 @@ fi
 export LOFT_SESSION="$session"
 
 mode=on-host
-[ "$headless" = 1 ] && mode=headless
+[ "$headless" = 1 ] && mode="headless-software"
 [ "$gpu" = 1 ] && mode="headless-gpu"
 [ -n "$output_sizes" ] && mode="headless-outputs"
-echo "loft-dev: session $session ($mode), niri config $dir/config.kdl, shell from $root/src"
+where="$mode"
+[ "$gpu" != 1 ] || where="$mode on $node"
+echo "loft-dev: session $session ($where), niri config $dir/config.kdl, shell from $root/src"
+[ -z "$render_note" ] || echo "loft-dev: $render_note" >&2
 "$niri_bin" --config "$dir/config.kdl" &
 niri_pid=$!
 trap 'kill $niri_pid 2>/dev/null; cleanup_host' INT TERM
@@ -888,9 +987,13 @@ for _ in $(seq 1 50); do
     [ -S "$s" ] && sock="$s"
   done
   [ -n "$sock" ] && break
+  kill -0 "$niri_pid" 2>/dev/null || break
   sleep 0.2
 done
 if [ -z "$sock" ]; then
+  if [ "$gpu" = 1 ] && [ "$gpu_req" = auto ]; then
+    gpu_fallback "niri did not start on $node"
+  fi
   echo "loft-dev: niri did not start" >&2
   kill "$niri_pid" 2>/dev/null || true
   cleanup_host

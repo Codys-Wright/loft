@@ -9,9 +9,10 @@ design language that is fully themeable at runtime. KWin is the compositor and K
 Control Center and Settings, and hands the session back to plasmashell cleanly
 ([docs/KWIN.md](docs/KWIN.md)).
 
-> **Platform: KDE Plasma only (since 2026-11-18).** Loft started on [niri](https://github.com/niri-wm/niri),
-> and the niri session still builds, but it's abandoned: no new features, fixes or docs. Build and test for
-> KDE (`--compositor kwin`). Sections below that talk about niri describe that legacy session.
+> **Platform: KDE Plasma (KWin) is the only target.** Loft started on [niri](https://github.com/niri-wm/niri);
+> niri is dropped entirely ([#76](https://github.com/Codys-Wright/loft/issues/76)). Removing its code, patches and
+> tooling is in progress ([#91](https://github.com/Codys-Wright/loft/issues/91)), so some of it is still in the tree.
+> Build and test for KDE (`--compositor kwin`). Sections below marked "legacy" go away with that code.
 
 To use it: Loft's NixOS module (`nixosModules.default`) adds a **"Loft"** login session to SDDM next to
 plain "Plasma"; `loft-plasma use loft|plasma` switches a running Plasma session between the two shells.
@@ -28,7 +29,7 @@ nix run .#shot -- --session NAME --grid out.png                # screenshot it (
 ```
 
 Testing (agents included): `nix run .#dev -- --session NAME --compositor kwin` starts an isolated, headless test
-session (own bus, runtime dir and state; offscreen, software-rendered, exact size);
+session (own bus, runtime dir and state; offscreen, rendered on the GPU, exact size);
 `nix run .#shot -- --session NAME --grid` screenshots it with a coordinate grid, and
 `nix run .#input -- --session NAME click X Y` / `type` / `drag` / `key super+space` drives it.
 See [docs/TESTING.md](docs/TESTING.md) and the `skills/loft-drive` agent skill.
@@ -397,7 +398,7 @@ run the nested session on a private bus: `dbus-run-session -- nix run .#dev`.
 
 ## niri settings (legacy)
 
-> The niri session is abandoned (see the top). Under KDE, displays, input and shortcuts are in
+> niri is dropped (see the top); this section goes away with its code (#91). Under KDE, displays, input and shortcuts are in
 > Settings → Displays / Keyboard & Mouse, backed by KScreen, kxkbrc and kglobalaccel (docs/KWIN.md §4.5, §4.11, §4.12).
 
 Loft Settings has Displays, Keyboard & Mouse, Layout & Motion and Keyboard Shortcuts
