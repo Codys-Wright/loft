@@ -80,7 +80,7 @@ RowLayout {
                             icon: charging ? "󰂄" : p > 80 ? "󰁹" : p > 50 ? "󰂀" : p > 20 ? "󰁻" : "󰂃",
                             text: `${Math.round(p)}%`,
                             sample: "100%",
-                            alert: !charging && p <= Settings.system.batteryThreshold
+                            alert: !charging && p <= LockSleepConfig.battery.lowPercent
                         };
                     }
                 default:

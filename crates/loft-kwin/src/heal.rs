@@ -25,6 +25,13 @@
 //!   script that isn't running (and leaves running ones alone), so a
 //!   loft-keys that's loaded but was never started comes alive.
 //!
+//! - The names (src/owner.rs): looked at every CHECK and whenever they change
+//!   hands. Lost ones are taken back once free, and then the bridge and the
+//!   effect are loaded again at once: whoever had the name may have unloaded
+//!   them. While another loft-kwin has it nothing is healed.
+//! - `loft_instant`, Loft's effect: loaded again when KWin says it isn't there
+//!   twice in a row.
+//!
 //! Nothing runs once loft-kwin is stopping (`stopping`): it unloads the
 //! bridge on its way out and must not put it back.
 
@@ -33,7 +40,10 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
+use futures_util::StreamExt;
 use zbus::Connection;
+
+use crate::owner::{Check, Names};
 
 pub const KEYS_SCRIPT: &str = "loft-keys";
 /// How often we look.
@@ -166,40 +176,110 @@ async fn heal_keys(conn: &Connection, file: &Path) -> Result<String, String> {
     Ok(format!("loaded {}", file.display()))
 }
 
-pub async fn watch(conn: Connection, live: std::sync::Arc<Liveness>, stopping: std::sync::Arc<AtomicBool>) {
+async fn instant_loaded(conn: &Connection) -> zbus::Result<bool> {
+    let p = zbus::Proxy::new(conn, "org.kde.KWin", "/Effects", "org.kde.kwin.Effects").await?;
+    p.call("isEffectLoaded", &(crate::INSTANT,)).await
+}
+
+pub async fn watch(
+    conn: Connection,
+    names: Names,
+    instant: std::sync::Arc<crate::InstantState>,
+    live: std::sync::Arc<Liveness>,
+    stopping: std::sync::Arc<AtomicBool>,
+) {
     let mut bridge_gap = Gap::default();
     let mut keys_gap = Gap::default();
+    let mut instant_gap = Gap::default();
     let mut keys_misses = 0u32;
+    let mut instant_misses = 0u32;
+    let mut regained = false;
+    let mut standby = false;
     let mut last_start = Instant::now();
     let file = keys_file();
+    let mut changes = match names.changes().await {
+        Ok(s) => Some(s),
+        Err(e) => {
+            eprintln!("loft-kwin: can't watch its names, checking every {} s: {e}", CHECK.as_secs());
+            None
+        }
+    };
     let mut tick = tokio::time::interval(CHECK);
     tick.tick().await;
     loop {
-        tick.tick().await;
+        let changed = async {
+            match &mut changes {
+                Some(s) => s.next().await,
+                None => std::future::pending().await,
+            }
+        };
+        let ticked = tokio::select! {
+            _ = tick.tick() => true,
+            c = changed => {
+                if c.is_none() {
+                    changes = None;
+                }
+                false
+            }
+        };
         if stopping.load(Ordering::SeqCst) {
             return;
+        }
+        match names.check().await {
+            Check::NotOurs => {
+                if !standby {
+                    eprintln!("loft-kwin: lost {} to another process: standing by", crate::BUS_NAME);
+                }
+                standby = true;
+                continue;
+            }
+            Check::Regained => {
+                eprintln!("loft-kwin: {} is ours again", crate::BUS_NAME);
+                regained = true;
+            }
+            // Lost and back between two looks can't be: only `check` takes it.
+            Check::Ours => {}
+        }
+        standby = false;
+        // The rest counts checks, so only on the clock.
+        if !ticked && !regained {
+            continue;
         }
         // KWin away (restarting): nothing to ask, nothing to heal yet.
         let Ok(bridge_loaded) = is_loaded(&conn, crate::SCRIPT_NAME).await else {
             keys_misses = 0;
+            instant_misses = 0;
             continue;
         };
         let (in_flight, since) = live.since();
-        if let Some(why) = bridge_verdict(bridge_loaded, in_flight, since)
-            && bridge_gap.allow()
+        let why = if regained { Some("its name was lost".to_string()) } else { bridge_verdict(bridge_loaded, in_flight, since) };
+        if let Some(why) = why
+            && (bridge_gap.allow() || regained)
         {
             if stopping.load(Ordering::SeqCst) {
                 return;
             }
             match crate::load_script(&conn).await {
                 Ok(()) => {
+                    regained = false;
                     live.reset();
-                    // A new KWin has its effects back on.
+                    // A new KWin has its effects back on, and lost ours.
                     crate::effects_off(&conn).await;
+                    crate::spawn_instant(&conn, &instant);
+                    instant_misses = 0;
                     eprintln!("loft-kwin: heal loft-bridge ({why}): reloaded");
                 }
                 Err(e) => eprintln!("loft-kwin: heal loft-bridge ({why}): failed: {e:#}"),
             }
+        }
+
+        let missing = !instant_loaded(&conn).await.unwrap_or(true);
+        let busy = instant.busy.load(Ordering::SeqCst) || instant.gave_up.load(Ordering::SeqCst);
+        instant_misses = if missing && !busy { instant_misses + 1 } else { 0 };
+        if instant_misses >= 2 && instant_gap.allow() {
+            eprintln!("loft-kwin: heal {} (not loaded in KWin): loading", crate::INSTANT);
+            crate::spawn_instant(&conn, &instant);
+            instant_misses = 0;
         }
 
         let keys_loaded = is_loaded(&conn, KEYS_SCRIPT).await.unwrap_or(true);

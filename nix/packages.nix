@@ -3,16 +3,10 @@
 #   loft                   the CLI: theme engine (render) + manager (cli/loft)
 #   loft-themes-builtin    the built-in packs, rendered by that same CLI
 #   loft-shell             the Quickshell shell (./src) with its runtime deps on PATH
-#   loft-session           niri-loft + Loft's base config + the shell, all from the store
-#   niri-loft              niri + nix/niri/workspace-layers.patch (per-workspace
-#                          wallpapers: the `place-within-workspace` layer rule)
-#                          + title-bar.patch + toplevel-export.patch
-#                          (hyprland-toplevel-export-v1: window thumbnails in the
-#                          app switcher and the dock preview)
-#   loft-dev               the same session, loading niri fragments, QML, templates
-#                          and themes from a checkout so everything hot-reloads
-#   loft-niri              niri settings backend (crates/loft-niri): live outputs,
-#                          runtime overrides → <state>/overrides/niri.kdl, keybinds
+#   loft-dev               a KDE session (KWin nested in a headless host), loading QML,
+#                          templates and themes from a checkout so everything hot-reloads
+#   loft-config            desktop settings (crates/loft-config): spaces, window rules,
+#                          keyboard shortcut changes
 #   loft-appmenu           global menu daemon (crates/loft-appmenu): AppMenu registrar
 #                          + DBusMenu / org.gtk.Menus reader for the bar
 #   loft-sleep             sleep watcher (crates/loft-sleep): Bluetooth off before
@@ -34,27 +28,14 @@
 #   loft-kwin-tile-modifier  sets that key while Loft runs in Plasma, reverts after
 #   loft-kwin-window-menu  the same for ClientWindowMenuService
 #
-# Both sessions include <state>/overrides/spaces.kdl once, after the theme
-# (`loft-niri space render`: the spaces' workspaces, rules and binds).
-# Both sessions include <state>/overrides/niri.kdl FIRST (niri uses the first
-# `output` block matching a monitor, so output overrides must come first) and
-# LAST (every other section merges, later wins). Both expose their entry
-# config as $LOFT_NIRI_CONFIG, since niri hides $NIRI_CONFIG from children.
-#
-# Both sessions run nested as a window when started inside a Wayland/X11
-# session (niri's winit backend), or as a full session from a TTY.
 { lib, ... }:
 {
   perSystem =
     { pkgs, self', ... }:
     let
-      # Programs the shell and the base niri config call at runtime.
+      # Programs the shell calls at runtime.
       runtimeDeps = with pkgs; [
         quickshell
-        # niri-loft, not stock niri: the session runs it, and loft-niri's
-        # `niri validate` must accept its place-within-workspace rule.
-        self'.packages.niri-loft
-        foot # the demo session's terminal (Mod+Return); consumers bind their own
         gammastep # Night Light
         wf-recorder # Screen recording
         gawk # System Monitor: processes (/proc/<pid>/stat)
@@ -110,13 +91,6 @@
       uiFont = "${pkgs.inter}/share/fonts/truetype/InterVariable.ttf";
       iconFont = "${pkgs.nerd-fonts.symbols-only}/share/fonts/truetype/NerdFonts/Symbols/SymbolsNerdFont-Regular.ttf";
 
-      # Shell keybinds for the packaged session: the IPC command targets the
-      # store copy of the shell (loft-dev renders its own for the checkout).
-      shellBinds = pkgs.runCommand "loft-shell-binds.kdl" { } ''
-        sed 's|@IPC@|"${lib.getExe pkgs.quickshell}" "ipc" "--path" "${../src}" "call"|g' \
-          ${../niri/shell-binds.kdl.in} > $out
-      '';
-
       # QtMultimedia for the shell (video wallpapers, camera mirror): stock,
       # plus fixes so VAAPI frames reach the GPU textures without a copy on
       # NVIDIA, without hangs (qtmultimedia-loft below).
@@ -158,7 +132,7 @@
 
       builtinRendered = self'.packages.loft-themes-builtin;
 
-      # Shared by both sessions: the state dir the shell, niri and `loft`
+      # The state dir the shell and `loft`
       # agree on, seeded with the default theme from the store. Without an
       # explicit state dir, studio-linux's (Loft's old name) moves here first.
       seedState = ''
@@ -177,7 +151,7 @@
           name = "loft-shell";
           runtimeInputs = runtimeDeps ++ [
             self'.packages.loft
-            self'.packages.loft-niri
+            self'.packages.loft-config
             self'.packages.loft-appmenu
             self'.packages.loft-kwin # the KWin backend (src/services/KWin.qml)
             self'.packages.loft-sleep # Settings → Everyday: `loft-sleep status`
@@ -201,44 +175,6 @@
           '';
         };
 
-        loft-session = pkgs.writeShellApplication {
-          name = "loft-session";
-          runtimeInputs = runtimeDeps ++ [ self'.packages.loft-launcher ];
-          text = ''
-            ${seedState}
-            # The entry config is written at runtime: the theme fragment lives
-            # in the (runtime) state dir. It comes after base.kdl so it wins;
-            # niri watches it, including `current` being re-pointed.
-            dir="''${XDG_RUNTIME_DIR:-/tmp}/loft-session"
-            mkdir -p "$dir"
-            cat > "$dir/config.kdl" <<EOF
-            include optional=true "$state/overrides/niri.kdl"
-            include "${../niri}/base.kdl"
-            include "${shellBinds}"
-            include optional=true "$state/current/niri.kdl"
-            include optional=true "$state/overrides/spaces.kdl"
-            include optional=true "$state/overrides/niri.kdl"
-            include "${../niri/workspace-wallpapers.kdl}"
-            include "${../niri/title-bar.kdl}"
-            include optional=true "$state/current/niri-loft.kdl"
-            spawn-at-startup "${lib.getExe self'.packages.loft-shell}"
-            spawn-at-startup "${lib.getExe self'.packages.loft-launcher}" "service"
-            EOF
-            export LOFT_NIRI_CONFIG="$dir/config.kdl"
-            # niri-loft: per-workspace wallpapers (WorkspaceWallpapers.qml).
-            export LOFT_NIRI_WORKSPACE_LAYERS=1
-            exec ${lib.getExe self'.packages.niri-loft} --config "$dir/config.kdl" "$@"
-          '';
-        };
-
-        # niri + nix/niri/workspace-layers.patch: the `place-within-workspace`
-        # layer rule binds a background / bottom layer surface to one workspace,
-        # so per-workspace wallpapers slide with their workspace and show behind
-        # it in the overview (niri/workspace-wallpapers.kdl, the shell's
-        # WorkspaceWallpapers). Nothing bound = stock niri. The version string
-        # carries "workspace-layers" (how the shell detects it at runtime), and
-        # `passthru.loftWorkspaceLayers` tells sessions / programs.loft to include
-        # the rule. niri's own test suite (with the patch's tests) runs in the build.
         # QtMultimedia with nix/qt/qtmultimedia-nvidia-vaapi.patch, for video
         # wallpapers on NVIDIA (nvidia-vaapi-driver):
         #  - Qt exports decoded VAAPI surfaces as one composed layer, which the
@@ -253,59 +189,34 @@
           pname = "qtmultimedia-loft";
           # Qt 6.12 rewrote qffmpeghwaccel_vaapi.cpp (DmaBufPlane +
           # importDmaBufTextures): the same changes, rebased.
-          patches =
-            (old.patches or [ ])
-            ++ [
-              (
-                if lib.versionAtLeast old.version "6.12" then
-                  ./qt/qtmultimedia-nvidia-vaapi-6.12.patch
-                else
-                  ./qt/qtmultimedia-nvidia-vaapi.patch
-              )
-            ];
+          patches = (old.patches or [ ]) ++ [
+            (
+              if lib.versionAtLeast old.version "6.12" then
+                ./qt/qtmultimedia-nvidia-vaapi-6.12.patch
+              else
+                ./qt/qtmultimedia-nvidia-vaapi.patch
+            )
+          ];
         });
 
-        # nvidia-vaapi-driver + nix/qt/nvidia-vaapi-driver-no-hang.patch, for
-        # the shell only (qtMultimediaEnv): a decoder torn down with frames
-        # still queued (a wallpaper player stopping) left them "resolving"
-        # forever, and exporting one on the GUI thread (vaExportSurfaceHandle
-        # → waitSurfaceResolved) froze the whole shell. The resolve thread now
-        # releases its queue on exit, and the wait gives up after 1 s.
+        # nvidia-vaapi-driver + nix/qt/nvidia-vaapi-driver-*.patch, for the
+        # shell only (qtMultimediaEnv):
+        #  - no-hang: a decoder torn down with frames still queued (a
+        #    wallpaper player stopping) left them "resolving" forever, and
+        #    exporting one on the GUI thread (vaExportSurfaceHandle →
+        #    waitSurfaceResolved) froze the whole shell. The resolve thread
+        #    now releases its queue on exit, and the wait gives up after 1 s.
+        #  - get-image: with VRAM full a surface gets no backing image; its
+        #    export fails, Qt falls back to copying the frame (vaGetImage),
+        #    and nvGetImage read through the NULL backing image: the shell
+        #    segfaulted (THEBATTLESHIP 2026-11-28, a game holding 8.6 GB).
+        #    It now returns an error and the frame is dropped.
         nvidia-vaapi-driver-loft = pkgs.nvidia-vaapi-driver.overrideAttrs (old: {
           pname = "nvidia-vaapi-driver-loft";
-          patches = (old.patches or [ ]) ++ [ ./qt/nvidia-vaapi-driver-no-hang.patch ];
-        });
-
-        # …+ nix/niri/title-bar.patch: a KWin-style server-side title bar (traffic
-        # lights, centered title) above every window that lets niri decorate it;
-        # the tile reserves its height. `layout { title-bar { … } }` and the
-        # window rule of the same name (niri/title-bar.kdl,
-        # docs/WINDOW-DECORATIONS.md). The version string carries "title-bar"
-        # and `passthru.loftTitleBar` gates the fragment like the layer rule.
-        niri-loft = pkgs.niri.overrideAttrs (old: {
           patches = (old.patches or [ ]) ++ [
-            ./niri/workspace-layers.patch
-            ./niri/title-bar.patch
-            ./niri/toplevel-export.patch
+            ./qt/nvidia-vaapi-driver-no-hang.patch
+            ./qt/nvidia-vaapi-driver-get-image.patch
           ];
-          env = (old.env or { }) // {
-            NIRI_BUILD_COMMIT = "Nixpkgs, loft: workspace-layers, title-bar, toplevel-export";
-          };
-          passthru = (old.passthru or { }) // {
-            loftWorkspaceLayers = true;
-            loftTitleBar = true;
-            loftToplevelExport = true;
-          };
-        });
-
-        # niri-loft + nix/dev/niri-headless-outputs.patch: NIRI_HEADLESS_OUTPUTS=WxH,…
-        # runs niri on that many virtual outputs (its test backend, made usable at
-        # runtime: 60 Hz pacing, screencopy, `niri msg output headless-N off|on` as
-        # hotplug). niri's nested (winit) backend has exactly one output, so this is
-        # how `loft-dev --outputs` gets a multi-monitor session.
-        loft-niri-headless = self'.packages.niri-loft.overrideAttrs (old: {
-          patches = (old.patches or [ ]) ++ [ ./dev/niri-headless-outputs.patch ];
-          doCheck = false;
         });
 
         loft-dev = pkgs.writeShellApplication {
@@ -313,14 +224,14 @@
           runtimeInputs = runtimeDeps ++ [
             self'.packages.loft-launcher
             self'.packages.loft
-            self'.packages.loft-niri
+            self'.packages.loft-config
             self'.packages.loft-appmenu
             self'.packages.loft-sleep
             self'.packages.loft-input # loft-input / loft-shot inside the session
             self'.packages.loft-live # `loft-dev live …`
-            self'.packages.loft-shell # the shell of --compositor kwin sessions
-            pkgs.dbus # dbus-run-session: the private bus of isolated sessions
-            pkgs.wireplumber # with pipewire: the private PipeWire of --compositor kwin sessions
+            self'.packages.loft-shell # the session's shell
+            pkgs.dbus # the session's private bus
+            pkgs.wireplumber # with pipewire: the session's private PipeWire
           ];
           text =
             builtins.replaceStrings
@@ -331,12 +242,7 @@
                 "@ICON_FONT@"
                 "@LOCK_QML_PATH@"
                 "@QT_MM_PLUGINS@"
-                "@KWIN_PLACE@"
                 "@SWAY@"
-                "@MESA_EGL_VENDOR@"
-                "@NIRI_HEADLESS@"
-                "@NIRI_LOFT@"
-                "@NIRI_STOCK@"
               ]
               [
                 (lib.getExe self'.packages.loft)
@@ -345,12 +251,7 @@
                 iconFont
                 lockQmlPath
                 "${qtMultimedia}/lib/qt-6/plugins"
-                "${./dev/kwin-place.js}"
                 (lib.getExe' pkgs.sway-unwrapped "sway")
-                "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json"
-                (lib.getExe self'.packages.loft-niri-headless)
-                (lib.getExe self'.packages.niri-loft)
-                (lib.getExe pkgs.niri)
               ]
               (builtins.readFile ./dev/loft-dev.sh);
         };
@@ -362,10 +263,9 @@
           runtimeInputs = runtimeDeps ++ [
             self'.packages.loft-launcher
             self'.packages.loft
-            self'.packages.loft-niri
+            self'.packages.loft-config
             self'.packages.loft-appmenu
             self'.packages.loft-kwin # the KWin backend, on Plasma
-            pkgs.nix
           ];
           text =
             builtins.replaceStrings
@@ -386,55 +286,6 @@
               (builtins.readFile ./dev/loft-live.sh);
         };
 
-        # niri-loft for a session that `loft-live --niri` can switch: when
-        # <state>/dev/niri (a checkout's niri-loft build) exists, the compositor
-        # started at login is that one — if it accepts the config; otherwise,
-        # and without it, the installed niri-loft. Use it as programs.niri.package.
-        # Back to the installed one: `loft-live stop --niri` (or remove the link
-        # from a TTY) and log in again.
-        niri-loft-live =
-          let
-            niri = self'.packages.niri-loft;
-            wrapper = pkgs.writeShellScript "niri" ''
-              dev="''${XDG_STATE_HOME:-$HOME/.local/state}/loft/dev/niri/bin/niri"
-              if [ -x "$dev" ]; then
-                if [ "''${1:-}" != "--session" ]; then
-                  exec "$dev" "$@"
-                elif "$dev" validate >/dev/null 2>&1; then
-                  echo "niri-loft-live: running the dev niri $(readlink -f "$dev")" >&2
-                  exec "$dev" "$@"
-                else
-                  echo "niri-loft-live: the dev niri rejects the config; running the installed one" >&2
-                fi
-              fi
-              exec ${lib.getExe niri} "$@"
-            '';
-          in
-          pkgs.runCommand "niri-loft-live-${niri.version}"
-            {
-              inherit (niri) version;
-              passthru = niri.passthru // {
-                providedSessions = niri.passthru.providedSessions or [ "niri" ];
-                # Read off programs.niri.package by niri-flake's module (portals).
-                cargoBuildNoDefaultFeatures = niri.cargoBuildNoDefaultFeatures or false;
-                cargoBuildFeatures = niri.cargoBuildFeatures or [ ];
-              };
-              meta = niri.meta // {
-                mainProgram = "niri";
-              };
-            }
-            ''
-              # Everything but the binary (small: units, sessions, completions),
-              # pointing at this package's niri instead.
-              mkdir -p $out/bin
-              cp -r --no-preserve=mode ${niri}/share ${niri}/lib $out/
-              cp ${wrapper} $out/bin/niri
-              sed 's|${niri}|'"$out"'|g' ${niri}/lib/systemd/user/niri.service > $out/lib/systemd/user/niri.service
-              sed 's|${niri}|'"$out"'|g' ${niri}/bin/niri-session > $out/bin/niri-session
-              chmod +x $out/bin/niri-session
-              grep -rl ${niri} $out/lib $out/share $out/bin/niri-session && { echo "niri-loft-live: still points at ${niri}" >&2; exit 1; } || true
-            '';
-
         # The keyboard layer by hand (programs.loft.keyboard runs it as a
         # service): `loft keys xremap` renders Loft's keymap (cli/loft/keys.py)
         # and xremap follows it. `--dual-role-only`: just Esc / Caps tap =
@@ -453,7 +304,7 @@
             fi
             "$loft" keys xremap
             cfg="''${LOFT_STATE_DIR:-''${XDG_STATE_HOME:-$HOME/.local/state}/loft}/xremap/config.json"
-            exec ${pkgs.xremap.niri}/bin/xremap --watch=config,device --mouse "$cfg"
+            exec ${pkgs.xremap.kde}/bin/xremap --watch=config,device --mouse "$cfg"
           '';
         };
 
@@ -549,7 +400,7 @@
             cp -r cli templates themes packs schemas spicetify $out/share/loft/
             # Utilities + Media Tools: Spotlight finds them; "Open With" in any file manager.
             install -Dm644 -t $out/share/applications ${../applications}/*.desktop
-            # Reload hooks call quickshell/niri; installs and importers use git;
+            # Reload hooks call quickshell; installs and importers use git;
             # the qylock importer samples (video) backgrounds with ffmpeg, whose
             # libraries Quickshell's closure already carries. The user's own
             # (newer) ones win on PATH.
@@ -559,13 +410,12 @@
               --suffix PATH : ${
                 lib.makeBinPath [
                   pkgs.quickshell
-                  self'.packages.loft-niri # `loft windows …`, panorama
-                  pkgs.niri
+                  self'.packages.loft-config # `loft windows …`
                   pkgs.git
                   pkgs.ffmpeg-headless
                   pkgs.imagemagick # loft media convert / watermark; `loft mcp` downscales screenshots
                   pkgs.grim # `loft mcp`: screenshot_output / screenshot_window
-                  pkgs.wl-clipboard # `loft mcp`: keeps the clipboard text across niri's window render
+                  pkgs.wl-clipboard # `loft mcp`: the clipboard tools
                   pkgs.systemd # busctl: `loft keys kwin`, `loft qt global`'s KConfig notifications
                 ]
               }
@@ -598,7 +448,7 @@
           hash = "sha256-tQhN0Wl4S1zqShvFHILbtZSPvDbi4EZYzAQLh3FGVQg=";
         };
 
-        # Built-in packs rendered at build time: <name>/{theme.json,niri.kdl,…}
+        # Built-in packs rendered at build time: <name>/{theme.json,gtk.css,…}
         # plus the `default` alias. Sessions seed `current` from here.
         loft-themes-builtin = pkgs.runCommand "loft-themes-builtin" { } ''
           mkdir -p $out
@@ -610,10 +460,10 @@
           ln -s "$(readlink ${cliSrc}/themes/default)" $out/default
         '';
 
-        # niri settings backend for the shell's Displays / Input / Layout /
-        # Keybinds pages. Its tests run `niri validate` on rendered fragments.
-        loft-niri = pkgs.rustPlatform.buildRustPackage {
-          pname = "loft-niri";
+        # What Settings → Keyboard Shortcuts, Window Rules and Spaces write, and
+        # loft-kwin and `loft keys kwin` apply.
+        loft-config = pkgs.rustPlatform.buildRustPackage {
+          pname = "loft-config";
           version = "0.1.0";
           src = lib.fileset.toSource {
             root = ../.;
@@ -621,25 +471,24 @@
               ../Cargo.toml
               ../Cargo.lock
               ../crates
-              # Spaces: built-in templates (compiled in), the shared wallsets
-              # role fixtures, instance fixtures, and base.kdl for `niri validate`.
+              # Compiled in: the built-in spaces and shortcuts. The rest is
+              # for the tests: display roles, space instances.
               ../spaces
               ../tests/fixtures/wallsets
               ../tests/fixtures/spaces
-              ../niri/base.kdl
+              ../shortcuts
             ];
           };
           cargoLock.lockFile = ../Cargo.lock;
           cargoBuildFlags = [
             "-p"
-            "loft-niri"
+            "loft-config"
           ];
           cargoTestFlags = [
             "-p"
-            "loft-niri"
+            "loft-config"
           ];
-          nativeCheckInputs = [ pkgs.niri ];
-          meta.mainProgram = "loft-niri";
+          meta.mainProgram = "loft-config";
         };
 
         # Global menu daemon for the bar (src/services/AppMenu.qml runs it).
@@ -688,7 +537,9 @@
             "-p"
             "loft-kwin"
           ];
-          # Display identities spell the EDID vendor out like niri does.
+          # tests/single_owner.rs: a bus of its own.
+          nativeCheckInputs = [ pkgs.dbus ];
+          # Display identities spell the EDID vendor out.
           # `loft-kwin displays` runs kscreen-doctor: the system's (it
           # matches the running KWin) when on PATH, else libkscreen's.
           # `loft-kwin input` (src/input.rs) runs kreadconfig6 / kwriteconfig6
@@ -750,7 +601,7 @@
 
         # Test driver for agents (crates/loft-input): `loft-input` — a
         # virtual mouse + keyboard for a session (Wayland virtual-pointer /
-        # virtual-keyboard; niri binds via IPC) — and `loft-shot` —
+        # virtual-keyboard) — and `loft-shot` —
         # screenshots with crop/zoom/grid/marks in global coordinates.
         # See docs/TESTING.md.
         loft-input = pkgs.rustPlatform.buildRustPackage {
@@ -762,7 +613,6 @@
               ../Cargo.toml
               ../Cargo.lock
               ../crates
-              ../spaces # loft-niri (a dependency) compiles the built-in spaces in
             ];
           };
           cargoLock.lockFile = ../Cargo.lock;
@@ -780,7 +630,6 @@
               wrapProgram $out/bin/$b --prefix PATH : ${
                 lib.makeBinPath [
                   pkgs.grim
-                  pkgs.niri
                 ]
               }
             done
@@ -917,7 +766,7 @@
           text = builtins.readFile ./migrate.sh;
         };
 
-        default = self'.packages.loft-session;
+        default = self'.packages.loft-shell;
       };
     };
 }

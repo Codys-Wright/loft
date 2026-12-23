@@ -4,8 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Settings → Keyboard & Mouse under KWin (docs/KWIN.md §4.12). niri's values
-// come from NiriSettings instead; this is only read under KWin.
+// Settings → Keyboard & Mouse under KWin (docs/KWIN.md §4.12).
 //
 //   key repeat   kcminputrc [Keyboard] (RepeatDelay ms, RepeatRate per
 //                second); KWin applies it as soon as it's written with --notify
@@ -13,11 +12,11 @@ import Quickshell.Io
 //                KWin's KConfigWatcher so the keymap changes at once
 //   mouse,       KWin's InputDevice D-Bus per libinput device (live, and KWin
 //   trackpad     records it in kcminputrc [Libinput][vendor][product][name]);
-//                `loft-kwin input set` sends a niri-named change to every
+//                `loft-kwin input set` sends a change (niri's names: accel-speed, …) to every
 //                device of that kind that supports it
 //
-// mouse / touchpad: { devices: [name], supported: [niri key], values: {key: v} }
-// (the first device's values: niri has one per section, KDE one per device).
+// mouse / touchpad: { devices: [name], supported: [key], values: {key: v} }
+// (the first device's values: KDE keeps one set per device).
 Singleton {
     id: root
 
@@ -58,7 +57,7 @@ Singleton {
         writer.running = true;
     }
 
-    // field: layout | variant | options (niri's xkb names).
+    // field: layout | variant | options (xkb names).
     function setXkb(field, v) {
         if (field === "layout")
             xkbLayout = v;
@@ -71,7 +70,7 @@ Singleton {
         apply({ keyboard: kb });
     }
 
-    // id: mouse | touchpad; key: niri's (accel-speed, natural-scroll, tap, …).
+    // id: mouse | touchpad; key: (accel-speed, natural-scroll, tap, …).
     function setDevice(id, key, v) {
         const s = Object.assign({}, section(id));
         s.values = Object.assign({}, s.values ?? {});

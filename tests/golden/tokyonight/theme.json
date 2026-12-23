@@ -34,7 +34,7 @@
   "glass": {
     "blur": true,
     "xray": true,
-    "tint": "#1a1b26",
+    "tint": "#101010",
     "opacity": 0.45,
     "border": "#ffffff",
     "borderOpacity": 0.14,
@@ -44,7 +44,44 @@
     "terminalOpacity": 0.85,
     "shadow": "#00000066",
     "edgeDarken": 0.35,
-    "specular": 0.5
+    "specular": 0.5,
+    "neutral": {
+      "tint": "#101010",
+      "window": "#1f1f1f",
+      "view": "#191919",
+      "raised": "#2b2b2b",
+      "control": "#3d3d3d",
+      "field": "#141414",
+      "text": "#ffffff",
+      "secondary": "#e8e8e8",
+      "quiet": "#a3a3a3",
+      "disabled": "#8a8a8a",
+      "accent": "#7aa2f7",
+      "floor": 0.63,
+      "curve": 2.5,
+      "menuAlpha": 0.676,
+      "separator": "#ffffff21",
+      "hairline": "#ffffff26",
+      "edgeTop": "#ffffff6b",
+      "rim": "#0000002d",
+      "specular": "#ffffff0d",
+      "sheen": "#ffffff0b",
+      "pane": "#4a4a4a42",
+      "shadows": [
+        {
+          "color": "#0000006b",
+          "blur": 36,
+          "y": 12
+        },
+        {
+          "color": "#00000033",
+          "blur": 4,
+          "y": 1
+        }
+      ],
+      "selection": "#206cf7",
+      "onSelection": "#ffffff"
+    }
   },
   "wallpaper": {
     "gradient": [
@@ -63,7 +100,16 @@
     "windowRadius": 12,
     "panelRadius": 18,
     "controlRadius": 8,
-    "focus": "both"
+    "focus": "both",
+    "menu": {
+      "radius": 14,
+      "pad": 6,
+      "row_radius": 8,
+      "row_height": 28,
+      "row_inset": 11,
+      "separator_inset": 11,
+      "separator_height": 11
+    }
   },
   "bar": {
     "adaptiveText": true,
@@ -143,21 +189,24 @@
   },
   "transparency": {
     "level": null,
+    "glass": null,
     "blur": null,
     "terminals": null,
     "gtk": null,
     "reduced": false,
     "effective": {
       "level": 0.5,
+      "glass": 0.45,
       "blur": 0.5,
       "blurOn": true,
       "terminals": 0.85,
-      "gtk": 0.63
+      "gtk": 0.676
     },
     "theme": {
+      "glass": 0.45,
       "blur": 0.5,
       "terminals": 0.85,
-      "gtk": 0.63,
+      "gtk": 0.676,
       "windows": {
         "focused": 0.9,
         "unfocused": 0.8

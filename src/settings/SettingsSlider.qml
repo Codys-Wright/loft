@@ -2,7 +2,7 @@ import QtQuick
 import qs.services
 
 // A slider. moved(v) fires while dragging, committed(v) once on release —
-// use committed for settings that are expensive to apply (niri config).
+// use committed for settings that are expensive to apply.
 // While dragging it shows its own value, so the owner may keep `value`
 // bound to the stored setting.
 Item {
@@ -33,13 +33,13 @@ Item {
         width: parent.width - Math.max(56, valueLabel.implicitWidth + 14)
         height: 6
         radius: 3
-        color: Theme.withAlpha(Theme.text, 0.15)
+        color: GlassBackdrop.veil(0.15)
 
         Rectangle {
             width: parent.width * Math.max(0, Math.min(1, sl.t))
             height: parent.height
             radius: 3
-            color: Theme.accent
+            color: Theme.menuSelection
         }
 
         Rectangle {
@@ -83,7 +83,7 @@ Item {
             verticalCenter: parent.verticalCenter
         }
         text: sl.format ? sl.format(sl.shown) : sl.shown.toFixed(sl.decimals) + sl.suffix
-        color: Theme.subtext
+        color: Theme.menuSecondary
         font.family: Theme.fontUi
         font.pixelSize: 12
         font.features: {

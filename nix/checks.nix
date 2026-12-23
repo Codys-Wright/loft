@@ -8,8 +8,7 @@
 #                   helpers (ports, flake updates, cleaner, media tools), the capture
 #                   helpers (scrolling-capture stitcher down and sideways — sticky panels,
 #                   no-overlap fallback, direction detection —, Auto Scroll's stop logic with
-#                   a fake loft-pointer, recording zooms, the workspace panorama's layout math
-#                   on recorded niri JSON and a run against a fake niri), Apps to leave alone
+#                   a fake loft-pointer, recording zooms), Apps to leave alone
 #                   → xremap (tests/test_keys.py), spaces/templates and the instance fixtures
 #                   against schemas/space-1.json, shell-binds → the Plasma session's KWin
 #                   shortcut script and the record/revert of taken keys (tests/test_kwinkeys.py),
@@ -22,24 +21,19 @@
 #                   tests/test_resolve.py also checks imported packs through the v1 adapter
 #                   against the frozen v1 renderer, tests/v1_reference.py, and
 #                   tests/test_render_units.py the per-unit cache keys and hook diffing)
-#   niri-config     base.kdl + each rendered niri.kdl, and base.kdl + shell-binds (the
-#                   macOS parity binds, PLAN §5), pass `niri validate`, including
-#                   one with motion (speed, niri animations, minimal) and shape (gaps,
-#                   focus ring, border) customized
-#   niri-workspace-layers  niri/workspace-wallpapers.kdl (the place-within-workspace layer
-#                   rule) passes niri-loft's `niri validate` with base.kdl, while stock niri
-#                   rejects it (why sessions include it only with niri-loft); building
-#                   niri-loft runs niri's test suite with the patch's tests (rule parsing,
-#                   capture expansion, a bound surface only on its workspace)
+#   kvantum-corners  the golden Kvantum themes drawn by Qt and Kvantum offscreen
+#                   (tests/qt_corners.py) at scale 1, 1.25, 1.5 and 2: every SVG part's
+#                   box is its frame size, and no gaps beside the corners of buttons (all
+#                   states), combo boxes, fields, group boxes and menus
 #   ghostty-config  each rendered ghostty.conf passes `ghostty +validate-config`
-#   loft-niri       the crate builds and its tests pass (incl. `niri validate`; spaces:
-#                   roles over the wallsets fixtures, templates + instances, golden
-#                   spaces.kdl validated with base.kdl, activation plans)
-#   loft-niri-clippy  `cargo clippy --all-targets -D warnings`
+#   loft-config     the crate builds and its tests pass (shortcuts, window rules, an older
+#                   install's niri.json carried over; spaces: roles over the wallsets
+#                   fixtures, templates + instances)
+#   loft-config-clippy  `cargo clippy --all-targets -D warnings`
 #   loft-appmenu    the global menu daemon builds and its tests pass
 #   loft-appmenu-clippy  the same clippy gate for it
 #   loft-kwin       the KWin backend daemon builds and its tests pass (KWin snapshots →
-#                   niri-shaped windows/workspaces: stable ids, one workspace per
+#                   windows/workspaces: stable ids, one workspace per
 #                   desktop × output, focus and timestamps)
 #   loft-kwin-clippy  the same clippy gate for it
 #   loft-sleep      the sleep watcher builds and its tests pass (fake BlueZ adapters +
@@ -48,13 +42,19 @@
 #   loft-kdecoration  Loft's KWin decoration plugin builds against KDecoration3 and its
 #                   ctest passes (kdecoration.ini parsing: appearance, Tahoe defaults,
 #                   #rrggbbaa overrides, clamps)
+#   qml-syntax      every QML/JS file under src/ and lock/ parses (qmllint; unresolved
+#                   types and imports are ignored), and a broken file is caught
+#   kwin-bridge     the KWin script (crates/loft-kwin/src/bridge.js) against a fake
+#                   workspace: snapshots, name lookup, window rules, expected windows
 #   spicetify-live  Spotify's live recolor extension (spicetify/loft-live.js): colors.css
 #                   re-read cache-busted and swapped in at the same cascade slot
 #   loft-input      the test driver builds and its tests pass (keymaps, combos,
-#                   script parsing, bind lookup, screenshot geometry), and loft-pointer's
+#                   script parsing, screenshot geometry), and loft-pointer's
 #                   Auto Scroll pacing / stop / restore logic (motion + wheel only, vertical
 #                   or horizontal)
 #   loft-input-clippy  the same clippy gate for it
+#   glass           the contrast arithmetic of the neutral glass (src/components/glass.js)
+#   shaders         each compiled shader in src/ (*.qsb) is what its source compiles to
 #   clipboard-urlclean  Clean URL's tracking-parameter stripping (src/services/urlclean.js)
 #   phone-protocol  the iPhone bridge's tetherd protocol (src/services/phone.js): a recorded
 #                   subscribed session (tests/fixtures/tether/session.jsonl) replayed through
@@ -63,6 +63,8 @@
 #                   headless sessions use against the same fixture
 #   wallpaper-sets  display roles + set resolution (src/services/wallsets.js), against the
 #                   fixture tests/test_wallsets.py checks cli/loft/wallsets.py with
+#   lint-compositor  no page compares Compositor.backend (tests/lint_compositor.sh)
+#   keepawake       which logind locks Keep Awake takes (src/services/keepawake.js)
 #   workspace-wallpapers  which per-workspace wallpaper surfaces exist (src/services/
 #                   wswallpapers.js): active ± 1, the overview's zoom, the grace period
 #   island-paging   the Dynamic Island's wheel / swipe paging (src/island/paging.js: one
@@ -100,10 +102,15 @@
           ../tests
           ../schemas
           ../spaces
-          # tests/test_parity.py: the shell binds' generated block, and the
-          # binds niri already has.
-          ../niri/shell-binds.kdl.in
-          ../niri/base.kdl
+          # tests/test_parity.py, tests/test_kwinkeys.py: the default shortcuts.
+          ../shortcuts
+          # tests/test_kwinkeys.py: the launcher's modes.
+          ../launcher/loft-launcher.sh
+          # tests/test_glass.py: the shell's glass curve against the renderer's;
+          # tests/test_mcp.py: its IPC handlers.
+          ../src
+          # tests/test_mcp.py: the window rule fields.
+          ../crates/loft-config/src/window_rules.rs
         ];
       };
       check =
@@ -117,15 +124,18 @@
           touch $out
         '';
 
-        theme-unit = check "theme-unit" [
-          pkgs.git
-          pkgs.ffmpeg # tests/test_systools.py: a real Make GIF run; test_capture.py: a zoomed export
-        ] ''
-          export HOME=$TMPDIR LOFT_THEME_INDEX=none
-          cd ${testSrc}
-          PYTHONPATH=cli PYTHONDONTWRITEBYTECODE=1 ${python}/bin/python3 -m unittest discover -s tests -v
-          touch $out
-        '';
+        theme-unit =
+          check "theme-unit"
+            [
+              pkgs.git
+              pkgs.ffmpeg # tests/test_systools.py: a real Make GIF run; test_capture.py: a zoomed export
+            ]
+            ''
+              export HOME=$TMPDIR LOFT_THEME_INDEX=none
+              cd ${testSrc}
+              PYTHONPATH=cli PYTHONDONTWRITEBYTECODE=1 ${python}/bin/python3 -m unittest discover -s tests -v
+              touch $out
+            '';
 
         theme-golden = check "theme-golden" [ pkgs.diffutils ] ''
           for t in tokyonight latte; do
@@ -141,63 +151,48 @@
           touch $out
         '';
 
-        niri-config = check "niri-config" [ pkgs.niri ] ''
-          export HOME=$TMPDIR LOFT_THEME_INDEX=none
-          ${loft} theme render ${fixture} glassless
-          # Motion and shape render into niri.kdl too: check a customized look.
-          export LOFT_THEME_INDEX=none LOFT_LIBRARY=none LOFT_STATE_DIR=$TMPDIR/state LOFT_HOOKS=none
-          ${loft} motion set niri '{"workspace-switch":{"spring":{"damping-ratio":1.0,"stiffness":1000,"epsilon":0.0001}},"window-open":{"duration-ms":150,"curve":"ease-out-expo"},"window-close":{"off":true},"window-resize":{"duration-ms":200,"curve":["cubic-bezier",0.05,0.7,0.1,1.0]}}' --no-apply
-          ${loft} motion set speed 1.5 --no-apply
-          ${loft} shape set focus '"ring"' --no-apply
-          ${loft} shape set gaps 8 --no-apply
-          ${loft} shape set border.enabled true --no-apply
-          ${loft} theme render loft custom
-          ${loft} motion apply motion:minimal --no-apply
-          ${loft} shape set focus '"both"' --no-apply
-          ${loft} theme render loft@light custom-minimal
-          grep -q 'slowdown 0.666667' custom/niri.kdl
-          grep -q '^    off$' custom-minimal/niri.kdl
-          # The Transparency / Blur dials: the most frosted blur, then none.
-          ${loft} theme apply loft >/dev/null
-          ${loft} appearance set transparency=1 blur=1 >/dev/null
-          ${loft} theme render loft frosted
-          ${loft} appearance blur 0 >/dev/null
-          ${loft} theme render loft clear
-          grep -q '^    passes 4$' frosted/niri.kdl
-          grep -A1 '^blur {' clear/niri.kdl | grep -q '^    off$'
-          for t in ${builtin}/tokyonight ${builtin}/latte $PWD/glassless $PWD/custom $PWD/custom-minimal $PWD/frosted $PWD/clear; do
-            printf 'include "%s"\ninclude "%s"\n' ${../niri}/base.kdl "$t/niri.kdl" > config.kdl
-            echo "niri validate: base.kdl + $t/niri.kdl"
-            niri validate -c config.kdl
-          done
-          # The shell's binds (with the macOS parity block, PLAN §5) on top.
-          sed 's|@IPC@|"qs" "ipc" "call"|g' ${../niri/shell-binds.kdl.in} > shell-binds.kdl
-          printf 'include "%s"\ninclude "%s"\n' ${../niri}/base.kdl "$PWD/shell-binds.kdl" > config.kdl
-          echo "niri validate: base.kdl + shell-binds.kdl"
-          niri validate -c config.kdl
+        kvantum-corners =
+          check "kvantum-corners" [ (pkgs.python3.withPackages (ps: [ ps.pyside6 ])) ]
+            ''
+              export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR QT_QPA_PLATFORM=offscreen QT_STYLE_OVERRIDE=kvantum
+              export FONTCONFIG_FILE=${pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; }}
+              export QT_PLUGIN_PATH=${pkgs.kdePackages.qtbase}/lib/qt-6/plugins:${pkgs.kdePackages.qtstyleplugin-kvantum}/lib/qt-6/plugins
+              for t in tokyonight latte; do
+                for scale in 1 1.25 1.5 2; do
+                  QT_SCALE_FACTOR=$scale python3 ${../tests/qt_corners.py} ${../tests/golden}/$t
+                done
+              done
+              touch $out
+            '';
+
+        clipboard-urlclean = check "clipboard-urlclean" [ pkgs.nodejs-slim ] ''
+          node ${../tests/urlclean.test.js} ${../src/services/urlclean.js}
           touch $out
         '';
 
-        niri-workspace-layers = check "niri-workspace-layers" [ ] ''
-          export HOME=$TMPDIR
-          printf 'include "%s"\ninclude "%s"\ninclude "%s"\n' ${../niri}/base.kdl ${../niri/workspace-wallpapers.kdl} ${../niri/title-bar.kdl} > config.kdl
-          echo "niri-loft validate: base.kdl + workspace-wallpapers.kdl + title-bar.kdl"
-          ${lib.getExe self'.packages.niri-loft} validate -c config.kdl
-          # …and each theme's title bar colors after them, as the sessions do.
-          for t in ${builtin}/tokyonight ${builtin}/latte; do
-            printf 'include "%s"\ninclude "%s"\n' "$PWD/config.kdl" "$t/niri-loft.kdl" > themed.kdl
-            echo "niri-loft validate: … + $t/niri-loft.kdl"
-            ${lib.getExe self'.packages.niri-loft} validate -c themed.kdl
-          done
-          if ${lib.getExe pkgs.niri} validate -c config.kdl 2>/dev/null; then
-            echo "stock niri accepted place-within-workspace: the session gate is stale" >&2
+        lint-compositor = check "lint-compositor" [ ] ''
+          bash ${../tests/lint_compositor.sh} ${../src}
+          touch $out
+        '';
+
+        keepawake = check "keepawake" [ pkgs.nodejs-slim ] ''
+          node ${../tests/keepawake.test.js} ${../src/services/keepawake.js}
+          touch $out
+        '';
+
+        qml-syntax = check "qml-syntax" [ pkgs.python3 ] ''
+          lint="python3 ${../tests/qml_syntax.py} --qmllint ${lib.getExe' pkgs.kdePackages.qtdeclarative "qmllint"}"
+          $lint ${../src} ${../lock}
+          printf 'import QtQuick\nItem { width: (1 + ; }\n' > Broken.qml
+          if $lint Broken.qml; then
+            echo "qml-syntax: a broken file passed" >&2
             exit 1
           fi
           touch $out
         '';
 
-        clipboard-urlclean = check "clipboard-urlclean" [ pkgs.nodejs-slim ] ''
-          node ${../tests/urlclean.test.js} ${../src/services/urlclean.js}
+        kwin-bridge = check "kwin-bridge" [ pkgs.nodejs-slim ] ''
+          node ${../tests/kwin-bridge.test.js} ${../crates/loft-kwin/src/bridge.js}
           touch $out
         '';
 
@@ -244,6 +239,35 @@
           touch $out
         '';
 
+        menu-items = check "menu-items" [ pkgs.nodejs-slim ] ''
+          node ${../tests/menuitems.test.js} ${../src/components/menuitems.js}
+          touch $out
+        '';
+
+        glass = check "glass" [ pkgs.nodejs-slim ] ''
+          node ${../tests/glass.test.js} ${../src/components/glass.js}
+          touch $out
+        '';
+
+        # The shell also runs straight from a checkout, so the compiled shaders
+        # are committed; each must be what its source compiles to.
+        shaders = check "shaders" [ pkgs.kdePackages.qtshadertools ] ''
+          cd ${../src}
+          stale=0
+          for frag in $(find . -name '*.frag'); do
+            qsb --glsl "100 es,120,150" --hlsl 50 --msl 12 -o "$TMPDIR/built.qsb" "$frag" > /dev/null
+            if ! cmp "$TMPDIR/built.qsb" "$frag.qsb"; then
+              echo "src/$frag.qsb is stale: compile it as src/$frag says, with qtshadertools ${pkgs.kdePackages.qtshadertools.version}" >&2
+              stale=1
+            fi
+          done
+          for bin in $(find . -name '*.qsb'); do
+            [ -f "''${bin%.qsb}" ] || { echo "src/$bin has no source" >&2; stale=1; }
+          done
+          [ "$stale" = 0 ]
+          touch $out
+        '';
+
         settings-nav = check "settings-nav" [ pkgs.nodejs-slim ] ''
           node ${../tests/settingsnav.test.js} ${../src/settings/settingsnav.js} ${../src/settings/SettingsApp.qml} ${../src} ${../launcher}
           touch $out
@@ -254,20 +278,25 @@
           touch $out
         '';
 
+        switcher = check "switcher" [ pkgs.nodejs-slim ] ''
+          node ${../tests/switcher.test.js} ${../src/switcher/switching.js}
+          touch $out
+        '';
+
         island-paging = check "island-paging" [ pkgs.nodejs-slim ] ''
           node ${../tests/island-paging.test.js} ${../src/island/paging.js} ${../src/island/Island.qml}
           touch $out
         '';
 
-        loft-niri = self'.packages.loft-niri;
+        loft-config = self'.packages.loft-config;
 
-        loft-niri-clippy = self'.packages.loft-niri.overrideAttrs (old: {
-          pname = "loft-niri-clippy";
+        loft-config-clippy = self'.packages.loft-config.overrideAttrs (old: {
+          pname = "loft-config-clippy";
           nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.clippy ];
           dontCargoBuild = true;
           doCheck = false;
           buildPhase = ''
-            cargo clippy --offline -p loft-niri --all-targets -- -D warnings
+            cargo clippy --offline -p loft-config --all-targets -- -D warnings
           '';
           installPhase = "touch $out";
         });

@@ -22,7 +22,7 @@ from loft import hooks, render
 from loft.cli import main
 from loft.facets import resolve as R
 from loft.facets.model import KINDS, Catalog
-from loft.render import compose, niri
+from loft.render import compose
 
 ROOT = Path(__file__).resolve().parent.parent
 V1 = ROOT / "tests" / "fixtures" / "v1packs"
@@ -153,42 +153,11 @@ class Declarations(unittest.TestCase):
             shutil.rmtree(tmp)
 
 
-class Niri(unittest.TestCase):
-    def test_motion_and_shape_kdl(self):
-        m = {"speed": 1.0, "minimal": False, "niri": {}}
-        self.assertEqual(niri.animations(m), "")
-        self.assertIn("animations {\n    off\n}", niri.animations(dict(m, minimal=True)))
-        out = niri.animations(
-            {
-                "speed": 1.5,
-                "minimal": False,
-                "niri": {
-                    "workspace-switch": {"spring": {"damping-ratio": 1.0, "stiffness": 1000, "epsilon": 0.0001}},
-                    "window-open": {"duration-ms": 150, "curve": "ease-out-expo"},
-                    "window-close": {"off": True},
-                    "window-resize": {"duration-ms": 200, "curve": ["cubic-bezier", 0.05, 0.7, 0.1, 1]},
-                },
-            }
-        )
-        self.assertIn("    slowdown 0.666667\n", out)
-        self.assertIn("    workspace-switch {\n        spring damping-ratio=1.0 stiffness=1000 epsilon=0.0001\n    }\n", out)
-        self.assertIn('    window-open {\n        duration-ms 150\n        curve "ease-out-expo"\n    }\n', out)
-        self.assertIn("    window-close {\n        off\n    }\n", out)
-        self.assertIn('        curve "cubic-bezier" 0.05 0.7 0.1 1\n', out)
-        self.assertIn("slowdown 2.0", niri.animations({"speed": 0.5, "minimal": False, "niri": {}}))
-        shape = {"focus": "ring", "focusRing": {"width": 3}}
-        ring, rules = niri.focus(shape)
-        self.assertEqual(ring, "on\n        width 3")
-        self.assertIn("match is-focused=true", rules)
-        self.assertEqual(niri.focus(dict(shape, focus="both"))[1], "")
-        self.assertEqual(niri.focus(dict(shape, focus="shadow")), ("off", ""))
-
-
 class Apply(Env):
     def test_cache_and_hook_diffing(self):
         r = self.apply("theme", "apply", "tokyonight")
         self.assertEqual(r["rendered"], len(render.UNITS))
-        self.assertEqual(r["hooks"], ["shell", "niri", "wallpapers", "kitty", "ghostty", "gtk", "qt", "spotify"])
+        self.assertEqual(r["hooks"], ["shell", "wallpapers", "kitty", "ghostty", "gtk", "qt", "spotify"])
         cur = (self.state / "current").resolve()
         self.assertEqual(cur.parent, compose.compositions_root(self.state).resolve())
         self.assertTrue((self.state / "current" / "theme.json").is_symlink())
@@ -206,28 +175,22 @@ class Apply(Env):
 
         # Motion: exactly the units that read it.
         r = self.apply("motion", "apply", "motion:snappy")
-        self.assertEqual(r["changed"], ["niri", "shell"])
-        self.assertEqual(r["rendered"], 2)
-        self.assertEqual(r["hooks"], ["shell", "niri"])
+        self.assertEqual(r["changed"], ["shell"])
+        self.assertEqual(r["rendered"], 1)
+        self.assertEqual(r["hooks"], ["shell"])
         t = json.loads((self.state / "current" / "theme.json").read_text())
         self.assertEqual((t["motion"]["speed"], t["motion"]["durations"]["fast"]), (1.5, 107))
-        self.assertIn("slowdown 0.666667", (self.state / "current" / "niri.kdl").read_text())
 
-        # Shape gaps: niri alone (the shell doesn't use gaps).
-        r = self.apply("shape", "set", "gaps", "8")
-        self.assertEqual((r["changed"], r["hooks"]), (["niri"], ["niri"]))
-        self.assertIn("    gaps 8\n", (self.state / "current" / "niri.kdl").read_text())
-
-        # The glass slider: shell, GTK + Qt sidebars, walker — not niri, not the terminals.
+        # The glass slider: shell, GTK + Qt sidebars, walker, not the terminals.
         r = self.apply("material", "set", "glass.opacity", "0.3")
-        self.assertEqual(r["changed"], ["gtk", "qt", "shell", "walker"])
+        self.assertEqual(r["changed"], ["gtk", "kdecoration", "qt", "shell", "walker"])
         self.assertEqual(r["hooks"], ["shell", "gtk", "qt"])
 
-        # Blur off: terminals too (their opacity follows blur), and niri.
+        # Blur off: terminals too (their opacity follows blur).
         r = self.apply("material", "set", "blur.enabled", "false")
-        self.assertEqual(r["changed"], ["ghostty", "gtk", "kitty", "niri", "qt", "shell"])
+        self.assertEqual(r["changed"], ["ghostty", "gtk", "kdecoration", "kitty", "qt", "shell", "walker"])
 
-        # A wallpaper arrangement: wallpapers.json alone — no terminal signal, no niri reload.
+        # A wallpaper arrangement: wallpapers.json alone — no terminal signal.
         r = self.apply("wallpapers", "set", "arrangement.auto", "true")
         self.assertEqual((r["changed"], r["hooks"]), (["wallpapers"], ["wallpapers"]))
 
@@ -241,11 +204,32 @@ class Apply(Env):
         self.assertEqual((r["rendered"], r["changed"]), (0, []))
         self.assertEqual((self.state / "current").resolve(), cur)
 
+    def test_refresh_after_an_update(self):
+        self.assertEqual(loft("theme", "refresh"), (0, "", ""))  # nothing applied yet
+        self.assertFalse((self.tmp / "state" / "current").exists())
+        loft("theme", "apply", "loft")
+        cur = self.tmp / "state" / "current"
+        before = cur.resolve()
+        self.ran.clear()
+        loft("theme", "refresh")  # the same Loft
+        self.assertEqual((cur.resolve(), self.ran), (before, [[]]))
+        # A new Loft: its templates render other files, only those reload.
+        tpl = self.tmp / "tpl"
+        shutil.copytree(TEMPLATES, tpl, copy_function=shutil.copyfile)
+        tpl.chmod(0o755)  # copied from the Nix store it is read-only
+        with (tpl / "kvantum.kvconfig").open("a") as f:
+            f.write("# newer\n")
+        self.ran.clear()
+        os.environ["LOFT_TEMPLATE_DIR"] = str(tpl)
+        loft("theme", "refresh")
+        self.assertTrue((cur / "kvantum.kvconfig").read_text().endswith("# newer\n"))
+        self.assertEqual(self.ran, [["qt"]])
+
     def test_variant_switch_and_identity(self):
         self.apply("theme", "apply", "loft@dark")
         r = self.apply("theme", "apply", "loft@light")
         # Colors change everything but… nothing: every unit reads the palette or the name.
-        self.assertIn("niri", r["changed"])
+        self.assertIn("gtk", r["changed"])
         self.assertIn("kitty", r["hooks"])
         # A customization equal to the default: same files, new resolved.json.
         before = (self.state / "current").resolve()
@@ -263,7 +247,7 @@ class Apply(Env):
         self.assertEqual(rc, 0, err)
         p = json.loads(out)
         self.assertEqual((self.state / "current").resolve(), cur)
-        self.assertEqual(self.ran, [])  # niri, terminals, GTK untouched
+        self.assertEqual(self.ran, [])  # terminals, GTK untouched
         self.assertEqual(self.previews, [Path(p["dir"])])
         self.assertEqual((self.state / "preview").resolve(), Path(p["dir"]).resolve())
         self.assertEqual(json.loads((Path(p["dir"]) / "theme.json").read_text())["name"], "cozytile-sakura")

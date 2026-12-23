@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs.components
 import qs.services
 
-// An editable list of app ids (niri app-id): a row per app (icon, name,
+// An editable list of app ids (window app-id): a row per app (icon, name,
 // remove) and an "Add app" picker of running apps, or any id typed in.
 // Settings → Everyday (Keep Awake, Quit lists), Keyboard Shortcuts (Apps to
 // leave alone).

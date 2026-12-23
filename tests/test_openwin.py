@@ -98,28 +98,11 @@ class Pure(unittest.TestCase):
         with self.assertRaises(openwin.OpenError):
             openwin.check_options({"command": []})
 
-    def test_niri_actions(self):
-        self.assertEqual(
-            openwin.niri_actions({"desktop": 2, "size": "50%x900", "follow": True}, 9, "DP-2"),
-            [
-                ["move-window-to-monitor", "--id", "9", "DP-2"],
-                ["move-window-to-workspace", "--window-id", "9", "--focus", "false", "2"],
-                ["set-window-width", "--id", "9", "50%"],
-                ["set-window-height", "--id", "9", "900"],
-                ["focus-window", "--id", "9"],
-            ],
-        )
-        self.assertEqual(openwin.niri_actions({"fullscreen": True}, 3, None), [["fullscreen-window", "--id", "3"]])
-
     def test_targets_are_checked(self):
         openwin.check_kwin_targets({"activity": "coding", "desktop": "2"}, STATE)
         openwin.check_kwin_targets({"activity": "a-coding", "desktop": "two"}, STATE)
         with self.assertRaisesRegex(openwin.OpenError, "no desktop 3 \\(KWin has 2\\)"):
             openwin.check_kwin_targets({"desktop": 3}, STATE)
-
-    def test_descends(self):
-        self.assertTrue(openwin.descends(os.getpid(), os.getppid()))
-        self.assertFalse(openwin.descends(os.getppid(), os.getpid()))
 
 
 class FakeKWin(unittest.TestCase):
@@ -133,9 +116,9 @@ class FakeKWin(unittest.TestCase):
         (self.dir / "state.json").write_text(json.dumps(STATE))
         self.log = self.dir / "log"
         self.log.touch()
-        env = {k: v for k, v in os.environ.items() if k not in ("NIRI_SOCKET", "LOFT_COMPOSITOR", "LOFT_KWIN_BIN")}
+        env = {k: v for k, v in os.environ.items() if k not in ("LOFT_KWIN_BIN",)}
         # LOFT_OPEN_NO_SCOPE: no systemd-run (and no user manager asked).
-        env.update(PATH=f"{bin_}:{os.environ.get('PATH', '')}", XDG_CURRENT_DESKTOP="KDE", WAYLAND_DISPLAY="wayland-test",
+        env.update(PATH=f"{bin_}:{os.environ.get('PATH', '')}", WAYLAND_DISPLAY="wayland-test",
                    FAKE_KWIN_LOG=str(self.log), FAKE_KWIN_DATA=str(self.dir / "state.json"), LOFT_OPEN_NO_SCOPE="1")
         ctx = _env(env)
         ctx.__enter__()

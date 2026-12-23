@@ -13,7 +13,7 @@ RowLayout {
     Text {
         Layout.fillWidth: true
         text: header.title
-        color: Theme.text
+        color: Theme.menuText
         font.family: Theme.fontUi
         font.pixelSize: 14
         font.weight: Font.DemiBold

@@ -68,6 +68,15 @@ Scope {
         function lockscreen(): void {
             root.show("lockscreen");
         }
+        function screensaver(): void {
+            root.show("screensaver");
+        }
+        function locksleep(): void {
+            root.show("locksleep");
+        }
+        function notifications(): void {
+            root.show("notifications");
+        }
         function capture(): void {
             root.show("capture");
         }
@@ -102,44 +111,70 @@ Scope {
         }
     }
 
-    // The niri pages show live state: re-read it whenever they're opened.
+    // These pages show live state: re-read it whenever they're opened.
     // (Overviews show counts from them too: Keyboard & Mouse, Spaces &
     // Windows.)
-    function refreshNiri() {
+    function refreshPage() {
         if (!open)
             return;
         const s = current;
         if (s === "keybinds")
-            NiriSettings.refreshBinds();
+            LoftConfig.refreshBinds();
         else if (s === "windowrules")
             WindowRules.refresh();
         else if (s === "keyremaps")
             KeyRemaps.refresh();
         else if (s === "displays")
             Displays.refreshOutputs();
-        else if (s === "layout") {
-            NiriSettings.refresh();
+        else if (s === "layout")
             KdeMotion.reload();
-        } else if (s === "input") {
-            NiriSettings.refresh();
-            NiriSettings.refreshBinds();
+        else if (s === "input") {
+            LoftConfig.refreshBinds();
             KeyRemaps.refresh();
         } else if (s === "windows") {
-            NiriSettings.refresh();
             KdeMotion.reload();
             WindowRules.refresh();
         }
     }
-    onOpenChanged: refreshNiri()
+    onOpenChanged: {
+        refreshPage();
+        scrollToAnchor();
+    }
     onCurrentChanged: {
-        refreshNiri();
+        refreshPage();
         // A new page starts at its top (a search hit scrolls after this).
         content.contentY = 0;
+        scrollToAnchor();
     }
 
     function show(section) {
-        Panels.settingsSection = section;
-        Panels.settingsOpen = true;
+        Panels.openSettings(section, "");
+    }
+
+    // Panels.settingsAnchor (Panels.openSettings(page, anchor)): pages link
+    // to a card on another page by its objectName; scroll there and flash
+    // it, like a search hit.
+    function scrollToAnchor() {
+        const name = Panels.settingsAnchor;
+        if (!open || name === "")
+            return;
+        Panels.settingsAnchor = "";
+        const slot = Array.from(pages.children).find(c => c.page === current);
+        const found = slot ? findNamed(slot, name) : null;
+        if (!found)
+            return;
+        target = found;
+        scrollTimer.restart();
+    }
+    function findNamed(item, name) {
+        for (const c of item.children ?? []) {
+            if (c.objectName === name)
+                return c;
+            const inner = findNamed(c, name);
+            if (inner)
+                return inner;
+        }
+        return null;
     }
 
     function back() {
@@ -167,7 +202,7 @@ Scope {
         onTriggered: root.rowIndex = root.buildIndex()
     }
 
-    // SettingsRow / NiriRow (they have `hintColor`) and PageHeader titles
+    // SettingsRow (they have `hintColor`) and PageHeader titles
     // (`actions`) of every page slot, in page order.
     function buildIndex() {
         const out = [];
@@ -228,7 +263,7 @@ Scope {
         IdentifyOverlay {}
     }
 
-    // ── Row building blocks (SettingsRow.qml, …; shared with the niri pages)
+    // ── Row building blocks (SettingsRow.qml, …; shared with the other pages)
     component Row_: SettingsRow {}
     component Switch_: SettingsSwitch {}
     component Slider_: SettingsSlider {}
@@ -250,14 +285,14 @@ Scope {
         implicitWidth: 920
         implicitHeight: 660
         color: "transparent"
-        // Closing the window (niri's close-window, Escape) clears the state.
+        // Closing the window (a window close, Escape) clears the state.
         onVisibleChanged: if (!visible)
             Panels.settingsOpen = false
 
         BackgroundEffect.blurRegion: blur
         Region {
             id: blur
-            item: Theme.blur ? chrome.surface : null
+            item: Theme.menuBlur ? chrome.surface : null
             radius: chrome.radius
         }
 
@@ -340,7 +375,7 @@ Scope {
                     Layout.topMargin: root.pageHits.length > 0 ? 10 : 0
                     Layout.leftMargin: 8
                     text: "Settings"
-                    color: Theme.subtext
+                    color: Theme.menuSecondary
                     font.family: Theme.fontUi
                     font.pixelSize: 11
                     font.weight: Font.DemiBold
@@ -364,7 +399,7 @@ Scope {
                     Layout.topMargin: 8
                     horizontalAlignment: Text.AlignHCenter
                     text: "No results"
-                    color: Theme.subtext
+                    color: Theme.menuSecondary
                     font.family: Theme.fontUi
                     font.pixelSize: 12
                 }
@@ -433,6 +468,12 @@ Scope {
                             Layout.fillWidth: true
                         }
                     }
+                    PageSlot {
+                        page: "screensaver"
+                        ScreenSaverPage {
+                            Layout.fillWidth: true
+                        }
+                    }
 
                     PageSlot {
                         page: "menubar"
@@ -492,6 +533,20 @@ Scope {
                     PageSlot {
                         page: "displays"
                         DisplaysPage {
+                            Layout.fillWidth: true
+                        }
+                    }
+
+                    PageSlot {
+                        page: "locksleep"
+                        LockSleepPage {
+                            Layout.fillWidth: true
+                        }
+                    }
+
+                    PageSlot {
+                        page: "notifications"
+                        NotificationSettingsPage {
                             Layout.fillWidth: true
                         }
                     }

@@ -77,15 +77,13 @@ Singleton {
             if (!ws)
                 continue;
             for (const w of Compositor.windows) {
-                const size = w.layout?.window_size;
-                if (w.workspace_id !== ws.id || w.is_floating || !size)
+                if (w.workspace_id !== ws.id || w.is_minimized)
                     continue;
-                const full = size[0] >= s.width && size[1] >= s.height;
-                if (full && (!glass || WindowRules.isOpaque(w.app_id ?? ""))) {
+                if (w.is_fullscreen && (!glass || WindowRules.isOpaque(w.app_id ?? ""))) {
                     out[s.name] = "fullscreen window";
                     break;
                 }
-                if (cfg.pauseWhenMaximized && size[0] >= s.width * 0.9 && size[1] >= s.height * 0.8) {
+                if (cfg.pauseWhenMaximized && (w.is_maximized || w.is_fullscreen)) {
                     out[s.name] = "maximized window";
                     break;
                 }

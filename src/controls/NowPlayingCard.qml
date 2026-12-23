@@ -50,12 +50,13 @@ ColumnLayout {
                 Rectangle {
                     anchors.fill: parent
                     radius: 14
-                    color: tap.containsMouse && parent.modelData.ok ? Theme.withAlpha(Theme.text, 0.12) : "transparent"
+                    color: tap.containsMouse && parent.modelData.ok ? GlassBackdrop.veil(0.12) : "transparent"
                 }
                 Icon {
                     anchors.centerIn: parent
                     text: parent.modelData.glyph
                     size: 17
+                    color: Theme.menuText
                 }
                 MouseArea {
                     id: tap
@@ -77,14 +78,14 @@ ColumnLayout {
             Layout.preferredWidth: card.artSize
             Layout.preferredHeight: card.artSize
             radius: 10
-            color: Theme.withAlpha(Theme.text, 0.12)
+            color: GlassBackdrop.veil(0.12)
             clip: true
             Icon {
                 anchors.centerIn: parent
                 visible: art2.status !== Image.Ready
                 text: "󰎆"
                 size: card.artSize * 0.42
-                color: Theme.subtext
+                color: Theme.menuSecondary
             }
             Image {
                 id: art2
@@ -97,7 +98,7 @@ ColumnLayout {
         Text {
             Layout.fillWidth: true
             text: card.player?.trackTitle || "Not Playing"
-            color: Theme.text
+            color: Theme.menuText
             font.family: Theme.fontUi
             font.pixelSize: 13
             font.weight: Font.DemiBold
@@ -107,7 +108,7 @@ ColumnLayout {
             Layout.fillWidth: true
             text: card.player?.trackArtist ?? ""
             visible: text !== ""
-            color: Theme.subtext
+            color: Theme.menuSecondary
             font.family: Theme.fontUi
             font.pixelSize: 11
             elide: Text.ElideRight
@@ -126,7 +127,7 @@ ColumnLayout {
             Layout.preferredWidth: card.artSize
             Layout.preferredHeight: card.artSize
             radius: 9
-            color: Theme.withAlpha(Theme.text, 0.12)
+            color: GlassBackdrop.veil(0.12)
             clip: true
 
             Icon {
@@ -134,7 +135,7 @@ ColumnLayout {
                 visible: art.status !== Image.Ready
                 text: "󰎆"
                 size: card.artSize * 0.42
-                color: Theme.subtext
+                color: Theme.menuSecondary
             }
             Image {
                 id: art
@@ -152,7 +153,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 visible: card.showApp
                 text: card.player?.identity ?? ""
-                color: Theme.subtext
+                color: Theme.menuSecondary
                 font.family: Theme.fontUi
                 font.pixelSize: 10
                 font.weight: Font.DemiBold
@@ -161,7 +162,7 @@ ColumnLayout {
             Text {
                 Layout.fillWidth: true
                 text: card.player?.trackTitle || "Not playing"
-                color: Theme.text
+                color: Theme.menuText
                 font.family: Theme.fontUi
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
@@ -171,7 +172,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 text: card.player?.trackArtist ?? ""
                 visible: text !== ""
-                color: Theme.subtext
+                color: Theme.menuSecondary
                 font.family: Theme.fontUi
                 font.pixelSize: 12
                 elide: Text.ElideRight
@@ -189,7 +190,7 @@ ColumnLayout {
 
         Text {
             text: card.fmt(card.player?.position ?? 0)
-            color: Theme.subtext
+            color: Theme.menuSecondary
             font.family: Theme.fontUi
             font.pixelSize: 10
             font.features: {
@@ -205,14 +206,14 @@ ColumnLayout {
                 width: parent.width
                 height: 4
                 radius: 2
-                color: Theme.withAlpha(Theme.text, 0.14)
+                color: GlassBackdrop.veil(0.14)
             }
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width * parent.t
                 height: 4
                 radius: 2
-                color: Theme.text
+                color: Theme.menuText
             }
             MouseArea {
                 anchors.fill: parent
@@ -223,7 +224,7 @@ ColumnLayout {
         }
         Text {
             text: card.fmt(card.player?.length ?? 0)
-            color: Theme.subtext
+            color: Theme.menuSecondary
             font.family: Theme.fontUi
             font.pixelSize: 10
             font.features: {

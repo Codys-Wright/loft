@@ -337,7 +337,7 @@ ColumnLayout {
         Layout.bottomMargin: 2
         visible: SystemStats.networkWanted
         text: `↓ ${SystemStats.formatRateShort(SystemStats.netRx)}/s   ↑ ${SystemStats.formatRateShort(SystemStats.netTx)}/s`
-        color: Theme.subtext
+        color: Theme.menuSecondary
         font.family: Theme.fontUi
         font.pixelSize: 11
         font.features: {

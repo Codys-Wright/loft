@@ -6,7 +6,9 @@ theme and color scheme, not only the apps programs.loft.qt lists
 What `apply` writes (and records, so `revert` can put it back):
 
   ~/.config/kdeglobals
-    [KDE] widgetStyle            kvantum, or kvantum-dark for a dark theme
+    [KDE] widgetStyle            kvantum, or kvantum-dark for a dark theme;
+                                 the other of the two when the theme's files
+                                 changed under the same name (style_name)
     [General] ColorScheme        Loft
     [General] ColorSchemeHash    sha1 of Loft.colors (what System Settings writes)
     [Colors:*] [ColorEffects:*] [WM]
@@ -29,8 +31,7 @@ originals; a key someone else changed since Loft wrote it is recorded afresh.
 
 Lifecycle: the shell's unit runs `loft qt global start` after it starts
 (applies when the switch is on) and `loft qt global stop` after it stops
-(reverts), under Plasma (loft-plasma-shell) and niri (loft-shell). The switch
-itself is `loft qt global on|off` (<state>/qt-global, else qt.json's
+(reverts; loft-plasma-shell). The switch itself is `loft qt global on|off` (<state>/qt-global, else qt.json's
 "global"); it applies / reverts at once while the shell runs.
 """
 
@@ -186,6 +187,36 @@ def read_record(state_dir: Path) -> dict:
     return doc if isinstance(doc, dict) else {}
 
 
+STYLES = ("kvantum", "kvantum-dark")
+
+
+def theme_digest() -> str:
+    """The theme's files as an app that starts now would load them."""
+    d = qtapps.config_home() / "Kvantum" / THEME
+    h = hashlib.sha1()
+    for p in (d / f"{THEME}.kvconfig", d / f"{THEME}.svg", scheme_file()):
+        try:
+            h.update(p.read_bytes())
+        except OSError:
+            h.update(b"-")
+    return h.hexdigest()
+
+
+def style_name(polarity: str, have: str | None, ours: str | None, reloaded: bool) -> str:
+    """The widgetStyle to write. Kvantum reads its theme once, when the style
+    is created, and Plasma's platform theme re-creates it only when the *name*
+    changed: from one dark theme to another, running apps (the file picker's
+    portal lives for days) kept the old theme's shapes under the new colors.
+    Both names load the same theme (there is no LoftDark), so when a Kvantum
+    style is already set (another theme's, or Loft's before its files changed)
+    this takes the other name. One write, so nothing can race it."""
+    if have not in STYLES:
+        return polarity
+    if have == ours and not reloaded:
+        return have
+    return STYLES[1 - STYLES.index(have)]
+
+
 # ── apply / revert ──────────────────────────────────────────────────────────
 
 
@@ -198,7 +229,14 @@ def apply(state_dir: Path) -> list[str]:
         raise RuntimeError(f"no Loft color scheme to apply ({scheme_file()}: {e.strerror}); apply a theme first") from e
     rec = read_record(state_dir)
     changed: dict[str, list[tuple[str, str]]] = {}
-    for name, entries in wanted(scheme_text).items():
+    want = wanted(scheme_text)
+    digest = theme_digest()
+    (group, key, polarity), *colors = want["kdeglobals"]
+    ours = rec.get("kdeglobals", {}).get(f"{group}\x1f{key}", {}).get("ours")
+    style = style_name(polarity, ini_get(_read(kdeglobals()), group, key), ours, rec.get("theme") != digest)
+    want["kdeglobals"] = [(group, key, style), *colors]
+    rec["theme"] = digest
+    for name, entries in want.items():
         path = _path(name)
         text = before = _read(path)
         keys = rec.setdefault(name, {})
@@ -220,8 +258,7 @@ def apply(state_dir: Path) -> list[str]:
             notes.append(f"{path}: {len(changed.get(name, []))} keys")
     _record_path(state_dir).parent.mkdir(parents=True, exist_ok=True)
     _write(_record_path(state_dir), json.dumps(rec, indent=1, sort_keys=True) + "\n")
-    # Always notify: a theme change re-points the Kvantum theme's files with
-    # the same widgetStyle, and the style must be re-created to read them.
+    # Always notify: an app that missed the last change catches up.
     notify(changed.get("kdeglobals", []) or [("KDE", "widgetStyle")], style=True)
     return notes
 

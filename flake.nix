@@ -1,5 +1,5 @@
 {
-  description = "Loft — a creative-work desktop: niri + a Quickshell shell, Liquid Glass, runtime-themeable";
+  description = "Loft — a creative-work desktop: KDE Plasma (KWin) + a Quickshell shell, Liquid Glass, runtime-themeable";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -25,7 +25,7 @@
         ./nix/lock.nix
       ];
       # The macOS keyboard parity table (docs/PLAN.md §5): Loft generates
-      # its niri binds and xremap group from it; voyager's nix-darwin config
+      # its keybinds and xremap group from it; voyager's nix-darwin config
       # (fleet repo) reads the same data.
       flake.lib.keyboardParity = builtins.fromJSON (builtins.readFile ./cli/loft/keymap/parity.json);
     };

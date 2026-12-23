@@ -422,7 +422,7 @@ Singleton {
             openMixer(s);
     }
 
-    // ── IPC (bindable from niri: niri/shell-binds.kdl.in) ───────────────
+    // ── IPC (bindable) ───────────────
     IpcHandler {
         target: "mixer"
         enabled: Features.on("mixer")

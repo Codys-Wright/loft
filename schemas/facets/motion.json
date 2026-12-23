@@ -59,6 +59,7 @@
       "additionalProperties": false
     },
     "niri": {
+      "description": "Kept from older packs (niri's animations). Nothing reads it.",
       "type": "object",
       "additionalProperties": {
         "type": [

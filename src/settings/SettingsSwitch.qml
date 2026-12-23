@@ -9,7 +9,7 @@ Rectangle {
     implicitWidth: 44
     implicitHeight: 26
     radius: 13
-    color: checked ? Theme.accent : Theme.withAlpha(Theme.text, 0.2)
+    color: checked ? Theme.menuSelection : GlassBackdrop.veil(0.2)
     opacity: enabled ? 1 : 0.4
 
     Rectangle {

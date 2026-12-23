@@ -1,0 +1,113 @@
+// Loft's default keyboard shortcuts, one per line, as KDL. @IPC@ is the
+// command that calls the shell (nix/modules/home.nix fills it in).
+//
+// `loft keys kwin` (cli/loft/kwinkeys.py) turns them, with the changes from
+// Settings → Keyboard Shortcuts, into KWin's global shortcuts; `loft-config
+// binds` lists them for that page. An action that isn't `spawn` is done by
+// KWin itself (kwinkeys.WINDOW_ACTIONS). Their names (`focus-column-left`)
+// are also what people's saved shortcuts contain, so they don't change.
+//
+// Every IPC call has a timeout: `quickshell ipc call` waits for the shell's
+// GUI thread, so a busy or hung shell would leave one stuck process per key
+// press (and ⌘Q would do nothing).
+binds {
+    Mod+Shift+R hotkey-overlay-title="Reload shell" { spawn "timeout" "-k" "1" "5" @IPC@ "shell" "reload"; }
+    Mod+Period hotkey-overlay-title="Emoji & Symbols" { spawn "loft-launcher" "emoji"; }
+    Mod+A hotkey-overlay-title="Control Center" { spawn "timeout" "-k" "1" "5" @IPC@ "controlcenter" "toggle"; }
+    Mod+I hotkey-overlay-title="Island" { spawn "timeout" "-k" "1" "5" @IPC@ "island" "toggle"; }
+    // Page through the Dynamic Island (opens it first when it's closed).
+    Mod+Alt+Left hotkey-overlay-title="Island: Previous Page" { spawn "timeout" "-k" "1" "5" @IPC@ "island" "prev"; }
+    Mod+Alt+Right hotkey-overlay-title="Island: Next Page" { spawn "timeout" "-k" "1" "5" @IPC@ "island" "next"; }
+    Mod+Shift+T hotkey-overlay-title="Themes" { spawn "timeout" "-k" "1" "5" @IPC@ "themes" "open"; }
+    Mod+F10 hotkey-overlay-title="App Menu" { spawn "timeout" "-k" "1" "5" @IPC@ "appmenu" "toggle"; }
+    Mod+Comma hotkey-overlay-title="Settings" { spawn "timeout" "-k" "1" "5" @IPC@ "settings" "toggle"; }
+    Mod+Shift+W hotkey-overlay-title="Wallpapers" { spawn "timeout" "-k" "1" "5" @IPC@ "wallpaper" "toggle"; }
+    Ctrl+Shift+Escape hotkey-overlay-title="System Monitor" { spawn "timeout" "-k" "1" "5" @IPC@ "monitor" "toggle"; }
+    // macOS ⌘⇧5 / ⌘⇧4 / ⌘⇧3 (they win over moving a window to Space 3–5).
+    Super+Shift+5 hotkey-overlay-title="Capture" { spawn "timeout" "-k" "1" "5" @IPC@ "capture" "toggle"; }
+    Super+Shift+4 hotkey-overlay-title="Capture Area" { spawn "timeout" "-k" "1" "5" @IPC@ "capture" "area"; }
+    Super+Shift+3 hotkey-overlay-title="Capture Screen" { spawn "timeout" "-k" "1" "5" @IPC@ "capture" "screen"; }
+    Mod+Shift+V hotkey-overlay-title="Clipboard History" { spawn "timeout" "-k" "1" "5" @IPC@ "clipboard" "toggle"; }
+    Mod+Shift+Alt+V hotkey-overlay-title="Paste as Plain Text" { spawn "timeout" "-k" "1" "5" @IPC@ "clipboard" "pastePlain"; }
+    Mod+Shift+Period hotkey-overlay-title="Snippets" { spawn "timeout" "-k" "1" "5" @IPC@ "snippets" "toggle"; }
+    Mod+Shift+N hotkey-overlay-title="Scratchpad" { spawn "timeout" "-k" "1" "5" @IPC@ "scratchpad" "toggle"; }
+    Mod+Shift+O hotkey-overlay-title="Next Audio Output" { spawn "timeout" "-k" "1" "5" @IPC@ "audio" "nextOutput"; }
+    // Laptop brightness keys: the built-in panel (else every display, DDC/CI),
+    // with the island's HUD (src/services/Brightness.qml).
+    XF86MonBrightnessUp allow-when-locked=true hotkey-overlay-title="Brightness Up" { spawn "timeout" "-k" "1" "5" @IPC@ "brightness" "up"; }
+    XF86MonBrightnessDown allow-when-locked=true hotkey-overlay-title="Brightness Down" { spawn "timeout" "-k" "1" "5" @IPC@ "brightness" "down"; }
+    Mod+Shift+M hotkey-overlay-title="Mute Microphones" { spawn "timeout" "-k" "1" "5" @IPC@ "mic" "toggleMute"; }
+    // ⌘Q through the shell (src/everyday/QuitGuard.qml): apps with quit
+    // protection need it held; the rest close the focused window as before.
+    // Alt+F4 is what xremap's macOS layout sends for ⌘Q. Without a shell to
+    // answer — or with one that doesn't answer within 0.6 s (hung) — KWin's
+    // own Window Close; the shell ignores a `keyAt` that arrives later than
+    // that (Everyday.qml), so a late answer can't close a second window.
+    // cooldown-ms throttles the held key's repeats.
+    Mod+Q cooldown-ms=100 hotkey-overlay-title="Close Window (hold to quit protected apps)" { spawn "sh" "-c" "timeout -k 0.2 0.6 \"$@\" quit keyAt \"$(date +%s%3N)\" || qdbus org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut 'Window Close'" "loft-quit" @IPC@; }
+    Alt+F4 cooldown-ms=100 hotkey-overlay-title=null { spawn "sh" "-c" "timeout -k 0.2 0.6 \"$@\" quit keyAt \"$(date +%s%3N)\" || qdbus org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut 'Window Close'" "loft-quit" @IPC@; }
+    // Launchpad (src/launchpad/LaunchpadWindow.qml); XF86LaunchA is the Launchpad
+    // key on Apple keyboards (F4).
+    Mod+Shift+A hotkey-overlay-title="Launchpad" { spawn "timeout" "-k" "1" "5" @IPC@ "launchpad" "toggle"; }
+    XF86LaunchA hotkey-overlay-title=null { spawn "timeout" "-k" "1" "5" @IPC@ "launchpad" "toggle"; }
+    // ⌘Tab: Loft's app switcher (src/switcher/Switcher.qml), one icon per
+    // running app. The first press opens it with the keyboard, so letting go
+    // of ⌘ switches. Mod and Super are both Meta under KWin.
+    Mod+Tab hotkey-overlay-title="Switch Apps" { spawn "timeout" "-k" "1" "5" @IPC@ "switcher" "next"; }
+    Mod+Shift+Tab hotkey-overlay-title="Switch Apps Backwards" { spawn "timeout" "-k" "1" "5" @IPC@ "switcher" "prev"; }
+    // ⌘Esc with the switcher up closes it without switching. Otherwise it does
+    // nothing, as on macOS (KDE's Meta+Esc, System Monitor, is off while Loft
+    // runs; ⌃⇧Esc and ⌘⌥Esc open Loft's).
+    Mod+Escape hotkey-overlay-title="Cancel App Switcher" { spawn "timeout" "-k" "1" "5" @IPC@ "switcher" "cancel"; }
+    // macOS system shortcuts (docs/PLAN.md §5, Option A). The physical keys
+    // get here through xremap's `mac-parity` group (cli/loft/keymap/mac.json):
+    // ⌃←/→/↑/↓ arrive as Mod+⌃+arrow (a plain Ctrl+arrow is what xremap sends
+    // apps for ⌥←/→ word navigation) and the ⌃⌘ ones pass through unchanged.
+    // BEGIN parity — generated from cli/loft/keymap/parity.json (python3 -m loft.parity --write)
+    // Ctrl+Left: Move left a space
+    Mod+Ctrl+Left hotkey-overlay-title="Previous Space" { spawn "timeout" "-k" "1" "5" @IPC@ "spaces" "prev"; }
+    // Ctrl+Right: Move right a space
+    Mod+Ctrl+Right hotkey-overlay-title="Next Space" { spawn "timeout" "-k" "1" "5" @IPC@ "spaces" "next"; }
+    // Ctrl+Up: Mission Control
+    Mod+Ctrl+Up hotkey-overlay-title="Overview (Mission Control)" { toggle-overview; }
+    // Ctrl+Down: Application windows (App Exposé)
+    Mod+Ctrl+Down hotkey-overlay-title="App Windows (App Exposé)" { spawn "timeout" "-k" "1" "5" @IPC@ "switcher" "windows"; }
+    // Cmd+Space: Spotlight
+    Mod+Space hotkey-overlay-title="Spotlight" { spawn "loft-launcher" "open"; }
+    // Ctrl+Cmd+Q: Lock Screen
+    Mod+Ctrl+Q hotkey-overlay-title="Lock Screen" { spawn "timeout" "-k" "1" "5" @IPC@ "lock" "lock"; }
+    // Ctrl+Cmd+F: Enter / Exit Full Screen
+    Mod+Ctrl+F hotkey-overlay-title="Full Screen" { fullscreen-window; }
+    // Cmd+Opt+Escape: Force Quit Applications
+    Mod+Alt+Escape hotkey-overlay-title="Force Quit…" { spawn "timeout" "-k" "1" "5" @IPC@ "monitor" "processes"; }
+    // Cmd+H: Hide the app
+    Super+H hotkey-overlay-title="Hide App" { spawn "timeout" "-k" "1" "5" @IPC@ "appmenu" "hide"; }
+    // Cmd+M: Minimize the window
+    Super+M hotkey-overlay-title="Minimize Window (Hide)" { spawn "timeout" "-k" "1" "5" @IPC@ "appmenu" "minimize"; }
+    // Ctrl+Cmd+V: Loft: Quick Panel
+    Mod+Ctrl+V hotkey-overlay-title="Quick Panel" { spawn "timeout" "-k" "1" "5" @IPC@ "quickpanel" "toggle"; }
+    // Ctrl+Cmd+A: Loft: Arrange Window
+    Mod+Ctrl+A hotkey-overlay-title="Arrange Window" { spawn "timeout" "-k" "1" "5" @IPC@ "arrange" "open"; }
+    // Ctrl+Cmd+S: Loft: Space Switcher
+    Mod+Ctrl+S hotkey-overlay-title="Space Switcher" { spawn "timeout" "-k" "1" "5" @IPC@ "spaces" "switcher"; }
+    // END parity
+
+    // Windows, on the WM key (Caps Lock held → Meta). KWin does these
+    // (docs/KWIN.md §4.5): focus is directional, move is a quick tile.
+    Mod+H hotkey-overlay-title="Focus Window Left" { focus-column-left; }
+    Mod+L hotkey-overlay-title="Focus Window Right" { focus-column-right; }
+    Mod+J hotkey-overlay-title="Focus Window Below" { focus-window-or-workspace-down; }
+    Mod+K hotkey-overlay-title="Focus Window Above" { focus-window-or-workspace-up; }
+    Mod+Left hotkey-overlay-title="Focus Window Left" { focus-column-left; }
+    Mod+Right hotkey-overlay-title="Focus Window Right" { focus-column-right; }
+    Mod+Down hotkey-overlay-title="Focus Window Below" { focus-window-or-workspace-down; }
+    Mod+Up hotkey-overlay-title="Focus Window Above" { focus-window-or-workspace-up; }
+    Mod+Shift+H hotkey-overlay-title="Move Window Left (Tile Left)" { move-column-left; }
+    Mod+Shift+L hotkey-overlay-title="Move Window Right (Tile Right)" { move-column-right; }
+    Mod+Shift+J hotkey-overlay-title="Move Window Down (Tile Bottom)" { move-window-down-or-to-workspace-down; }
+    Mod+Shift+K hotkey-overlay-title="Move Window Up (Tile Top)" { move-window-up-or-to-workspace-up; }
+    Mod+W hotkey-overlay-title="Next Preset Width" { switch-preset-column-width; }
+    Mod+F hotkey-overlay-title="Maximize Window" { maximize-column; }
+    Mod+Shift+F hotkey-overlay-title="Full Screen" { fullscreen-window; }
+    Mod+C hotkey-overlay-title="Center Window" { center-column; }
+}

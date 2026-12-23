@@ -6,13 +6,12 @@ import Quickshell
 // The compositor, whichever one the session runs. The shell talks to this,
 // never to a backend directly (docs/KWIN.md §2).
 //
-// Backends: niri (services/Niri.qml, over $NIRI_SOCKET) and KWin
-// (services/KWin.qml, through `loft-kwin` and its KWin script). Both expose
-// the same state, events and actions; what a backend can't do is off in
-// `capabilities`, and its action is a no-op.
+// The backend is KWin (services/KWin.qml, through `loft-kwin` and its KWin
+// script). What it can't do is off in `capabilities`, and its action is a
+// no-op. In any other session the shell runs without a compositor (inert).
 //
 // The data model is niri's (niri-ipc `Window` / `Workspace`), because every
-// consumer was written against it. Another backend produces the same shape:
+// consumer was written against it. KWin's backend produces the same shape:
 //   window    { id (int, ascending = older), title, app_id, pid, workspace_id,
 //               is_focused, is_floating, is_urgent, focus_timestamp?,
 //               is_minimized? (KWin), layout? { window_size, tile_size,
@@ -23,34 +22,29 @@ import Quickshell
 Singleton {
     id: root
 
-    // Which compositor the session runs: $LOFT_COMPOSITOR if set, else
-    // niri if $NIRI_SOCKET is set, else kwin in a KDE session.
+    // $LOFT_COMPOSITOR if set, else kwin in a KDE session, else "" (none).
     readonly property string session: {
         const forced = Quickshell.env("LOFT_COMPOSITOR") ?? "";
         if (forced !== "")
             return forced;
-        if ((Quickshell.env("NIRI_SOCKET") ?? "") !== "")
-            return "niri";
-        if ((Quickshell.env("XDG_CURRENT_DESKTOP") ?? "").split(":").includes("KDE"))
-            return "kwin";
-        return "niri";
+        return (Quickshell.env("XDG_CURRENT_DESKTOP") ?? "").split(":").includes("KDE") ? "kwin" : "";
     }
-    readonly property string backend: session === "kwin" ? "kwin" : "niri"
-    readonly property var impl: backend === "kwin" ? KWin : Niri
+    readonly property string backend: session === "kwin" ? "kwin" : ""
+    readonly property var impl: KWin
 
-    // What the backend can do: { columns, floating, minimize, overview,
+    // What the backend can do: { minimize, overview,
     // windowScreenshot, windowThumbnails, windowRecording, workspaceNames,
-    // perOutputWorkspaces, titleBarEvents, configReload, serverDecorations,
-    // spaces }. Menus hide what's off;
+    // perOutputWorkspaces, titleBarEvents, serverDecorations,
+    // spaces, sessionLock }. Menus hide what's off;
     // windowThumbnails = window stills from the compositor (KWinThumbs);
     // serverDecorations = the compositor gives the shell's own windows a
     // title bar, so they don't draw traffic lights; spaces = Spaces work
-    // (niri: named workspaces via loft-niri; KWin: the KDE Activities).
+    // (the KDE Activities).
     readonly property var capabilities: impl.capabilities
 
     Component.onCompleted: {
         if (session !== backend)
-            console.warn(`Compositor: no ${session} backend; using ${backend} (inert without its socket)`);
+            console.warn(`Compositor: no ${session} backend: Loft needs KWin`);
     }
 
     // ── State ─────────────────────────────────────────────────────────────
@@ -66,14 +60,14 @@ Singleton {
     readonly property bool overviewOpen: impl.overviewOpen
     // { names: [...], current_idx }
     readonly property var keyboardLayouts: impl.keyboardLayouts
-    // KDE Activities (KWin only; empty under niri).
-    readonly property var activities: backend === "kwin" ? KWin.activities : []
-    readonly property string currentActivity: backend === "kwin" ? KWin.currentActivity : ""
+    // KDE Activities.
+    readonly property var activities: KWin.activities
+    readonly property string currentActivity: KWin.currentActivity
     // Spaces are the KDE Activities (KWin, docs/KWIN.md §4.2), read-only:
     // [{ id, name, icon, key, position }] in Loft's order (KDE's "Switch to
     // activity" keys), once loft-kwin reported them (activitiesLoaded).
-    readonly property var activityList: backend === "kwin" ? KWin.activityList : []
-    readonly property bool activitiesLoaded: backend === "kwin" && KWin.activitiesLoaded
+    readonly property var activityList: KWin.activityList
+    readonly property bool activitiesLoaded: KWin.activitiesLoaded
 
     function workspacesOn(output) {
         return impl.workspacesOn(output);
@@ -90,10 +84,6 @@ Singleton {
     // Loft's capture takes the picture now (before encoding): the island's
     // shutter flash. Emitted by the shell, not the compositor.
     signal shutter()
-    // The compositor (re)loaded its config; failed = it kept the old one.
-    signal configLoaded(bool failed)
-    // A title bar's minimize button (niri-loft's traffic lights).
-    signal windowMinimizeRequested(int id)
     // A title bar asked for the window menu at x, y (logical, within output).
     signal windowActionsMenuRequested(int id, string output, real x, real y)
     // The set of outputs changed (hotplug, enable/disable).
@@ -104,13 +94,14 @@ Singleton {
     // "released". The shortcut's own command still runs too (later: through
     // systemd and `quickshell ipc`); shortcutRecent() tells them apart.
     signal shortcutKey(string id, string state)
+    // KWin, after a switcher shortcut: the keyboard's real modifier state
+    // (crates/loft-kwin/src/held.rs), held, then let go.
+    signal modifiersHeld(bool held)
 
     // The compositor reported a press of shortcut `id` in the last `ms`, or
     // it is still held: a command that arrives now from that shortcut is the
     // same keypress, already handled through shortcutKey.
     function shortcutRecent(id, ms) {
-        if (backend !== "kwin")
-            return false;
         return KWin.shortcutDown[id] === true || Date.now() - (KWin.shortcutPressedAt[id] ?? 0) < ms;
     }
 
@@ -120,28 +111,7 @@ Singleton {
     signal spaceClosed(var report)
 
     Connections {
-        target: Niri
-        enabled: root.backend === "niri"
-        function onScreenshotTaken(path) {
-            root.screenshotTaken(path);
-        }
-        function onConfigLoaded(failed) {
-            root.configLoaded(failed);
-        }
-        function onWindowMinimizeRequested(id) {
-            root.windowMinimizeRequested(id);
-        }
-        function onWindowActionsMenuRequested(id, output, x, y) {
-            root.windowActionsMenuRequested(id, output, x, y);
-        }
-        function onOutputsChanged() {
-            root.outputsChanged();
-        }
-    }
-
-    Connections {
         target: KWin
-        enabled: root.backend === "kwin"
         function onOutputsChanged() {
             root.outputsChanged();
         }
@@ -153,6 +123,9 @@ Singleton {
         }
         function onShortcutKey(id, state) {
             root.shortcutKey(id, state);
+        }
+        function onModifiersHeld(held) {
+            root.modifiersHeld(held);
         }
 
         function onSpaceOpened(report) {
@@ -207,15 +180,6 @@ Singleton {
         impl.moveFocusedWindowToNextOutput();
     }
 
-    // capabilities.floating
-    function toggleFloating(id) {
-        impl.toggleFloating(id);
-    }
-
-    function setFloating(id, floating) {
-        impl.setFloating(id, floating);
-    }
-
     // capabilities.minimize
     function setMinimized(id, minimized) {
         impl.setMinimized(id, minimized);
@@ -240,10 +204,6 @@ Singleton {
 
     function setWindowHeightPercent(id, percent) {
         impl.setWindowHeightPercent(id, percent);
-    }
-
-    function resetWindowHeight(id) {
-        impl.resetWindowHeight(id);
     }
 
     function moveFloatingWindowPercent(id, x, y) {
@@ -280,53 +240,23 @@ Singleton {
     // KWin: ask loft-kwin for the Activities again (it also sends them on
     // every change). Loft never creates, renames or removes one.
     function refreshActivities() {
-        if (backend === "kwin")
-            KWin.refreshActivities();
+        KWin.refreshActivities();
     }
 
     // KWin: start a space's missing apps in its Activity, on their roles'
-    // displays (`apps`: `loft-niri space specs`; docs/KWIN.md §4.15).
+    // displays (`apps`: `space specs`; docs/KWIN.md §4.15).
     function openSpace(space, activity, apps, notes, focus) {
-        if (backend === "kwin")
-            KWin.openSpace(space, activity, apps, notes, focus);
+        KWin.openSpace(space, activity, apps, notes, focus);
     }
 
     // KWin: close the windows of a space's Activity that are its apps
     // (dryRun: report them only; docs/KWIN.md §4.15).
     function closeSpace(space, activity, apps, dryRun) {
-        if (backend === "kwin")
-            KWin.closeSpace(space, activity, apps, dryRun);
+        KWin.closeSpace(space, activity, apps, dryRun);
     }
 
     // KWin: move a window to these activities ([] = all); follow switches too.
     function setWindowActivities(id, activities, follow) {
-        if (backend === "kwin")
-            KWin.setWindowActivities(id, activities, follow);
-    }
-
-    // ── Actions: scrolling-layout columns (capabilities.columns) ─────────
-    // These act on the focused column; given a window id, it's focused first.
-    function maximizeColumn(id) {
-        impl.maximizeColumn(id);
-    }
-
-    function setColumnWidthPercent(id, percent) {
-        impl.setColumnWidthPercent(id, percent);
-    }
-
-    function expandColumn(id) {
-        impl.expandColumn(id);
-    }
-
-    function centerVisibleColumns(id) {
-        impl.centerVisibleColumns(id);
-    }
-
-    function expelWindowFromColumn(id) {
-        impl.expelWindowFromColumn(id);
-    }
-
-    function consumeOrExpelWindowLeft(id) {
-        impl.consumeOrExpelWindowLeft(id);
+        KWin.setWindowActivities(id, activities, follow);
     }
 }

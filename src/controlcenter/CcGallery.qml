@@ -15,7 +15,8 @@ GlassSurface {
     signal add(string id)
 
     radius: Theme.panelRadius + 8
-    strength: 1.7
+    menu: true
+    cards: true
 
     readonly property var groups: {
         const out = [];
@@ -38,7 +39,7 @@ GlassSurface {
 
         Text {
             text: "Add Controls"
-            color: Theme.text
+            color: Theme.menuText
             font.family: Theme.fontUi
             font.pixelSize: 17
             font.weight: Font.DemiBold
@@ -47,7 +48,7 @@ GlassSurface {
             Layout.fillWidth: true
             text: "Click + to add a control. Drag modules to reorder, − removes, ⤢ resizes. Controls can also live in the menu bar."
             wrapMode: Text.WordWrap
-            color: Theme.subtext
+            color: Theme.menuSecondary
             font.family: Theme.fontUi
             font.pixelSize: 11
         }
@@ -74,7 +75,7 @@ GlassSurface {
                         Text {
                             Layout.topMargin: 8
                             text: modelData.name
-                            color: Theme.subtext
+                            color: Theme.menuSecondary
                             font.family: Theme.fontUi
                             font.pixelSize: 11
                             font.weight: Font.DemiBold
@@ -90,7 +91,7 @@ GlassSurface {
                                 Layout.fillWidth: true
                                 implicitHeight: 44
                                 radius: 10
-                                color: hover.containsMouse ? Theme.withAlpha(Theme.text, 0.06) : "transparent"
+                                color: hover.containsMouse ? GlassBackdrop.veil(0.06) : "transparent"
 
                                 MouseArea {
                                     id: hover
@@ -108,11 +109,12 @@ GlassSurface {
                                         Layout.preferredWidth: 30
                                         Layout.preferredHeight: 30
                                         radius: 15
-                                        color: Theme.withAlpha(Theme.text, 0.14)
+                                        color: GlassBackdrop.veil(0.14)
                                         Icon {
                                             anchors.centerIn: parent
                                             text: item.modelData.icon
                                             size: 14
+                                            color: Theme.menuText
                                         }
                                     }
                                     ColumnLayout {
@@ -121,7 +123,7 @@ GlassSurface {
                                         Text {
                                             Layout.fillWidth: true
                                             text: item.modelData.label
-                                            color: Theme.text
+                                            color: Theme.menuText
                                             font.family: Theme.fontUi
                                             font.pixelSize: 13
                                             elide: Text.ElideRight
@@ -129,7 +131,7 @@ GlassSurface {
                                         Text {
                                             Layout.fillWidth: true
                                             text: item.canCc ? (item.modelData.sizes ?? []).join(" · ") : "Menu bar only"
-                                            color: Theme.subtext
+                                            color: Theme.menuSecondary
                                             font.family: Theme.fontUi
                                             font.pixelSize: 10
                                             elide: Text.ElideRight
@@ -142,12 +144,12 @@ GlassSurface {
                                         Layout.preferredWidth: barLabel.implicitWidth + 14
                                         Layout.preferredHeight: 22
                                         radius: 11
-                                        color: on ? Theme.accent : Theme.withAlpha(Theme.text, 0.12)
+                                        color: on ? Theme.menuSelection : GlassBackdrop.veil(0.12)
                                         Text {
                                             id: barLabel
                                             anchors.centerIn: parent
                                             text: "Menu Bar"
-                                            color: parent.on ? Theme.bg : Theme.text
+                                            color: parent.on ? Theme.menuOnSelection : Theme.menuText
                                             font.family: Theme.fontUi
                                             font.pixelSize: 10
                                             font.weight: Font.Medium
@@ -163,11 +165,11 @@ GlassSurface {
                                         Layout.preferredWidth: 22
                                         Layout.preferredHeight: 22
                                         radius: 11
-                                        color: item.inCc ? Theme.withAlpha(Theme.text, 0.10) : Theme.accent
+                                        color: item.inCc ? GlassBackdrop.veil(0.10) : Theme.menuSelection
                                         Text {
                                             anchors.centerIn: parent
                                             text: item.inCc ? "✓" : "+"
-                                            color: item.inCc ? Theme.subtext : Theme.bg
+                                            color: item.inCc ? Theme.menuText : Theme.menuOnSelection
                                             font.pixelSize: 14
                                             font.weight: Font.Bold
                                         }

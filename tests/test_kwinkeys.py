@@ -1,5 +1,5 @@
 """Loft's shortcuts in a Plasma session (cli/loft/kwinkeys.py, docs/KWIN.md §5):
-niri/shell-binds.kdl.in → a KWin script of kglobalaccel shortcuts, the user's
+shortcuts/shell-binds.kdl.in → a KWin script of kglobalaccel shortcuts, the user's
 Settings → Keyboard Shortcuts on top, and the record + revert of keys other
 shortcuts hold (against a fake kglobalaccel).
 
@@ -26,7 +26,7 @@ IPC = '"/qs" "ipc" "--path" "/src" "call"'
 
 
 def shell_binds() -> str:
-    return (REPO / "niri" / "shell-binds.kdl.in").read_text().replace("@IPC@", IPC)
+    return (REPO / "shortcuts" / "shell-binds.kdl.in").read_text().replace("@IPC@", IPC)
 
 
 class QtKeys(unittest.TestCase):
@@ -46,8 +46,8 @@ class QtKeys(unittest.TestCase):
             "Mod+grave": "Meta+`",
             "ISO_Level3_Shift+o": "Meta+O",
         }
-        for niri, qt in cases.items():
-            self.assertEqual(kwinkeys.qt_keys(niri), qt, niri)
+        for combo, qt in cases.items():
+            self.assertEqual(kwinkeys.qt_keys(combo), qt, combo)
 
     def test_shifted_symbols_drop_shift(self):
         self.assertEqual(kwinkeys.qt_keys("Super+Shift+5"), "Meta+%")
@@ -75,8 +75,6 @@ class FromShellBinds(unittest.TestCase):
             if b.combo in covered:
                 continue
             self.assertTrue(any(s.startswith(b.combo + ":") for s in self.skipped), b.combo)
-        # The recent-windows section is niri's switcher, not Loft's.
-        self.assertFalse(any(b.combo == "Alt+Tab" for b in binds))
 
     def test_ipc_actions_run_the_command(self):
         cc = self.by_id["controlcenter-toggle"]
@@ -122,7 +120,7 @@ class FromShellBinds(unittest.TestCase):
         self.assertIn("invokeShortcut 'Window Close'", q.command[2])
         self.assertEqual(self.by_id["quit-2"].keys, "Alt+F4")
 
-    def test_held_keys_keep_niris_repeat_and_cooldown(self):
+    def test_held_keys_keep_repeat_and_cooldown(self):
         # KWin repeats a held shortcut and runs the callback each time.
         self.assertEqual(self.by_id["quit"].cooldown_ms, 100)
         self.assertTrue(self.by_id["controlcenter-toggle"].repeat)
@@ -141,7 +139,7 @@ class FromShellBinds(unittest.TestCase):
         self.assertIn(f'"Meta+Ctrl+R", function () {{ if (loftOnce("{rid}")) {{ loftRun("{rid}"); }} }});', kwinkeys.render_js(actions))
         self.assertEqual(by_keys["Meta+Ctrl+C"].cooldown_ms, 300)
 
-    def test_niri_actions_become_kwin_calls(self):
+    def test_window_actions_become_kwin_calls(self):
         self.assertEqual(self.by_id["toggle-overview"].kind, "kwin")
         self.assertIn('loftKwin("Overview")', self.by_id["toggle-overview"].js)
         self.assertEqual(self.by_id["fullscreen-window"].js, "loftFullscreen();")
@@ -180,9 +178,9 @@ class FromShellBinds(unittest.TestCase):
         # ⌃↑ (Mission Control) is still Loft's.
         self.assertIn("Meta+Ctrl+Up", {a.keys for a in self.actions})
 
-    def test_window_focus_and_move_like_niri(self):
-        """Caps (Meta here) + H/J/K/L and arrows focus, + Shift + H/J/K/L move,
-        as niri/base.kdl binds them; each a KWin workspace slot."""
+    def test_window_focus_and_move(self):
+        """Caps (Meta here) + H/J/K/L and arrows focus, + Shift + H/J/K/L move;
+        each a KWin workspace slot."""
         by_keys = {a.keys: a for a in self.actions}
         want = {
             "Meta+H": "slotSwitchWindowLeft", "Meta+L": "slotSwitchWindowRight",
@@ -196,25 +194,18 @@ class FromShellBinds(unittest.TestCase):
             self.assertEqual(by_keys[keys].kind, "kwin", keys)
             self.assertEqual(by_keys[keys].js, f"workspace.{slot}();", keys)
         self.assertEqual(by_keys["Meta+H"].text, "Loft: Focus Window Left")
-        # niri's own arrows-with-Shift aren't bound: KDE keeps Meta+Shift+←/→ (window to screen).
+        # Arrows with Shift aren't bound: KDE keeps Meta+Shift+←/→ (window to screen).
         self.assertNotIn("Meta+Shift+Left", by_keys)
         # A disabled Mod+L (Settings → Keyboard Shortcuts) leaves Meta+L to KDE.
         actions, _ = kwinkeys.build(shell_binds(), {"binds": {"Mod+L": {"disabled": True}}})
         self.assertNotIn("Meta+L", {a.keys for a in actions})
 
-    def test_window_binds_are_base_kdls(self):
-        """WINDOW_BINDS is niri/base.kdl's window binds, one for one, but for
-        the ones that stay unbound under KWin (Mod+V: every window floats)."""
-        base = kwinkeys.parse_binds((REPO / "niri" / "base.kdl").read_text())
-        # (Mod+1…5 and Mod+Shift+1…5 are Spaces: KDE's Activities, space_binds.)
-        niri = {(b.combo, b.action) for b in base
-                if "workspace" not in b.action or b.action.startswith(("focus-window-or", "move-window-down-or", "move-window-up-or"))}
-        niri -= {(c, a) for c, a in niri if a in ("spawn", "close-window", "quit", "show-hotkey-overlay", "toggle-overview")}
-        self.assertEqual({(c, a) for c, a in niri if a not in kwinkeys.WINDOW_UNBOUND}, set(kwinkeys.WINDOW_BINDS))
-        self.assertIn(("Mod+V", "toggle-window-floating"), niri)
-        self.assertTrue(all(a in kwinkeys.WINDOW_ACTIONS for _, a in kwinkeys.WINDOW_BINDS))
+    def test_every_window_action_has_a_key(self):
+        """shell-binds uses each window action, and only ones KWin has."""
+        used = {b.action for b in kwinkeys.parse_binds(shell_binds()) if b.action not in ("spawn", "toggle-overview")}
+        self.assertEqual(used, set(kwinkeys.WINDOW_ACTIONS))
 
-    def test_window_size_keys_like_niri(self):
+    def test_window_size_keys(self):
         """Mod+F maximize, Mod+Shift+F fullscreen, Mod+C center, Mod+W next
         preset width; Mod+V stays KDE's; shell-binds' Mod+Ctrl+F still
         fullscreen."""
@@ -234,12 +225,8 @@ class FromShellBinds(unittest.TestCase):
             self.assertIn(f"function {fn}(", js)
         self.assertIn("var LOFT_PRESETS = [0.33333, 0.5, 0.66667];", js)
 
-    def test_presets_follow_niri(self):
-        """Mod+W's widths are base.kdl's preset-column-widths, or the user's."""
-        text = (REPO / "niri" / "base.kdl").read_text()
-        block = text[text.index("preset-column-widths {"):]
-        block = block[:block.index("}")]
-        self.assertEqual([float(x) for x in re.findall(r"proportion ([0-9.]+)", block)], kwinkeys.DEFAULT_PRESETS)
+    def test_presets(self):
+        """Mod+W's widths are the defaults, or the user's."""
         self.assertEqual(kwinkeys.presets_of(None), kwinkeys.DEFAULT_PRESETS)
         ov = {"layout": {"preset-column-widths": [0.25, 0.5, {"fixed": 1200}, "x", 2, True]}}
         self.assertEqual(kwinkeys.presets_of(ov), [0.25, 0.5, {"fixed": 1200}])
@@ -247,7 +234,7 @@ class FromShellBinds(unittest.TestCase):
                       kwinkeys.render_js(self.actions, kwinkeys.presets_of(ov)))
 
     def test_hide_moves_off_meta_h(self):
-        """⌘H / ⌘M (niri's Super+H / Super+M) would be Meta+H / Meta+M here,
+        """⌘H / ⌘M (Super+H / Super+M) would be Meta+H / Meta+M here,
         and Meta+H is focus left: they take their parity.json `kdeKeys`."""
         self.assertEqual(self.by_id["appmenu-hide"].keys, "Meta+Ctrl+Alt+H")
         self.assertEqual(self.by_id["appmenu-minimize"].keys, "Meta+Ctrl+Alt+M")
@@ -298,8 +285,44 @@ class Overrides(unittest.TestCase):
         self.assertNotIn("Meta+Ctrl+Y", by_keys)
         self.assertNotIn("Meta+Shift+M", by_keys)  # mute mics: disabled (any modifier order)
         self.assertTrue(any("toggle-window-floating" in s for s in skipped))
-        # A niri window action KWin has works from a custom shortcut too.
+        # A window action KWin has works from a custom shortcut too.
         self.assertIn("slotSwitchWindowLeft", by_keys["Meta+Ctrl+H"].js)
+
+
+    def test_a_moved_default_runs_todays_command(self):
+        """The record holds the command of the Loft it was moved in."""
+        old = ["timeout", "-k", "1", "5", "/nix/store/old-qs", "ipc", "--path", "/nix/store/old/src", "call"]
+        quit_ = next(b for b in kwinkeys.parse_binds(shell_binds()) if b.combo == "Mod+Q")
+        stale = [str(a).replace("/src", "/nix/store/old/src").replace(kwinkeys._KWIN_CLOSE_SH, "niri msg action close-window")
+                 for a in quit_.args]
+        self.assertNotEqual(stale, quit_.args)
+        ov = {"binds": {
+            "Mod+Shift+T": {"disabled": True, "moved_to": "Mod+Alt+T"},
+            "Mod+Alt+T": {"action": "spawn", "args": [*old, "themes", "open"], "moved_from": "Mod+Shift+T"},
+            "Mod+Q": {"disabled": True, "moved_to": "Mod+Alt+Q"},
+            "Mod+Alt+Q": {"action": "spawn", "args": stale, "moved_from": "Mod+Q"},
+            "Mod+Alt+I": {"action": "spawn", "args": [*old, "island", "next"], "moved_from": "Mod+I"},
+            "Mod+Alt+K": {"action": "spawn", "args": stale},
+        }}
+        by_keys = {a.keys: a for a in kwinkeys.build(shell_binds(), ov)[0]}
+        self.assertEqual(by_keys["Meta+Alt+T"].command, ["timeout", "-k", "1", "5", "/qs", "ipc", "--path", "/src", "call", "themes", "open"])
+        self.assertEqual(by_keys["Meta+Alt+Q"].command, quit_.args)
+        # Changed since the move: the user's own command stays.
+        self.assertEqual(by_keys["Meta+Alt+I"].command, [*old, "island", "next"])
+        # A copy of the quit guard still closes the window without niri.
+        self.assertNotIn("niri msg", " ".join(by_keys["Meta+Alt+K"].command))
+
+    def test_overrides_file(self):
+        """desktop.json, or the old niri.json until loft-config has migrated it."""
+        with tempfile.TemporaryDirectory() as d:
+            st = Path(d)
+            (st / "overrides").mkdir()
+            new, old = st / "overrides" / "desktop.json", st / "overrides" / "niri.json"
+            self.assertEqual(kwinkeys.overrides_file(st), new)
+            old.write_text("{}")
+            self.assertEqual(kwinkeys.overrides_file(st), old)
+            new.write_text("{}")
+            self.assertEqual(kwinkeys.overrides_file(st), new)
 
 
 class FakeBus:
@@ -369,6 +392,20 @@ class ClaimRelease(unittest.TestCase):
         kwinkeys.release(self.bus, self.record)
         self.assertEqual(self.bus.seqs, before)
         self.assertFalse(self.record.exists())
+
+    def test_meta_esc_is_lofts_until_release(self):
+        """⌘Esc cancels the app switcher; Plasma's System Monitor gets the key
+        back when Loft isn't the shell."""
+        cancel = next(a for a in kwinkeys.build(shell_binds())[0] if a.id == "switcher-cancel")
+        self.assertEqual(cancel.keys, "Meta+Esc")
+        meta_esc, monitor = 0x11000000, ("org.kde.plasma-systemmonitor.desktop", "_launch")
+        self.bus.add(*monitor, [[meta_esc]])
+        self.bus.add("kwin", "loft-switcher-cancel", [[meta_esc]])
+        kwinkeys.claim(self.bus, self.names | {"loft-switcher-cancel"}, self.record)
+        self.assertEqual(self.bus.seqs[monitor], [])
+        self.assertEqual(self.bus.seqs[("kwin", "loft-switcher-cancel")], [[meta_esc]])
+        kwinkeys.release(self.bus, self.record)
+        self.assertEqual(self.bus.seqs[monitor], [[meta_esc]])
 
     def test_second_claim_keeps_the_original_keys(self):
         """A restart without a release (crash) claims again: the record keeps

@@ -14,9 +14,9 @@ Environment (all optional):
   LOFT_DATA_DIR        root holding themes/ and templates/render/ (default: this tree)
   LOFT_TEMPLATE_DIR    override the render templates (dev)
   LOFT_HOOKS           reload hooks after apply (each runs only when its unit's
-                       output changed): all|none|comma list of shell,niri,
+                       output changed): all|none|comma list of shell,
                        wallpapers,kitty,ghostty,gtk,spotify
-                       (default: all; --dev: shell,niri,wallpapers)
+                       (default: all; --dev: shell,wallpapers)
   LOFT_THEME_INDEX     themes index (path, file:// or http(s) URL; `none` = off):
                        `theme browse/search/info`, `theme install NAME`, curated
                        vibe links and palettes (default: loft-themes on GitHub,
@@ -763,7 +763,7 @@ def _json_arg(value: str | None, what: str):
 
 
 def _layout(ctx: Ctx, args) -> dict:
-    """--layout, else the live niri layout (main display from the shell's settings)."""
+    """--layout, else the live layout (main display from the shell's settings)."""
     lay = _json_arg(getattr(args, "layout", None), "layout")
     if lay is not None:
         if not isinstance(lay, dict) or not isinstance(lay.get("outputs"), list):
@@ -771,18 +771,12 @@ def _layout(ctx: Ctx, args) -> dict:
         lay.setdefault("workspaces", [])
         return lay
 
-    def niri(what: str):
-        try:
-            r = subprocess.run(["niri", "msg", "-j", what], capture_output=True, text=True, timeout=5)
-        except (OSError, subprocess.TimeoutExpired) as e:
-            raise Fail(f"niri msg {what}: {e} (pass --layout)") from e
-        if r.returncode != 0:
-            raise Fail(f"niri msg {what} failed (not in a niri session? pass --layout)")
-        return json.loads(r.stdout)
-
     shell = wallsets.load_shell(ctx.state_dir)
     main = (shell.get("displays") or {}).get("main") or None
-    return wallsets.layout_from_niri(niri("outputs"), niri("workspaces"), main)
+    try:
+        return wallsets.layout_from_kwin(openwin.kwin_state(), main)
+    except openwin.OpenError as e:
+        raise Fail("can't read the displays from Loft's shell (is it running? else pass --layout)") from e
 
 
 def _wall_theme(ctx: Ctx, args) -> Pack:
@@ -1153,27 +1147,17 @@ def run_dev(args: list[str]) -> int:
     return 1  # exec only returns by failing
 
 
-def _exec_loft_niri(ctx: Ctx, args, prefix: list[str], default: list[str]) -> None:
-    exe = shutil.which("loft-niri")
+def cmd_windows(ctx: Ctx, args) -> None:
+    """`loft windows …` = `loft-config windows …` (Settings → Window Rules):
+    translucent windows and per-app window rules. With --dev, the session's
+    state dir (load_dev_env set it)."""
+    exe = shutil.which("loft-config")
     if not exe:
-        raise Fail("loft-niri is not on PATH")
+        raise Fail("loft-config is not on PATH")
     rest = list(args.rest or [])
     if rest[:1] == ["--"]:
         rest = rest[1:]
-    os.execv(exe, [exe, "--state-dir", str(ctx.state_dir), *prefix, *(rest or default)])
-
-
-def cmd_windows(ctx: Ctx, args) -> None:
-    """`loft windows …` = `loft-niri windows …` (Settings → Window Rules):
-    translucent windows and per-app window rules. With --dev, the session's
-    state dir and niri config (load_dev_env set them)."""
-    _exec_loft_niri(ctx, args, ["windows"], ["list"])
-
-
-def cmd_niri(ctx: Ctx, args) -> None:
-    """`loft niri …` = `loft-niri …`: the niri settings Loft manages
-    (keys, show, set, unset, binds, outputs, render, reset, space …)."""
-    _exec_loft_niri(ctx, args, [], ["--help"])
+    os.execv(exe, [exe, "--state-dir", str(ctx.state_dir), "windows", *(rest or ["list"])])
 
 
 def cmd_qt_sync(ctx: Ctx, args) -> None:
@@ -1245,9 +1229,13 @@ def parser() -> argparse.ArgumentParser:
     )
     s.set_defaults(fn=cmd_apply)
 
+    s = sub.add_parser("refresh", help="render the active theme again after a Loft update; reload only what changed")
+    s.add_argument("-v", "--verbose", action="store_true", help="say what was rendered, what changed and which hooks ran")
+    s.set_defaults(fn=themecmds.cmd_refresh)
+
     s = sub.add_parser(
         "preview",
-        help="render a theme and show it in the shell only (current, niri, terminals, GTK unchanged)",
+        help="render a theme and show it in the shell only (current, terminals, GTK unchanged)",
         description="Renders THEME[@VARIANT] (with your customizations) into a cached composition, points "
         "<state>/preview at it and asks the shell to show it (`qs ipc call theme preview DIR`). "
         "`--stop` goes back to `current`. Prints the composition dir.",
@@ -1355,7 +1343,7 @@ def parser() -> argparse.ArgumentParser:
     def common(s, layout: bool = True) -> None:
         s.add_argument("--theme", help="theme name (default: the current theme)")
         if layout:
-            s.add_argument("--layout", metavar="JSON", help="{outputs, main, workspaces} inline, - or @file (default: ask niri)")
+            s.add_argument("--layout", metavar="JSON", help="{outputs, main, workspaces} inline, - or @file (default: ask KWin)")
 
     s = sub.add_parser("plan", help="what every display and workspace shows, with the auto picks")
     common(s)
@@ -1400,22 +1388,13 @@ def parser() -> argparse.ArgumentParser:
 
     s = top.add_parser(
         "windows",
-        help="translucent windows and per-app window rules (= loft-niri windows …)",
+        help="translucent windows and per-app window rules (= loft-config windows …)",
         description="glass [on|off|status|reset] [--focused F] [--unfocused F] [--blur on|off] · "
         "opaque [list|add|remove] [APP-ID] · rule APP-ID [FIELD=VALUE…] · reset [APP-ID] · list. "
         "Add --json before the subcommand for JSON (loft windows --json glass).",
     )
-    s.add_argument("rest", nargs=argparse.REMAINDER, help="loft-niri windows arguments")
+    s.add_argument("rest", nargs=argparse.REMAINDER, help="loft-config windows arguments")
     s.set_defaults(fn=cmd_windows)
-
-    s = top.add_parser(
-        "niri",
-        help="the niri settings Loft manages (= loft-niri …): keys, show, set, unset, binds, outputs",
-        description="Everything after `niri` goes to loft-niri (`loft niri --help`).",
-        add_help=False,
-    )
-    s.add_argument("rest", nargs=argparse.REMAINDER, help="loft-niri arguments")
-    s.set_defaults(fn=cmd_niri)
 
     s = top.add_parser("qt", help="Qt / KDE apps (Dolphin) in the Loft look (programs.loft.qt)")
     qsub = s.add_subparsers(dest="cmd", required=True)
@@ -1458,15 +1437,14 @@ def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["dev"]:
         return run_dev(argv[1:])
-    # `loft [--dev] windows|niri …`: everything after it goes to loft-niri
+    # `loft [--dev] windows …`: everything after it goes to loft-config
     # (argparse would claim its options, e.g. --json).
     w = 1 if argv[:1] == ["--dev"] else 0
-    forward = {"windows": cmd_windows, "niri": cmd_niri}.get(argv[w] if len(argv) > w else "")
-    if forward and (forward is cmd_niri or not {"-h", "--help"} & set(argv[w + 1 : w + 2])):
+    if len(argv) > w and argv[w] == "windows" and not {"-h", "--help"} & set(argv[w + 1 : w + 2]):
         try:
             if w:
                 load_dev_env()
-            forward(Ctx(bool(w)), argparse.Namespace(rest=argv[w + 1 :]))
+            cmd_windows(Ctx(bool(w)), argparse.Namespace(rest=argv[w + 1 :]))
         except Fail as e:
             print(f"loft: {e}", file=sys.stderr)
             return 1

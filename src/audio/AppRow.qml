@@ -56,7 +56,7 @@ ColumnLayout {
                     anchors.centerIn: parent
                     text: "󰝟"
                     size: 10
-                    color: Theme.bg
+                    color: Theme.menuOnSelection
                 }
             }
 
@@ -75,7 +75,7 @@ ColumnLayout {
             Text {
                 Layout.fillWidth: true
                 text: root.app.name
-                color: Theme.text
+                color: Theme.menuText
                 font.family: Theme.fontUi
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
@@ -93,7 +93,7 @@ ColumnLayout {
                     return [what, where].filter(t => t).join(" · ");
                 }
                 visible: text !== ""
-                color: Theme.subtext
+                color: Theme.menuSecondary
                 font.family: Theme.fontUi
                 font.pixelSize: 11
                 elide: Text.ElideRight
@@ -104,7 +104,7 @@ ColumnLayout {
         Icon {
             text: root.pinned ? "󰐃" : "󰤱"
             size: 14
-            color: root.pinned ? Theme.accent : Theme.subtext
+            color: root.pinned ? Theme.menuText : Theme.menuSecondary
             MouseArea {
                 anchors.fill: parent
                 anchors.margins: -6
@@ -119,7 +119,7 @@ ColumnLayout {
             Layout.preferredWidth: outRow.implicitWidth + 14
             Layout.preferredHeight: 24
             radius: 12
-            color: root.picking || root.target ? Theme.withAlpha(Theme.accent, 0.25) : outHover.containsMouse ? Theme.withAlpha(Theme.text, 0.14) : Theme.withAlpha(Theme.text, 0.08)
+            color: root.picking || root.target ? Theme.withAlpha(Theme.menuSelection, 0.25) : outHover.containsMouse ? GlassBackdrop.veil(0.14) : GlassBackdrop.veil(0.08)
 
             Row {
                 id: outRow
@@ -129,11 +129,12 @@ ColumnLayout {
                     text: Sound.outputIcon(root.output)
                     size: 12
                     anchors.verticalCenter: parent.verticalCenter
+                    color: Theme.menuText
                 }
                 Icon {
                     text: root.picking ? "󰅃" : "󰅀"
                     size: 10
-                    color: Theme.subtext
+                    color: Theme.menuSecondary
                     anchors.verticalCenter: parent.verticalCenter
                 }
             }
@@ -165,7 +166,7 @@ ColumnLayout {
             Layout.preferredWidth: 38
             horizontalAlignment: Text.AlignRight
             text: `${Math.round(root.volume * 100)}%`
-            color: root.volume > 1.001 ? Theme.warn : Theme.subtext
+            color: root.volume > 1.001 ? Theme.warn : Theme.menuSecondary
             font.family: Theme.fontUi
             font.pixelSize: 11
             font.features: {

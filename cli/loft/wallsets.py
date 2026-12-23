@@ -5,7 +5,7 @@ Every choice is per theme, in the shell's `overrides/shell.json`
 `loft wallpaper …`):
 
   wallpaper   one image for the theme (every display)
-  displays    {"<niri identity>": path}        a display's image
+  displays    {"<display identity>": path}        a display's image
   workspaces  {"<name>" | "<identity>#<idx>": path}   a workspace's image
   sameAll     {"<identity>": true}             "Use for all workspaces": the
                                                display's image everywhere on it
@@ -33,7 +33,7 @@ Settings → Displays names), `left` / `right` / `top` / `bottom` of it
 A display takes the first of its roles a set has.
 
 A set is {"name", "displays": {role: path}, "workspaces": {key: path}}:
-workspace keys are a niri workspace name, or `<role>#<idx>`. Packs ship sets
+workspace keys are a workspace (desktop) name, or `<role>#<idx>`. Packs ship sets
 in theme.json `wallpaperSets` (paths relative to the pack); the shell
 applies the pack's best-covering set on a multi-display layout while the
 theme has no explicit choices.
@@ -158,24 +158,14 @@ def workspaces_of(layout: dict, output: str) -> list[dict]:
     return sorted((w for w in layout.get("workspaces", []) if w.get("output") == output), key=lambda w: w["idx"])
 
 
-def layout_from_niri(niri_outputs: dict, niri_workspaces: list, main: str | None = None) -> dict:
-    """`niri msg -j outputs` + `niri msg -j workspaces` → a layout."""
+def layout_from_kwin(state: dict, main: str | None = None) -> dict:
+    """`loft-kwin state` → a layout: the displays, and KWin's desktops as
+    each display's workspaces."""
     outs = []
-    for name, o in sorted(niri_outputs.items()):
-        lg = o.get("logical")
-        if not lg:
-            continue  # disabled
-        outs.append(
-            {
-                "name": name,
-                "identity": f"{o.get('make')} {o.get('model')} {o.get('serial') or 'Unknown'}",
-                "x": lg["x"],
-                "y": lg["y"],
-                "width": lg["width"],
-                "height": lg["height"],
-            }
-        )
-    wss = [{"output": w.get("output"), "idx": w["idx"], "name": w.get("name") or ""} for w in niri_workspaces]
+    for o in sorted(state.get("outputs", []), key=lambda o: o["name"]):
+        x, y, w, h = o.get("geometry") or [0, 0, 0, 0]
+        outs.append({"name": o["name"], "identity": o.get("identity") or o["name"], "x": x, "y": y, "width": w, "height": h})
+    wss = [{"output": w.get("output"), "idx": w["idx"], "name": w.get("name") or ""} for w in state.get("workspaces", [])]
     return {"outputs": outs, "main": main or "", "workspaces": wss}
 
 

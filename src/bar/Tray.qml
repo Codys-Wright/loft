@@ -44,8 +44,8 @@ Row {
                 onClicked: mouse => {
                     if (mouse.button === Qt.RightButton || item.modelData.onlyMenu) {
                         if (item.modelData.hasMenu) {
-                            const p = item.mapToItem(null, 0, item.height + 6);
-                            item.modelData.display(root.window, p.x, p.y);
+                            const p = item.mapToItem(null, 0, item.height);
+                            TrayMenu.toggle(root.window.screen.name, item.modelData, p.x, p.y);
                         }
                     } else {
                         item.modelData.activate();

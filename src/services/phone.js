@@ -433,8 +433,7 @@ function statusLine(state, socketUp, bluez) {
     case "linking":
         return "Connecting…";
     }
-    const b = batteryPercent(state, bluez);
-    return b >= 0 ? `${b}%` : "Connected";
+    return batteryText(batteryInfo(state, bluez)) || "Connected";
 }
 
 // The sentence tetherd wrote for display about what is (not) working.

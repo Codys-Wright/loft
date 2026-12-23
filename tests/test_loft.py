@@ -22,6 +22,7 @@ from pathlib import Path
 from loft import color, hooks
 from loft.cli import main
 from loft.pack import Pack, PackError, derive_ansi
+from loft.render import look
 
 ROOT = Path(__file__).resolve().parent.parent
 THEMES = ROOT / "themes"
@@ -75,6 +76,10 @@ class Color(unittest.TestCase):
 class Render(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
+        # Rendering applies the user's appearance.json: not the developer's own.
+        state = unittest.mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(self.tmp / "state")})
+        state.start()
+        self.addCleanup(state.stop)
 
     def tearDown(self):
         shutil.rmtree(self.tmp)
@@ -88,10 +93,6 @@ class Render(unittest.TestCase):
         self.assertEqual(theme["glass"]["terminalOpacity"], 1.0)  # no blur → opaque
         self.assertEqual(theme["wallpaper"]["image"], "wallpaper.png")
         self.assertTrue((self.tmp / "wallpaper.png").is_file())
-        niri = (self.tmp / "niri.kdl").read_text()
-        self.assertIn("\n    off\n", niri)
-        self.assertIn("xray false", niri)
-        self.assertIn("geometry-corner-radius 0", niri)
         kitty = (self.tmp / "kitty.conf").read_text()
         self.assertIn("font_family JetBrains Mono", kitty)
         self.assertIn("background_blur 0", kitty)
@@ -102,8 +103,6 @@ class Render(unittest.TestCase):
         rc, _, err = loft("theme", "render", str(THEMES / "tokyonight"), str(self.tmp))
         self.assertEqual(rc, 0, err)
         self.assertNotIn("font_family", (self.tmp / "kitty.conf").read_text())
-        self.assertIn("\n    on\n", (self.tmp / "niri.kdl").read_text())
-        self.assertNotIn("xray false", (self.tmp / "niri.kdl").read_text())
 
     def test_golden_gate_tokens(self):
         # A pack without the newer tokens gets their defaults; the legacy
@@ -111,12 +110,12 @@ class Render(unittest.TestCase):
         rc, _, err = loft("theme", "render", str(FIXTURE), str(self.tmp / "legacy"))
         self.assertEqual(rc, 0, err)
         theme = json.loads((self.tmp / "legacy" / "theme.json").read_text())
-        self.assertEqual(theme["shape"], {"windowRadius": 0, "panelRadius": 18, "controlRadius": 8, "focus": "both"})
+        self.assertEqual(theme["shape"], {"windowRadius": 0, "panelRadius": 18, "controlRadius": 8, "focus": "both", "menu": look.MENU})
         self.assertEqual(theme["radii"], {"window": 0})
         self.assertEqual(theme["bar"], {"adaptiveText": True, "background": False})
         self.assertEqual(theme["glass"]["edgeDarken"], 0.18)  # light polarity
         self.assertEqual(theme["glass"]["specular"], 0.75)
-        # shape.windowRadius wins over radii.window, and reaches niri + GTK.
+        # shape.windowRadius wins over radii.window, and reaches GTK.
         pack = self.tmp / "shaped"
         copy_pack(FIXTURE, pack)
         t = json.loads((pack / "theme.json").read_text())
@@ -130,9 +129,6 @@ class Render(unittest.TestCase):
         self.assertEqual(theme["shape"]["windowRadius"], 10)
         self.assertEqual(theme["radii"]["window"], 10)
         self.assertEqual(theme["bar"], {"adaptiveText": True, "background": True})
-        niri = (self.tmp / "out" / "niri.kdl").read_text()
-        self.assertIn("geometry-corner-radius 10", niri)
-        self.assertIn('inactive-color "#00000033"', niri)  # 0x80 * 0.4
         self.assertIn("border-radius: 10px", (self.tmp / "out" / "gtk.css").read_text())
 
     def test_basic_check_new_tokens(self):
@@ -213,7 +209,7 @@ class Manager(unittest.TestCase):
         self.assertTrue(cur.is_symlink())
         first = cur.resolve()
         self.assertEqual(first.parent, (self.state / "rendered" / "compositions").resolve())
-        self.assertTrue((cur / "niri.kdl").is_file())
+        self.assertTrue((cur / "gtk.css").is_file())
         self.assertEqual(loft("theme", "current")[1].strip(), "tokyonight")
 
         # Unchanged pack → cached render, same dir.
@@ -287,7 +283,7 @@ class Manager(unittest.TestCase):
 class Hooks(unittest.TestCase):
     def test_selection(self):
         self.assertEqual(hooks.selected(None, dev=False), [*hooks.ALL, "greeter"])
-        self.assertEqual(hooks.selected(None, dev=True), ["shell", "niri", "wallpapers", "kitty", "ghostty"])
+        self.assertEqual(hooks.selected(None, dev=True), ["shell", "wallpapers", "kitty", "ghostty"])
         self.assertEqual(hooks.selected("none", dev=False), [])
         self.assertEqual(hooks.selected("kitty,gtk", dev=True), ["kitty", "gtk"])
         with self.assertRaises(ValueError):

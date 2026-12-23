@@ -30,7 +30,7 @@ Singleton {
         { id: "controlcenter", label: "Control Center", icon: "󰒓", group: "Desktop", description: "Network, Bluetooth, toggles, now playing, volume, calendar" },
         { id: "osd", label: "Volume display", icon: "󰄧", group: "Sound", description: "Volume, brightness and sound changes: in the Dynamic Island, or a pill above the Dock" },
         { id: "launchpad", label: "Launchpad", icon: "󰀻", group: "Windows", description: "Every installed app in a grid: the dock's second icon, ⌘⇧A or the Launchpad key; type to search" },
-        { id: "switcher", label: "App switcher", icon: "󰕰", group: "Windows", description: "⌘Tab: one icon per running app, let go of ⌘ to switch (⌥Tab and ⌘` stay niri's window previews)" },
+        { id: "switcher", label: "App switcher", icon: "󰕰", group: "Windows", description: "⌘Tab: one icon per running app, let go of ⌘ to switch (⌥Tab stays KWin's window switcher)" },
         { id: "wallpaperPicker", label: "Wallpaper picker", icon: "󰸉", group: "Desktop", description: "Browse and apply wallpapers" },
         { id: "desktopMenu", label: "Desktop menu", icon: "󰍝", group: "Desktop", page: "DesktopMenuPage.qml", description: "Right-click the wallpaper: wallpaper, theme, appearance, displays, screenshot, terminal, lock, settings" },
         { id: "lock", label: "Lock screen", icon: "󰌾", group: "Desktop", core: true, description: "Session lock with the theme's design" },
@@ -53,7 +53,7 @@ Singleton {
         { id: "camera", label: "Camera mirror", icon: "󰄀", group: "Capture", description: "A floating round camera preview + an island page" },
         { id: "keepAwake", label: "Keep Awake", icon: "󰅶", group: "Display", page: "EverydayPage.qml", description: "Keep the screen on for a while, or while an app is open, on power or with a display connected" },
         { id: "cleaningMode", label: "Cleaning Mode", icon: "󰃢", group: "Everyday", page: "EverydayPage.qml", description: "Lock keyboard and mouse while you wipe them; hold Esc to leave" },
-        { id: "arrange", label: "Arrange windows", icon: "󰕴", group: "Windows", page: "EverydayPage.qml", description: "Halves, thirds, column widths and more from the app menu, the dock or ⌘⌃A" },
+        { id: "arrange", label: "Arrange windows", icon: "󰕴", group: "Windows", page: "EverydayPage.qml", description: "Halves, thirds, quarters and more from the app menu, the dock or ⌘⌃A" },
         { id: "quitOnClose", label: "Quit on close", icon: "󰗼", group: "Windows", page: "EverydayPage.qml", description: "Quit chosen apps when their last window closes" },
         { id: "quitProtection", label: "Quit protection", icon: "󰌾", group: "Windows", page: "EverydayPage.qml", description: "Hold ⌘Q to quit chosen apps, so a slip doesn't close them" },
         // Utilities window (src/utilities/): one page per module.

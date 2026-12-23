@@ -21,8 +21,6 @@ recording zooms.
            starting|running|stopping|stopped, "reason"} reports it.
   stitch   stitch PPM frames into one tall (--axis x: wide) PNG (batch, for
            scripts/tests)
-  panorama one image of a whole niri workspace strip (loft.panorama): every
-           column side by side, wider than the display
   zoom auto    find where the action is in a recording — pointer movement,
                clicks that change the UI, typing — and propose zoom segments
   zoom render  export a recording with zoom segments (and an optional trim)
@@ -34,7 +32,7 @@ recording zooms.
            concatenated (stream copy; re-encoded to the first part's size
            when a part's differs, e.g. a window recorded at another size)
 
-Why zooms come from the video: niri 26.04's IPC doesn't report the pointer,
+Why zooms come from the video: KWin doesn't tell clients about the pointer,
 and Wayland only tells a client where the pointer is while it is over that
 client's own surfaces. Reading /dev/input would mean listening to raw input
 devices, and probing with an invisible overlay would swallow clicks. The
@@ -152,8 +150,6 @@ def pointer_command(at: tuple[int, int], restore: tuple[float, float] | None, in
         # Spelled out: the socket this session's shell is connected to.
         display = os.path.join(os.environ["XDG_RUNTIME_DIR"], display)
     cmd = [exe, "scroll", "--display", display, "--at", f"{at[0]},{at[1]}", "--interval-ms", str(interval_ms), "--timeout", str(int(AUTO_TIMEOUT) + 10)]
-    if os.environ.get("NIRI_SOCKET"):
-        cmd += ["--niri-socket", os.environ["NIRI_SOCKET"]]
     if axis == "x":
         cmd += ["--axis", "horizontal"]
     if restore is not None:
@@ -830,10 +826,6 @@ def add_parser(top) -> None:
     s.add_argument("-o", "--out", required=True)
     s.add_argument("--axis", choices=("y", "x", "auto"), default="y")
     s.set_defaults(fn=lambda ctx, a: print(json.dumps(stitch.stitch_files(a.frames, a.out, axis=a.axis))))
-
-    from . import panorama
-
-    panorama.add_parser(sub)
 
     z = sub.add_parser("zoom", help="recording zooms: find (auto) and export (render)")
     zs = z.add_subparsers(dest="zcmd", required=True)

@@ -30,8 +30,8 @@ ColumnLayout {
 
         Layout.fillWidth: true
         implicitHeight: 30
-        radius: 9
-        color: hover.containsMouse ? Theme.withAlpha(Theme.text, 0.10) : "transparent"
+        radius: Theme.menuRowRadius
+        color: hover.containsMouse ? GlassBackdrop.veil(0.10) : "transparent"
 
         RowLayout {
             anchors {
@@ -45,20 +45,20 @@ ColumnLayout {
                 Layout.preferredWidth: 22
                 Layout.preferredHeight: 22
                 radius: 11
-                color: entry.checked ? Theme.accent : Theme.withAlpha(Theme.text, 0.12)
+                color: entry.checked ? Theme.menuSelection : GlassBackdrop.veil(0.12)
 
                 Icon {
                     anchors.centerIn: parent
                     text: entry.glyph
                     size: 12
-                    color: entry.checked ? Theme.bg : Theme.text
+                    color: entry.checked ? Theme.menuOnSelection : Theme.menuText
                 }
             }
 
             Text {
                 Layout.fillWidth: true
                 text: entry.text
-                color: Theme.text
+                color: Theme.menuText
                 font.family: Theme.fontUi
                 font.pixelSize: 12
                 font.weight: entry.checked ? Font.DemiBold : Font.Normal
@@ -69,7 +69,7 @@ ColumnLayout {
                 visible: entry.checked
                 text: "󰄬"
                 size: 12
-                color: Theme.accent
+                color: Theme.menuText
             }
         }
 
@@ -108,7 +108,7 @@ ColumnLayout {
                 Layout.topMargin: row.index === 0 ? 0 : 6
                 Layout.leftMargin: 8
                 text: "Routing"
-                color: Theme.subtext
+                color: Theme.menuSecondary
                 font.family: Theme.fontUi
                 font.pixelSize: 11
             }

@@ -2,58 +2,45 @@
 # installed one. Packaged by nix/packages.nix (writeShellApplication: bash,
 # `set -euo pipefail`, shellcheck); @NAME@ placeholders are substituted there.
 #
-#   loft-live [start] [--niri] [CHECKOUT]   take over: the installed shell and
-#                                          launcher stop, the checkout's run
-#                                          on this niri (or Plasma session)
-#                                          with hot reload
-#   loft-live stop [--niri]                hand back to the installed Loft
+#   loft-live [start] [CHECKOUT]   take over: the installed shell and launcher
+#                                  stop, the checkout's run on this Plasma
+#                                  session with hot reload
+#   loft-live stop                 hand back to the installed Loft
 #   loft-live status
 #
-# Unlike `loft-dev` (a nested niri with its own state), this is the desktop
-# you work in: the same niri, state, settings, theme and windows. While it
+# Unlike `loft-dev` (a nested KWin with its own state), this is the desktop
+# you work in: the same KWin, state, settings, theme and windows. While it
 # runs, $XDG_RUNTIME_DIR/loft-live/active exists; the installed loft-shell /
 # loft-launcher units don't start while it does (ConditionPathExists in
 # programs.loft), so a home-manager switch or a crash restart can't bring them
 # back underneath. The live shell's unit removes it when it stops (also when
 # the session ends), so a reboot or a new login is always the installed Loft.
 #
-# What hot-reloads: QML (src/), the checkout's niri fragments (shell binds,
-# title-bar.kdl, workspace-wallpapers.kdl — through the optional include
-# of <state>/dev/niri.kdl in loft/niri.kdl), themes/templates (`loft` is the
-# checkout's CLI for the shell), launcher theme. The compositor itself can't
-# be swapped under a running session: --niri builds the checkout's niri-loft
-# into <state>/dev/niri, which the session's niri (package niri-loft-live)
-# runs from the next login on; `stop --niri` removes it again.
+# What hot-reloads: QML (src/), themes/templates (`loft` is the checkout's CLI
+# for the shell), launcher theme. The compositor stays the installed one.
 #
-# In a Plasma session that runs Loft (the "Loft" login entry; detected by
-# XDG_CURRENT_DESKTOP=…KDE… or `loft-plasma check loft`), the installed units
-# are loft-plasma-shell / loft-plasma-launcher (they carry the same
-# ConditionPathExists on the marker), and there are no niri fragments: the
-# QML, themes and launcher are what goes live. `stop` hands back to them.
+# The installed units are loft-plasma-shell / loft-plasma-launcher.
 #
-# Inside a `loft-dev --compositor kwin` session, loft-live takes the Plasma
-# path against that session: its units are named …-NAME and bound to the
+# Inside a `loft-dev` session, loft-live runs against that session: its units are named …-NAME and bound to the
 # session's unit, its marker lives in the session's runtime dir, and nothing
-# on the real desktop is touched. That is how its Plasma path is tested.
+# on the real desktop is touched. That is how it is tested.
 
 usage() {
   cat >&2 <<'EOF'
-usage: loft-live [start] [--niri] [CHECKOUT]
-       loft-live stop [--niri]
+usage: loft-live [start] [CHECKOUT]
+       loft-live stop
        loft-live status
 EOF
   exit 2
 }
 
 action=start
-niri=0
 root=""
 case "${1:-}" in
   start | stop | status) action="$1"; shift ;;
 esac
 while [ $# -gt 0 ]; do
   case "$1" in
-    --niri) niri=1; shift ;;
     -h | --help) usage ;;
     -*) echo "loft-live: unknown option $1" >&2; usage ;;
     *) root="$1"; shift ;;
@@ -63,19 +50,18 @@ done
 rt="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 live="$rt/loft-live"
 state="${LOFT_LIVE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/loft}"
-dev="$state/dev"
 
 say() { echo "loft-live: $*"; }
 env_get() { sed -n "s/^$1=//p" "$live/active" 2>/dev/null | head -n1; }
 is_active() { [ -f "$live/active" ]; }
 
-# Which desktop: niri, or a Plasma session (Loft's shell in Plasma). A run
-# that is active keeps the desktop it started on (`stop` from a TTY).
 # Inside a loft-dev KDE session: that session (test mode, see above).
 dev_session=""
 dev_unit=""
 if [ -n "${LOFT_SESSION:-}" ]; then
-  senv="${LOFT_DEV_HOST_RUNTIME:-/run/user/$(id -u)}/loft-dev-$LOFT_SESSION/session.env"
+  senv="${LOFT_DEV_HOST_RUNTIME:-/run/user/$(id -u)}/loft-dev"
+  [ "$LOFT_SESSION" = dev ] || senv="$senv-$LOFT_SESSION" # as loft-dev's session_dir
+  senv="$senv/session.env"
   if [ "$(sed -n 's/^LOFT_DEV_COMPOSITOR=//p' "$senv" 2>/dev/null)" = kwin ]; then
     dev_session="$LOFT_SESSION"
     dev_unit="$(sed -n 's/^LOFT_DEV_UNIT=//p' "$senv")"
@@ -88,48 +74,15 @@ mgr_rt="$rt"
 sctl() { XDG_RUNTIME_DIR="$mgr_rt" systemctl "$@"; }
 srun() { XDG_RUNTIME_DIR="$mgr_rt" systemd-run "$@"; }
 is_kde() { case ":${XDG_CURRENT_DESKTOP:-}:" in *:KDE:*) return 0 ;; esac; return 1; }
-desktop="$(env_get DESKTOP || true)"
-if [ -z "$desktop" ]; then
-  if [ -n "$dev_session" ]; then
-    desktop=plasma
-  elif [ -n "${NIRI_SOCKET:-}" ] && niri msg version >/dev/null 2>&1; then
-    desktop=niri
-  elif is_kde || { command -v loft-plasma >/dev/null && loft-plasma check loft; }; then
-    desktop=plasma
-  else
-    desktop=niri
-  fi
-fi
 if [ -n "$dev_session" ]; then
   # Test mode: never the real desktop's units; state is the session's.
   installed_units=()
   state="${LOFT_STATE_DIR:-$state}"
-  dev="$state/dev"
-elif [ "$desktop" = plasma ]; then
-  installed_units=(loft-plasma-shell.service loft-plasma-launcher.service)
 else
-  installed_units=(loft-shell.service loft-launcher.service)
+  installed_units=(loft-plasma-shell.service loft-plasma-launcher.service)
 fi
 sfx="${dev_session:+-$dev_session}"
 live_units=("loft-live-shell$sfx.service" "loft-live-launcher$sfx.service")
-
-# The running compositor's features, from its version string ("…, loft:
-# workspace-layers, title-bar"). Builds from before the title bar say
-# "traffic-lights" and reject title-bar.kdl.
-# The compositor's line only: the CLI on PATH (this package's niri-loft) can
-# be newer than the running niri, and its line made a niri without the
-# title bar include title-bar.kdl and reject the whole config.
-niri_has() { niri msg version 2>/dev/null | grep "^Compositor" | grep -q "loft:.*$1"; }
-
-build_niri() {
-  [ -n "$root" ] || root="$(env_get CHECKOUT)"
-  root="$(realpath "${root:-$PWD}")"
-  mkdir -p "$dev"
-  say "building niri-loft from $root (niri's tests run too) …"
-  nix build "$root#niri-loft" --out-link "$dev/niri"
-  say "next login runs $(readlink -f "$dev/niri")/bin/niri, if the session's niri is the"
-  say "niri-loft-live package (programs.niri.package); \`loft-live stop --niri\` goes back"
-}
 
 status() {
   if is_active; then
@@ -140,25 +93,15 @@ status() {
   for u in "${installed_units[@]}" "${live_units[@]}"; do
     printf '  %-28s %s\n' "$u" "$(sctl --user is-active "$u" 2>/dev/null || true)"
   done
-  [ "$desktop" = niri ] || { say "desktop: Plasma${dev_session:+ (loft-dev session $dev_session)}"; return 0; }
-  if [ -L "$dev/niri" ]; then
-    say "next login's niri: $(readlink -f "$dev/niri")"
-  fi
-  say "running niri: $(niri msg version 2>/dev/null | head -n1 | sed 's/^Compositor version: *//')"
+  [ -z "$dev_session" ] || say "in the loft-dev session $dev_session"
 }
 
 stop() {
-  if [ "$niri" = 1 ]; then
-    rm -f "$dev/niri"
-    say "next login runs the installed niri again"
-  fi
   if ! is_active; then
-    [ "$niri" = 1 ] || say "not active"
+    say "not active"
     return 0
   fi
   sctl --user stop "${live_units[@]}" 2>/dev/null || true
-  # niri drops the checkout's fragments (the include is optional).
-  [ "$desktop" != niri ] || rm -f "$dev/niri.kdl"
   rm -f "$live/active"
   # The installed CLI renders the theme with its own templates again.
   theme="$(LOFT_STATE_DIR="$state" loft theme current 2>/dev/null || true)"
@@ -176,29 +119,24 @@ stop() {
 }
 
 start() {
-  if [ "$desktop" = niri ] && { [ -z "${NIRI_SOCKET:-}" ] || ! niri msg version >/dev/null 2>&1; }; then
-    echo "loft-live: needs the real niri session (NIRI_SOCKET) or a Plasma session running Loft; for a window, use loft-dev" >&2
+  if [ -z "$dev_session" ] && ! is_kde && ! { command -v loft-plasma >/dev/null && loft-plasma check loft; }; then
+    echo "loft-live: needs a Plasma session running Loft; for a window, use loft-dev" >&2
     exit 1
   fi
   if [ -n "${LOFT_SESSION:-}" ] && [ -z "$dev_session" ]; then
     echo "loft-live: inside the loft-dev session $LOFT_SESSION; run it from the real desktop" >&2
     exit 1
   fi
-  if [ "$desktop" = plasma ] && [ -z "$dev_session" ] && command -v loft-plasma >/dev/null && ! loft-plasma check loft; then
+  if [ -z "$dev_session" ] && command -v loft-plasma >/dev/null && ! loft-plasma check loft; then
     say "warning: this Plasma session runs plasmashell, not Loft (\`loft-plasma use loft\` switches);"
     say "the checkout's shell runs next to it"
   fi
   root="$(realpath "${root:-$PWD}")"
-  if [ ! -f "$root/src/shell.qml" ] || [ ! -f "$root/niri/shell-binds.kdl.in" ]; then
+  if [ ! -f "$root/src/shell.qml" ]; then
     echo "loft-live: $root is not a Loft checkout (pass its path, or run from inside it)" >&2
     exit 1
   fi
-  if [ "$desktop" = niri ] && ! grep -qF "$dev/niri.kdl" "${XDG_CONFIG_HOME:-$HOME/.config}/loft/niri.kdl" 2>/dev/null; then
-    say "warning: loft/niri.kdl doesn't include $dev/niri.kdl (programs.loft from before"
-    say "loft-live): the checkout's QML runs, but its niri fragments and binds don't"
-  fi
-
-  mkdir -p "$live" "$dev"
+  mkdir -p "$live"
   chmod 700 "$live"
 
   # The installed shell's environment (state dir, library, icon theme, …),
@@ -225,8 +163,7 @@ start() {
     "LOFT_THEME_PATH=${XDG_DATA_HOME:-$HOME/.local/share}/loft/themes:$root/themes"
     "LOFT_SHELL_PATH=$root/src"
     "LOFT_SHELL_SRC=$root/src"
-    # The active theme, as the installed loft-shell wrapper sets it (niri's
-    # session environment happened to carry it; Plasma's doesn't).
+    # The active theme, as the installed loft-shell wrapper sets it.
     "LOFT_THEME_FILE=${LOFT_THEME_FILE:-$state/current/theme.json}"
   )
 
@@ -235,7 +172,7 @@ start() {
   sctl --user stop "${live_units[@]}" 2>/dev/null || true
   sctl --user reset-failed "${live_units[@]}" 2>/dev/null || true
   {
-    printf 'CHECKOUT=%s\nSTARTED=%s\nDESKTOP=%s\n' "$root" "$(date -Iseconds)" "$desktop"
+    printf 'CHECKOUT=%s\nSTARTED=%s\n' "$root" "$(date -Iseconds)"
   } > "$live/active"
   [ ${#installed_units[@]} -eq 0 ] || sctl --user stop "${installed_units[@]}" 2>/dev/null || true
 
@@ -247,32 +184,6 @@ start() {
       || say "warning: rendering the theme with the checkout's templates failed"
   fi
 
-  # The checkout's niri fragments, after the installed ones (later wins).
-  # quickshell by absolute path: niri spawns with its own PATH, which
-  # doesn't have it (a bare name made every shell keybind do nothing).
-  # (Plasma: none; KWin's side is loft-kwin's, at runtime.)
-  if [ "$desktop" = niri ]; then
-    qs="$(command -v quickshell)"
-    sed "s|@IPC@|\"$qs\" \"ipc\" \"--path\" \"$root/src\" \"call\"|g" \
-      "$root/niri/shell-binds.kdl.in" > "$live/shell-binds.kdl"
-    {
-      echo "// loft-live: $root over the installed Loft. Removed by \`loft-live stop\`."
-      echo "include \"$live/shell-binds.kdl\""
-      if niri_has workspace-layers && [ -f "$root/niri/workspace-wallpapers.kdl" ]; then
-        echo "include \"$root/niri/workspace-wallpapers.kdl\""
-      fi
-      if niri_has title-bar && [ -f "$root/niri/title-bar.kdl" ]; then
-        echo "include \"$root/niri/title-bar.kdl\""
-        # The theme's bar colors over the checkout's fallback.
-        echo "include optional=true \"$state/current/niri-loft.kdl\""
-      fi
-      [ -f "$root/niri/dev-local.kdl" ] && echo "include \"$root/niri/dev-local.kdl\""
-    } > "$dev/niri.kdl"
-    if [ -f "$root/niri/title-bar.kdl" ] && ! niri_has title-bar; then
-      say "the running niri has no title bar; \`loft-live --niri\` builds one for the next login"
-    fi
-  fi
-
   setenv=()
   for e in "${unit_env[@]}" "${loft_env[@]}" "PATH=$path" "QS_DISABLE_CRASH_HANDLER=1" \
     "LOFT_UI_FONT=@UI_FONT@" "LOFT_ICON_FONT=@ICON_FONT@" \
@@ -280,20 +191,15 @@ start() {
     "QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi" "LOFT_QT_VAAPI_ZERO_COPY=1" "NVD_MAX_DETACHED_BACKING_IMAGES=0"; do
     setenv+=("--setenv=$e")
   done
-  for e in WAYLAND_DISPLAY NIRI_SOCKET DISPLAY XDG_CURRENT_DESKTOP; do
+  for e in WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP; do
     [ -n "${!e:-}" ] && setenv+=("--setenv=$e=${!e}")
   done
-  # Plasma: the session's own bus, runtime dir and XDG dirs (the same as the
-  # user manager's in a real session; a loft-dev session's own in one).
-  if [ "$desktop" = plasma ]; then
-    # The user manager can still hold a niri login's NIRI_SOCKET (lingering):
-    # the shell would drive that niri instead of KWin.
-    setenv+=(-p UnsetEnvironment=NIRI_SOCKET)
-    for e in DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME \
-      XDG_STATE_HOME XDG_SESSION_TYPE KDE_FULL_SESSION KDE_SESSION_VERSION LOFT_SESSION LOFT_DEV_HOST_RUNTIME; do
-      [ -n "${!e:-}" ] && setenv+=("--setenv=$e=${!e}")
-    done
-  fi
+  # The session's own bus, runtime dir and XDG dirs (the same as the user
+  # manager's in a real session; a loft-dev session's own in one).
+  for e in DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME \
+    XDG_STATE_HOME XDG_SESSION_TYPE KDE_FULL_SESSION KDE_SESSION_VERSION LOFT_SESSION LOFT_DEV_HOST_RUNTIME; do
+    [ -n "${!e:-}" ] && setenv+=("--setenv=$e=${!e}")
+  done
 
   common=(--user --collect --quiet -p Restart=on-failure -p RestartSec=2)
   if [ -n "$dev_unit" ]; then
@@ -322,11 +228,5 @@ start() {
 case "$action" in
   status) status ;;
   stop) stop ;;
-  start)
-    if [ "$niri" = 1 ] && [ "$desktop" != niri ]; then
-      echo "loft-live: --niri is for niri sessions" >&2; exit 2
-    fi
-    if [ "$niri" = 1 ]; then build_niri; fi
-    start
-    ;;
+  start) start ;;
 esac

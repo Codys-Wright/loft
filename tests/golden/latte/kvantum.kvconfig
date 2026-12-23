@@ -2,10 +2,8 @@
 # Linked to ~/.config/Kvantum/Loft/Loft.kvconfig by the `qt` hook and used
 # by the apps ~/.config/loft/qt.json lists (kvantum.kvconfig [Applications]),
 # or by every Qt app in global mode (qtglobal.py).
-# Glass: windows are translucent (the `window` element). niri blurs behind
-# them by window rule (templates/render/niri.kdl); under KWin, Kvantum asks
-# for KWin's blur itself (`blurring`, KWindowEffects: a no-op on niri, which
-# has no org_kde_kwin_blur). Menus are the shell's glass (look.menu), which
+# Glass: windows are translucent (the `window` element). Kvantum asks for
+# KWin's blur behind them itself (`blurring`, KWindowEffects). Menus are the shell's glass (look.menu), which
 # Kvantum asks KWin to blur too (`popup_blurring`); dense enough unblurred.
 # Their shadow (`menu_shadow_depth`) also makes the menu translucent, so its
 # corners are round. Tooltips stay opaque.
@@ -29,8 +27,10 @@ reduce_menu_opacity=0
 blurring=true
 popup_blurring=true
 shadowless_popup=false
-menu_shadow_depth=8
-menu_separator_height=9
+menu_shadow_depth=22
+menu_separator_height=11
+remove_extra_frames=true
+spread_menuitems=true
 menu_blur_radius=10
 tooltip_shadow_depth=0
 opaque=kaffeine,kmplayer,subtitlecomposer,kdenlive,vlc,smplayer,smplayer2,avidemux,kamoso,QtCreator,VirtualBox,VirtualBoxVM,dragon,digikam,lyx,haruna,mpv
@@ -40,7 +40,7 @@ no_inactiveness=false
 no_window_pattern=true
 dark_titlebar=false
 splitter_width=1
-scroll_width=10
+scroll_width=8
 scroll_min_extent=36
 scroll_arrows=false
 scrollbar_in_view=true
@@ -63,15 +63,15 @@ toolbar_icon_size=16
 toolbar_interior_spacing=2
 toolbar_item_spacing=2
 toolbar_separator_thickness=1
-layout_spacing=6
-layout_margin=8
+layout_spacing=8
+layout_margin=12
 submenu_overlap=0
 submenu_delay=200
 tooltip_delay=-1
-spin_button_width=16
+spin_button_width=18
 inline_spin_indicators=true
 vertical_spin_indicators=false
-combo_as_lineedit=false
+combo_as_lineedit=true
 combo_menu=true
 combo_focus_rect=false
 hide_combo_checkboxes=true
@@ -84,34 +84,34 @@ scrollable_menu=true
 drag_from_buttons=false
 
 [GeneralColors]
-window.color=#eff1f5
-inactive.window.color=#eff1f5
-base.color=#ebedf2
-inactive.base.color=#ebedf2
-alt.base.color=#e8ebf0
-inactive.alt.base.color=#e8ebf0
-button.color=#fbfcfc
-light.color=#bcc0cc
-mid.light.color=#e6e9ef
-dark.color=#eff1f5
-mid.color=#e6e9ef
+window.color=#f3f3f3
+inactive.window.color=#f3f3f3
+base.color=#ffffff
+inactive.base.color=#ffffff
+alt.base.color=#ffffff
+inactive.alt.base.color=#ffffff
+button.color=#ffffff
+light.color=#dcdcdc
+mid.light.color=#fbfbfb
+dark.color=#f3f3f3
+mid.color=#fbfbfb
 shadow.color=#000000
-highlight.color=#aec4f3
-inactive.highlight.color=#aec4f3
-tooltip.base.color=#f9f9fb
-text.color=#4c4f69
-inactive.text.color=#4c4f69
-window.text.color=#4c4f69
-inactive.window.text.color=#6c6f85
-button.text.color=#4c4f69
-disabled.text.color=#a7aab7
-tooltip.text.color=#4c4f69
-highlight.text.color=#4c4f69
-inactive.highlight.text.color=#4c4f69
+highlight.color=#1e66f5
+inactive.highlight.color=#dcdcdc
+tooltip.base.color=#fbfbfb
+text.color=#1a1a1a
+inactive.text.color=#1a1a1a
+window.text.color=#1a1a1a
+inactive.window.text.color=#333333
+button.text.color=#1a1a1a
+disabled.text.color=#8f8f8f
+tooltip.text.color=#1a1a1a
+highlight.text.color=#ffffff
+inactive.highlight.text.color=#1a1a1a
 link.color=#1e66f5
 link.visited.color=#8839ef
-progress.indicator.text.color=#4c4f69
-placeholder.text.color=#6c6f85
+progress.indicator.text.color=#1a1a1a
+placeholder.text.color=#333333
 
 [Hacks]
 transparent_dolphin_view=false
@@ -142,25 +142,25 @@ blur_only_active_window=false
 [PanelButtonCommand]
 frame=true
 frame.element=button
-frame.top=8
-frame.bottom=8
-frame.left=8
-frame.right=8
-frame.expansion=0
+frame.top=6
+frame.bottom=6
+frame.left=6
+frame.right=6
+frame.expansion=44
 interior=true
 interior.element=button
 indicator.size=10
 indicator.element=arrow
-text.normal.color=#4c4f69
-text.focus.color=#4c4f69
-text.press.color=#4c4f69
-text.toggle.color=#4c4f69
-text.disabled.color=#a7aab7
+text.normal.color=#1a1a1a
+text.focus.color=#1a1a1a
+text.press.color=#1a1a1a
+text.toggle.color=#1a1a1a
+text.disabled.color=#8f8f8f
 text.shadow=false
-text.margin.top=2
-text.margin.bottom=2
-text.margin.left=8
-text.margin.right=8
+text.margin.top=1
+text.margin.bottom=1
+text.margin.left=10
+text.margin.right=10
 text.iconspacing=6
 min_width=+0.3font
 min_height=+0.3font
@@ -171,11 +171,11 @@ frame.element=tbutton
 interior.element=tbutton
 text.margin.left=4
 text.margin.right=4
-text.normal.color=#4c4f69
-text.focus.color=#4c4f69
-text.press.color=#4c4f69
-text.toggle.color=#4c4f69
-text.normal.inactive.color=#6c6f85
+text.normal.color=#1a1a1a
+text.focus.color=#1a1a1a
+text.press.color=#1a1a1a
+text.toggle.color=#1a1a1a
+text.normal.inactive.color=#333333
 
 [ToolbarButton]
 inherits=PanelButtonTool
@@ -186,8 +186,8 @@ frame=false
 interior=false
 indicator.element=arrow
 indicator.size=8
-text.normal.color=#4c4f69
-text.focus.color=#4c4f69
+text.normal.color=#1a1a1a
+text.focus.color=#1a1a1a
 
 [Dock]
 inherits=PanelButtonCommand
@@ -198,8 +198,8 @@ interior=false
 inherits=PanelButtonCommand
 frame=false
 interior=false
-text.normal.color=#6c6f85
-text.focus.color=#4c4f69
+text.normal.color=#333333
+text.focus.color=#1a1a1a
 text.bold=true
 
 [IndicatorSpinBox]
@@ -233,10 +233,11 @@ frame=true
 interior=false
 frame.element=common
 interior.element=common
-frame.top=1
-frame.bottom=1
-frame.left=1
-frame.right=1
+frame.top=8
+frame.bottom=8
+frame.left=8
+frame.right=8
+frame.expansion=0
 
 [LineEdit]
 inherits=PanelButtonCommand
@@ -244,13 +245,16 @@ frame.element=lineedit
 interior.element=lineedit
 text.margin.left=6
 text.margin.right=6
+frame.expansion=20
 
 [ToolbarLineEdit]
 inherits=LineEdit
 
 [DropDownButton]
 inherits=PanelButtonCommand
-indicator.element=arrow
+# Kvantum draws `<element>-<state>` here, with no direction of its own: plain
+# `arrow` matched nothing and combo boxes had no arrow.
+indicator.element=arrow-down
 frame=false
 interior=false
 
@@ -268,13 +272,13 @@ inherits=PanelButtonCommand
 frame.element=tab
 interior.element=tab
 indicator.element=arrow
-text.normal.color=#6c6f85
-text.focus.color=#4c4f69
-text.toggle.color=#4c4f69
+text.normal.color=#333333
+text.focus.color=#1a1a1a
+text.toggle.color=#1a1a1a
 text.margin.left=12
 text.margin.right=12
-text.margin.top=4
-text.margin.bottom=4
+text.margin.top=1
+text.margin.bottom=1
 
 [TabFrame]
 inherits=PanelButtonCommand
@@ -302,14 +306,15 @@ frame.top=2
 frame.bottom=2
 frame.left=2
 frame.right=2
-text.normal.color=#6c6f85
-text.focus.color=#4c4f69
-text.press.color=#4c4f69
-text.toggle.color=#6c6f85
+text.normal.color=#6b6b6b
+text.focus.color=#1a1a1a
+text.press.color=#1a1a1a
+text.toggle.color=#6b6b6b
 text.margin.left=6
 text.margin.right=6
 text.margin.top=2
 text.margin.bottom=2
+frame.expansion=0
 
 [SizeGrip]
 indicator.element=sizegrip
@@ -322,6 +327,7 @@ frame.top=2
 frame.bottom=2
 frame.left=2
 frame.right=2
+frame.expansion=0
 
 [SliderCursor]
 inherits=PanelButtonCommand
@@ -336,9 +342,10 @@ frame.top=2
 frame.bottom=2
 frame.left=2
 frame.right=2
-text.normal.color=#4c4f69
-text.focus.color=#4c4f69
+text.normal.color=#1a1a1a
+text.focus.color=#1a1a1a
 text.bold=false
+frame.expansion=0
 
 [ProgressbarContents]
 inherits=PanelButtonCommand
@@ -348,6 +355,7 @@ frame.top=2
 frame.bottom=2
 frame.left=2
 frame.right=2
+frame.expansion=0
 
 [ItemView]
 inherits=PanelButtonCommand
@@ -362,12 +370,15 @@ text.margin.top=0
 text.margin.bottom=0
 text.margin.left=0
 text.margin.right=0
-text.normal.color=#4c4f69
-text.focus.color=#4c4f69
-text.press.color=#4c4f69
-text.toggle.color=#4c4f69
+text.normal.color=#1a1a1a
+text.focus.color=#1a1a1a
+text.press.color=#ffffff
+text.toggle.color=#ffffff
+text.press.inactive.color=#1a1a1a
+text.toggle.inactive.color=#1a1a1a
 min_width=0
 min_height=0
+frame.expansion=0
 
 [Splitter]
 frame=false
@@ -391,12 +402,13 @@ interior=false
 inherits=PanelButtonCommand
 frame.element=scrollbarslider
 interior.element=scrollbarslider
-frame.top=3
-frame.bottom=3
-frame.left=3
-frame.right=3
+frame.top=4
+frame.bottom=4
+frame.left=4
+frame.right=4
 indicator.element=grip
 indicator.size=0
+frame.expansion=0
 
 [ScrollbarTransientSlider]
 inherits=ScrollbarSlider
@@ -408,20 +420,21 @@ frame.element=menuitem
 interior.element=menuitem
 frame.top=6
 frame.bottom=6
-frame.left=6
-frame.right=6
+frame.left=14
+frame.right=14
 indicator.element=arrow
 min_width=0
 min_height=0
-text.normal.color=#4c4f69
-text.focus.color=#eff1f5
-text.press.color=#eff1f5
-text.toggle.color=#eff1f5
-text.disabled.color=#9a9cac
+text.normal.color=#1a1a1a
+text.focus.color=#ffffff
+text.press.color=#ffffff
+text.toggle.color=#ffffff
+text.disabled.color=#8f8f8f
 text.margin.top=0
 text.margin.bottom=0
-text.margin.left=6
-text.margin.right=6
+text.margin.left=3
+text.margin.right=3
+frame.expansion=0
 
 [MenuBarItem]
 inherits=PanelButtonCommand
@@ -429,6 +442,11 @@ frame.element=menubaritem
 interior.element=menubaritem
 text.margin.left=6
 text.margin.right=6
+frame.top=8
+frame.bottom=8
+frame.left=8
+frame.right=8
+frame.expansion=0
 
 [MenuBar]
 frame=false
@@ -438,8 +456,8 @@ interior=false
 inherits=PanelButtonCommand
 frame=false
 interior=false
-text.normal.color=#6c6f85
-text.focus.color=#4c4f69
+text.normal.color=#333333
+text.focus.color=#1a1a1a
 
 [ComboBox]
 inherits=PanelButtonCommand
@@ -451,11 +469,12 @@ inherits=ComboBox
 inherits=PanelButtonCommand
 frame.element=menu
 interior.element=menu
-frame.top=12
-frame.bottom=12
-frame.left=12
-frame.right=12
-text.normal.color=#4c4f69
+frame.top=10
+frame.bottom=10
+frame.left=14
+frame.right=14
+text.normal.color=#1a1a1a
+frame.expansion=0
 
 [GroupBox]
 inherits=GenericFrame
@@ -467,7 +486,7 @@ frame.top=8
 frame.bottom=8
 frame.left=8
 frame.right=8
-text.normal.color=#4c4f69
+text.normal.color=#1a1a1a
 text.bold=true
 
 [ToolTip]
@@ -480,9 +499,10 @@ frame.top=8
 frame.bottom=8
 frame.left=8
 frame.right=8
-text.normal.color=#4c4f69
+text.normal.color=#1a1a1a
 text.margin.left=4
 text.margin.right=4
+frame.expansion=0
 
 [StatusBar]
 frame=false

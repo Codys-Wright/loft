@@ -1,11 +1,11 @@
 ### Elephant Commands (Loft)
 
-Spotlight's commands: the session, Loft's panels and Settings pages, a few niri window
+Spotlight's commands: the session, Loft's panels and Settings pages, a few window
 actions, your script commands, and the `?` help.
 
 - `lock`, `shut down`, `restart`, `log out`, `sleep`, `empty trash`: Enter asks first (the
   query becomes "Shut Down?"; Enter again runs it, Esc cancels).
-- `dnd`, `caffeine`, `settings wifi`, `wallpaper settings`, `maximize`, `float`, `overview`
+- `dnd`, `caffeine`, `settings wifi`, `wallpaper settings`, `maximize`, `overview`
 - Script commands: executable files with Raycast metadata (`# @raycast.title …`, `@mode`,
   `@icon`, `@argument1 { "placeholder": "…" }`, `@needsConfirmation`), from Loft's built-in
   folder and yours (`scripts`). `generate password 32` runs a script with its arguments; Enter

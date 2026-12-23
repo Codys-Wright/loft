@@ -1,12 +1,13 @@
 # Loft on KWin: running the shell in a Plasma session
 
-Status: **plan**. Step 1 (this doc), step 2 (the `Compositor` seam, §2) and step 7 (the decoration, §4.4) are done.
-The KWin backend itself is not written yet. The niri session is unchanged and stays
-the default.
+Status: **Loft's platform.** On 2026-11-18 Cody decided Loft runs on KDE Plasma only:
+niri is dropped entirely (#76; removing its code is in progress, #91). Every step in §7 is
+done, and the fleet's desktops (THEBATTLESHIP, electric) run this session. New features
+are designed and tested for KWin first (`loft-dev --compositor kwin`, §6); a niri-only
+path that breaks is reported, not fixed by default.
 
 Goal: a KDE Plasma session (KWin as compositor, plus the KDE services) where Loft's
-bar, dock, launcher and switcher replace plasmashell. Hosts that run niri, and Cody
-until this is ready, keep the niri session.
+bar, dock, launcher and switcher replace plasmashell.
 
 ### Decisions (Cody, 2026-11-15)
 
@@ -193,7 +194,7 @@ desktop / display, fullscreen, maximize, keep-above ("Float").
 | overview (`toggle-overview`) | KWin's Overview effect |
 | lock screen (`WlSessionLock`) | Plasma's locker with **Loft's lock design** (§4.3) |
 | Spaces (named niri workspaces per output) | **the user's KDE Activities**, managed in KDE (§4.2) |
-| idle (swayidle on niri.service) | **done** (§4.20): Plasma's kscreenlocker and PowerDevil do idle, with **Loft's settings** (Settings → Lock Screen → When Idle, else `programs.loft.idle`) written into `kscreenlockerrc` / `powerdevilrc` while Loft runs and KDE's own given back after; Keep Awake is a PowerDevil inhibition |
+| idle (swayidle on niri.service) | **done** (§4.20): **Loft owns the policy** (Settings → Lock & Sleep: idle, lock, sleep, battery, lid, power button), imported from KDE on the first run; Plasma's kscreenlocker and PowerDevil carry it out from `kscreenlockerrc` / `powerdevilrc`, and get KDE's own values back after Loft; Keep Awake is a PowerDevil inhibition |
 | xremap per-app remaps (`xremap.niri`) | **done**: `loft-plasma-keys.service` runs `xremap.kde` (its KWin script reports the focused window's `resourceClass`, the Wayland app id) on the same config (§4.5) |
 | WM key (Caps / Esc / Right Ctrl held → Right Alt = niri Mod) | **done**: the hold is a private xremap virtual modifier (F24) that sends **Meta** + the next key, so KWin's and Loft's Meta shortcuts are reachable (§4.5, `LOFT_WM_KEY=meta`) |
 
@@ -487,11 +488,19 @@ on `QT_PLUGIN_PATH`.
   semibold in the KDE title font's family; bottom corners are rounded. Green shows the
   full-screen arrows, or a "+" while Option (Alt) is held (below).
 - **Theme:** the `kdecoration` render unit (`cli/loft/render/kdecoration.py`,
-  `templates/render/kdecoration.ini`) writes `<state>/current/kdecoration.ini` with only
-  `[General] Appearance=light|dark` (the colors' polarity): the traffic lights are fixed
-  colors, as on macOS, and the bar, text and grey beads are Tahoe's for that appearance.
-  A hand-written file may still override `[Colors]` TitleBarActive / TitleBarInactive /
-  TextActive / TextInactive (`#rrggbb[aa]`, Loft's order) and `[Metrics]` CornerRadius /
+  `templates/render/kdecoration.ini`) writes `<state>/current/kdecoration.ini` with
+  `[General] Appearance=light|dark` (the colors' polarity) and `[Colors]` TitleBar / Text /
+  EdgeTop / Edge, each `Active` and `Inactive` (`#rrggbb[aa]`, Loft's order): the bar is the
+  window's own glass, the same fill as Kvantum's window, so the two read as one surface,
+  and KWin blurs behind it. KWin 6.8 does not blur behind the bar of a window whose own
+  content is opaque (Electron, most QML apps), and nothing unblurred should be see-through,
+  so those windows get the solid `TitleBarOpaque`. KWin doesn't tell a decoration whether
+  the content is opaque; the plugin decides once per window: glass only if the process
+  behind KWin's `pid` has Kvantum loaded and isn't Chromium (which loads Qt's style for its
+  menus), read from `/proc/<pid>/maps`. Pure QML apps load Kvantum too but stay opaque, so
+  they are listed by window class in `[Windows] Opaque=` (`OPAQUE_WINDOWS` in
+  `render/kdecoration.py`; add one there if its bar shows the wallpaper sharp). Anything
+  unknown is solid. The traffic lights are fixed colors, as on macOS. A hand-written file may add `[Metrics]` CornerRadius /
   TitleBarHeight (at least 18) / FontSize. The plugin reads it from `$LOFT_STATE_DIR`, else
   `$XDG_STATE_HOME/loft`, else `~/.local/state/loft`, watches the file, `current/` and the
   state dir (the theme engine swaps the `current` link), and repaints open windows on
@@ -723,6 +732,9 @@ which Loft's window menu takes, §4.4).
    Exposé), Switch Window ← → (Meta+Alt+←/→), Present Windows (Meta+F10),
    Activate Window Demanding Attention (Meta+Ctrl+A), System Settings (Meta+I),
    Emoji Selector (Meta+.), Spectacle region recording (Meta+Shift+R).
+   Also Plasma's System Monitor (Meta+Esc): KWin would take ⌘Esc before the app
+   switcher sees it. It is `switcher cancel` here, and nothing when the switcher is
+   closed, as on macOS. Loft's monitor is ⌃⇧Esc, Force Quit ⌘⌥Esc.
    **KDE's Activities and desktops stay KDE's** (§4.2): Loft binds neither ⌘1…9 /
    ⌘0 (kactivitymanagerd's "Switch to activity") nor ⌃⌘← → (`spaces prev/next`;
    KWin's Switch One Desktop to the Left/Right keeps Meta+Ctrl+←/→, `KDE_OWNED_IPC`),
@@ -839,7 +851,7 @@ leaves Meta+L to KDE).
 **⌘H / ⌘M under KWin.** Under niri, ⌘H / ⌘M go out on Right Super (`Super+H`
 "Hide App"), and niri tells Super from Mod. KWin doesn't: Super_L, Super_R and the WM
 key's Meta are all Meta, so `Super+H` would be Meta+H, which is now focus left. Under
-Plasma the parity group's `plasmaRemap` sends ⌘H / ⌘M as **Meta+Ctrl+Alt+H / M**
+Plasma the parity group sends ⌘H / ⌘M as **Meta+Ctrl+Alt+H / M**
 instead (parity.json `kdeKeys`), and kwinkeys registers Hide App / Minimize on those
 keys (`plasma_keys()`). The niri side is unchanged.
 
@@ -1418,6 +1430,12 @@ toggling the wheel: it never stayed open. The signals on `/component/kwin`
    `quickshell ipc`. `Compositor.shortcutRecent(id, 1500)` (pressed in the last 1.5 s, or
    still down) tells the shell it is the same keypress, and `quit key`/`keyAt` drop
    it.
+   ⌘Tab takes the same path (`SwitcherIpc.twin`), and its release comes from the kernel:
+   `Released` fires for Tab, not ⌘, and the surface misses a ⌘ let go before KWin gives it
+   the keyboard. `crates/loft-kwin/src/held.rs` polls the modifiers (`EVIOCGKEY`, needs the
+   `input` group) from the press to the release and prints `{"Modifiers": {"held": …}}`.
+   In loft-dev sessions, whose keys are virtual, it reads the key codes in the file
+   `LOFT_DEV_HELD_KEYS` names instead; without one, the surface's own key events decide.
 4. **Quit guard**: `QuitGuard.shortcut(state)`. pressed = the bind's press (protected app:
    the pill; other apps: close the window once); repeated = keeps a hold going, never a
    second close; released before the hold completes = cancel at once (instead of after
@@ -1455,7 +1473,7 @@ Loft theme by the `qt` unit (`cli/loft/qtglobal.py`):
 
 | File | Key | Value |
 |---|---|---|
-| `~/.config/kdeglobals` | `[KDE] widgetStyle` | `kvantum`, or `kvantum-dark` when the scheme's window background is dark |
+| `~/.config/kdeglobals` | `[KDE] widgetStyle` | `kvantum`, or `kvantum-dark` when the scheme's window background is dark; the other one after a theme change (running apps re-create the style only when the name changes) |
 | | `[General] ColorScheme` | `Loft` |
 | | `[General] ColorSchemeHash` | sha1 of `Loft.colors` (as System Settings writes it) |
 | | every key of `[Colors:Window]`, `[Colors:View]`, `[Colors:Button]`, `[Colors:Selection]`, `[Colors:Tooltip]`, `[Colors:Complementary]`, `[Colors:Header]` (and `[Colors:Header][Inactive]` when the scheme has it), `[ColorEffects:Disabled]`, `[ColorEffects:Inactive]`, `[WM]` | the rendered `Loft.colors`' values, copied the way `plasma-apply-colorscheme` copies a scheme |
@@ -1493,7 +1511,7 @@ changed) and `org.kde.KGlobalSettings.notifyChange` palette (0) and style (2) on
 
 | What | When it shows |
 |---|---|
-| running Qt / KDE apps (Plasma's platform theme: kwrite, kate, file dialogs, context menus) | **live**: the style is re-created and the palette re-read on the notification (seen nested: kwrite switched from Breeze to Loft's Kvantum, and from tokyonight to latte, without a restart). A live switch can leave a toolbar's overflow arrows or a menu's corners half-drawn until the app restarts |
+| running Qt / KDE apps (Plasma's platform theme: kwrite, kate, file dialogs, context menus) | **live**: the palette is re-read on the notification, and the style is re-created **when `widgetStyle`'s value changes** (plasma-integration compares the name). Kvantum reads its theme only when the style is created, so Loft alternates between `kvantum` and `kvantum-dark` whenever the theme's files changed; both load the theme `Loft` (seen in an isolated KWin: xdg-desktop-portal-kde with its picker open went from one dark theme to another without a restart) |
 | apps started afterwards | at start |
 | **KWin's own menus and dialogs** (the window-operations menu, its More Actions dialogs) | **at KWin's start only** (not live, seen nested). So on a Loft login KWin's drop-in applies global mode *before* KWin starts (`ExecStartPre`, when `loft-plasma check loft`); seen nested: KWin started with the keys in place drew its menu in Loft's latte Kvantum theme. Turning the switch on or off, or a live `loft-plasma use plasma|loft`, reaches KWin's menus at the next login |
 | a theme change | live in running apps (the `qt` hook re-applies and notifies); KWin's menus keep the old theme until the next login |
@@ -1919,8 +1937,25 @@ bridge as it starts; the unit's stop and start unload and load the keys. loft-kw
 restarting alone (the shell restarts it when it exits): the new one loads the bridge, and
 loft-keys is untouched.
 
-**Limits.** Healing needs loft-kwin: if it can't start at all (no session bus, its bus
-name taken), nothing heals. A loft-keys that loads but fails inside (a script error) looks
+**One at a time.** Whoever owns `dev.loft.KWinBridge` is the bridge, and only it loads,
+heals and unloads (`crates/loft-kwin/src/owner.rs`). Before, any loft-kwin took the name
+from the running one, and unloaded its script and effect on exit; the first then reloaded
+a bridge that talked to a name it no longer had, every 35 s.
+
+- Only `loft-kwin` with no arguments is the daemon. An unknown command or option is an error.
+- A second one waits 5 s for the first to leave (a shell restart), then exits with
+  `another loft-kwin is running`. It takes the name only from an owner that leaves two
+  pings unanswered (2 s each).
+- One that lost the name (an older loft-kwin still takes it) touches nothing while the
+  other lives. When the name is free it takes both names back and loads the bridge and
+  `loft_instant` again at once. On exit without the name it unloads nothing.
+- `loft_instant` is also loaded again when KWin lost it (missing at two checks in a row).
+
+`crates/loft-kwin/tests/single_owner.rs` runs the binary against a fake KWin on a bus of
+its own.
+
+**Limits.** Healing needs loft-kwin: if it can't start at all (no session bus), nothing
+heals. A loft-keys that loads but fails inside (a script error) looks
 loaded and isn't reloaded. The first heal comes 5–10 s (bridge) or 10–15 s (keys) after
 the loss, and a bridge that stopped polling is noticed only after 25 s.
 
@@ -1982,17 +2017,28 @@ loaded mid-churn and reloaded every 15 s:
 Real Loft-drawn menus inside other apps aren't possible on Linux: each toolkit draws its
 own context menus. Loft styles each toolkit's menus to look like the shell's own
 (`src/menubar/MenuPanel.qml`), from one set of numbers in `cli/loft/render/look.py`
-(`MENU`, `menu()`): 12 px radius, the theme's glass (`Theme.fillFor(1.9)`: the glass
-opacity × 1.9, at most 0.97, at least 0.72 without blur) with its hairline, rows inset
-6 px and 26 px tall, the highlighted row an accent pill (radius 6) with readable text
-(`on_accent`), separators a 1 px line at 14 % text, shortcuts in subtext.
+(`MENU`, `menu()`): a 14 px neutral glass panel (graphite or near white, never the
+palette's color) with one hairline and a soft top highlight, rows inset 6 px and 28 px
+tall, the highlighted row an accent pill (radius 8, concentric), faint separators,
+shortcuts in the secondary color. The numbers and what the Transparency slider does to
+the glass: [DESIGN-GOLDEN-GATE.md](DESIGN-GOLDEN-GATE.md), "Neutral material".
 
 | Toolkit | Where | What matches | What can't |
 |---|---|---|---|
-| GTK 3 (context menus, menu bar menus: `menu`, `menuitem`, `.csd.popup decoration`) | the theme's `gtk.css` (`gtk` unit), imported by `~/.config/gtk-3.0/gtk.css` (`programs.loft.gtk`) | everything above; the shadow is the popup's CSD shadow | blur: GTK can't ask the compositor for it, so the glass is drawn opaque (the menu fill over the theme's background) |
+| GTK 3 (context menus, menu bar menus: `menu`, `menuitem`, `.csd.popup decoration`) | the theme's `gtk.css` (`gtk` unit), imported by `~/.config/gtk-3.0/gtk.css` (`programs.loft.gtk`) | everything above; the shadow is the popup's CSD shadow | blur: GTK can't ask the compositor for it, so the menu is the opaque `raised` surface |
 | GTK 4 / libadwaita (`popover.menu`, `modelbutton`) | the same `gtk.css`, imported by `gtk-4.0/gtk.css` | everything above | blur (as GTK 3) |
 | Chromium / Electron (tested: T3 Code, an Electron 43 app; VS Code, Brave and other Chromium apps work the same way, untested) | nothing app-side: Chromium's own `views` menus take their colors from GTK (`ui/gtk` color mixer: the `menu` node's background, `menu menuitem` text, `menuitem:hover` background and text, `menu separator`, `menuitem accelerator`, disabled text) | background, text, hover pill color and its text, separators, disabled and shortcut colors | radius, padding, row height, font, shadow and the hover pill's shape are Chromium's own (`MenuConfig`); no blur; no CSS reaches it. The menu colors are opaque on purpose: Chromium samples the node's background and can't blend it |
-| Qt / KDE (Kvantum: Dolphin with `programs.loft.qt`, every app with global mode §4.14) | the `qt` unit's `kvantum.kvconfig` / `kvantum.svg` | everything above, and real glass: the menu is translucent and Kvantum asks KWin to blur behind it (`popup_blurring`, `menu_blur_radius=10` rounds the blur region; `menu-shadow-hint-*` keep it off the shadow), an 8 px shadow (`menu_shadow_depth`, which also makes Kvantum draw the menu translucent so the corners are round), separators (`arrow-separator`: Kvantum draws a separator with the MenuItem *indicator* element, `menu_separator_height=9`) | rows are inset by the 12 px frame (Kvantum uses the corner size as the padding), not 6. Under niri there is no blur for Qt popups; the fill (≥ 0.72) keeps text legible |
+| Qt / KDE (Kvantum: Dolphin with `programs.loft.qt`, every app with global mode §4.14) | the `qt` unit's `kvantum.kvconfig` / `kvantum.svg` | everything above, and real glass: the menu is translucent and Kvantum asks KWin to blur behind it (`popup_blurring`, `menu_blur_radius=10` rounds the blur region; `menu-shadow-hint-*` keep it off the shadow), a 22 px shadow (`menu_shadow_depth`: with one, Kvantum draws the `menu-shadow-*` parts *instead of* the menu's frame, so they carry the menu's edge and round corners too), separators (`arrow-separator`: Kvantum draws a separator with the MenuItem *indicator* element, `menu_separator_height=11`) | 10 px over the first row and under the last, not 6; the shadow is even on all sides; Kvantum rounds the blur region by 10 px at most, so a trace of blur shows outside the 14 px corners. `spread_menuitems` runs the rows to the panel's edge and the row's own frame holds the pill's inset. Under niri there is no blur for Qt popups; the fill never drops under the legible floor |
+
+**Kvantum SVG rules** (each was a visible bug; `tests/qt_corners.py` checks them with Qt):
+no SVG strokes in the nine frame parts (QtSvg's bounding box includes the stroke's width
+past the path's ends, and Kvantum scales that box onto the widget, so edges stopped short
+of the corners); the theme has its own `button-default-indicator` and `sizegrip-normal`
+(else Kvantum's built-in grey triangles).
+
+**After a Loft update** the shell's unit runs `loft theme refresh` once per build: it renders
+the active theme again with the new Loft and reloads what changed. Before that, a theme kept
+the files the old renderer wrote until the next theme change.
 
 Nothing is needed per app: T3 Code's right-click menu followed with no flags and no
 `--gtk-version` (seen nested, below). Either GTK version Chromium loads reads Loft's
@@ -2038,61 +2084,82 @@ KWrite. After: all in the Loft theme's colors and accent with dark-on-accent (to
 or white-on-accent (latte) text; KWrite's menu round, shadowed, blurred glass with
 separators.
 
-### 4.20 Idle and lock timings: Loft's settings in Plasma's locker and PowerDevil
+### 4.20 Lock, idle and power: Loft's policy, run by Plasma's locker and PowerDevil
 
-**Done.** Under niri, swayidle does Loft's idle (`programs.loft.idle`: lock after 300 s,
-displays off after 600 s, lock before sleep). Under KWin, idle is Plasma's:
-kscreenlocker (inside KWin) locks, PowerDevil dims, turns displays off and suspends.
-Loft doesn't replace them. While Loft is the shell, **Loft's settings are what they
-use**, and KDE's own values come back when Plasma runs without Loft.
+**Done.** Loft owns the whole policy: when the displays dim and turn off, when the session
+locks and the computer sleeps, how it sleeps, and what the battery, the lid and the power
+button do. Every setting has a value of Loft's in Settings → Lock & Sleep. PowerDevil and
+kscreenlocker (inside KWin) are the engine: they do the actions, and Loft writes their
+complete configuration while it is the session's shell. The user's own KDE values come
+back when it isn't.
 
-Before this, Loft had no idle settings in the shell at all, only the two Nix options.
-Loft has no screensaver of its own (nothing shows after N minutes under niri), so there
-is nothing to start on idle under KWin.
+**One executor per action.** The shell never dims, locks on idle, sleeps on idle or acts
+on the battery, the lid or the power button itself. They keep working while the shell
+restarts, and after it crashed: a critical battery must not depend on it. The shell runs
+one step, its screen saver (`src/lock/ScreenSaver.qml`, a Wayland idle notification).
 
-**The settings** (`Settings.idle` in shell.json; Settings → Appearance → Lock Screen →
-**When Idle**, `src/services/Idle.qml`): `lockAfter`, `screenOffAfter`, `suspendAfter`
-(seconds, 0 = never), `lockGrace` (seconds), `lockOnResume`. -1 means "not set here".
-Layers, last wins: Loft's defaults (300 / 600 / never / 5 s / on), `programs.loft.idle`
-(the home-manager module writes `~/.config/loft/idle.json`, null = never), Settings. One
-set of values for every power state: Loft has no AC / battery split, so the same values
-go into all three PowerDevil profiles. Under niri the card says swayidle uses
-`programs.loft.idle` and offers only the lock and displays-off rows (the values are kept for
-Plasma sessions; swayidle doesn't read them yet).
-
-**What is written** (`loft idle apply`, `cli/loft/kdeidle.py`):
-
-| File | Keys | From |
+| Setting | Default: power / battery / low battery | Executor |
 |---|---|---|
-| `kscreenlockerrc` | `[Daemon] Autolock` | `lockAfter > 0` |
-| | `[Daemon] Timeout` (minutes, a double: 30 s = `0.5`), `Lock=true` | `lockAfter`, when > 0 |
-| | `[Daemon] LockGrace` (seconds) | `lockGrace` |
-| | `[Daemon] LockOnResume` | `lockOnResume` |
-| `powerdevilrc`, for `AC`, `Battery`, `LowBattery` | `[<p>][Display] TurnOffDisplayWhenIdle`, `TurnOffDisplayIdleTimeoutSec` | `screenOffAfter` |
-| | `[<p>][SuspendAndShutdown] AutoSuspendAction` (1 = sleep, 0 = nothing), `AutoSuspendIdleTimeoutSec` | `suspendAfter` |
+| Dim | 5 min / 2 min / 1 min | PowerDevil |
+| Screen saver | never | Loft's shell |
+| Lock on idle | 5 min | kscreenlocker |
+| Display off | 10 min / 5 min / 2 min | PowerDevil |
+| Display off when locked | 1 min | PowerDevil |
+| Sleep on idle | 15 min / 10 min / 5 min | PowerDevil |
+| Lock before sleep, unlock without password for | on, 5 s | kscreenlocker |
+| Sleep mode (suspend, hybrid, suspend then hibernate, hibernate) | suspend | PowerDevil, through logind |
+| Power button | ask | PowerDevil |
+| Lid closed; also with an external display | sleep; off | PowerDevil |
+| Low battery | 10 %: warning, and the low-battery column | PowerDevil; Loft shows it |
+| Critical battery | 5 %: hibernate (sleep where it can't), 60 s after a warning with Cancel | PowerDevil; Loft shows it |
+| Low battery in devices | 10 % | PowerDevil; Loft shows it |
 
-The keys are PowerDevil 6's (`PowerDevilProfileSettings.kcfg`, checked against 6.7.5's
-source) and kscreenlocker's (`kscreenlockersettings.kcfg`). Dimming, the lid, the power
-button and the "when locked" display timeout stay KDE's: Loft has no setting for them.
+These are the defaults for what the import (below) finds no value for. The warnings are
+PowerDevil's notifications in Loft's banner. Loft raises none of its own for them. The
+critical one stays until it is answered, the charger is plugged in or the time is up, and
+shows in Do Not Disturb too. "Ask" shows Plasma's log-out screen.
 
-**Applying live.** After writing, `loft idle apply` calls
-`org.kde.screensaver.configure` on `org.freedesktop.ScreenSaver /ScreenSaver`
-(kscreenlocker re-reads its file and re-arms its idle timeout) and
-`org.kde.Solid.PowerManagement.refreshStatus` on `/org/kde/Solid/PowerManagement`
-(PowerDevil re-reads its config and reloads the current profile with `force`, what its
-KCM does). Both apply at once, no restart. The shell runs `apply` at start and
-400 ms after every change under KWin (Idle.qml passes Settings.idle as `--settings`, so
-it doesn't race the shell.json write), then `loft idle status --json` reads the files
-back for the card ("KDE now: lock 5 min, displays off 2 min, suspend never").
+**First run: import.** The policy is `<state>/overrides/lock-sleep.json`
+(`LockSleepConfig.qml`; `version` 1 = complete). Without one, the shell runs
+`loft idle import` once. Last wins: what KDE does now (the user's files, then
+`XDG_CONFIG_DIRS`, then KDE's defaults for this computer, which depend on whether it can
+suspend and hibernate and whether it is a virtual machine); where Loft ran before
+(`--upgraded`), the times that Loft applied (lock 5 min, displays off 10 min, no idle
+sleep); `programs.loft.idle`, only the options that are set (null = never); what was
+chosen in an earlier Loft. After that KDE's files are never read as settings again, and
+changes to `programs.loft.idle` have no effect.
 
-**Record and revert**, the same as the global Qt style (§4.14): `<state>/kde-idle.prev`
-keeps, per key, the user's value (null = not in the file) and Loft's. A key changed by
-someone else since Loft wrote it (System Settings while Loft ran) is recorded afresh, so
-that value is what comes back. `loft idle revert` puts back each key that still holds
-Loft's value, deletes keys that weren't there, forgets the record and reloads both
-daemons. It runs from `loft-plasma-shell`'s `ExecStopPost` and plasmashell's
-`ExecStartPre` (a session that ended without a stop job). So plain Plasma gets the
-user's own lock and power settings, and System Settings shows them.
+**What is written** (`loft idle apply --settings … --power ac|battery|low`,
+`cli/loft/kdeidle.py`):
+
+| File | Keys |
+|---|---|
+| `kscreenlockerrc` | `[Daemon]` `Autolock`, `Timeout` (minutes, a double: 30 s = `0.5`), `Lock`, `LockGrace`, `LockOnResume` |
+| `powerdevilrc`, for `AC`, `Battery`, `LowBattery` | `[<p>][Display]` `DimDisplayWhenIdle`, `DimDisplayIdleTimeoutSec`, `TurnOffDisplayWhenIdle`, `TurnOffDisplayIdleTimeoutSec`, `TurnOffDisplayIdleTimeoutWhenLockedSec` |
+| | `[<p>][SuspendAndShutdown]` `AutoSuspendAction`, `AutoSuspendIdleTimeoutSec`, `SleepMode`, `PowerButtonAction`, `LidAction`, `InhibitLidActionWhenExternalMonitorPresent` |
+| `powerdevilrc` | `[BatteryManagement]` `BatteryLowLevel`, `BatteryCriticalLevel`, `BatteryCriticalAction`, `PeripheralBatteryLowLevel` |
+
+The keys are PowerDevil 6's (checked against 6.8.3's source) and kscreenlocker's.
+kscreenlocker has no profiles, so its time is the current power source's and is rewritten
+when that changes. Hibernate isn't a `SleepMode`: with that mode every "sleep" action is
+written as hibernate (2). With `TurnOffDisplayWhenIdle=false` PowerDevil doesn't turn the
+displays off on the lock screen either. Loft leaves these KDE keys alone, having no
+setting for them: `LockBeforeTurnOffDisplay`, `PowerDownAction` (a long press), keyboard
+brightness, power profiles, and an Activity's own inhibitions.
+
+**Applying, and drift.** `apply` writes only what differs, then calls
+`org.kde.screensaver.configure` and `org.kde.Solid.PowerManagement.refreshStatus`: both
+re-read their files at once. The shell applies at start, 400 ms after a change, when the
+power source changes, and when either file changes under it (System Settings, another
+program): Loft's value is back within seconds, and the log says which key had changed.
+
+**Record and restore**, as for the global Qt style (§4.14): `<state>/kde-idle.prev`
+keeps the value each key had before Loft (null = not in the file), through any drift. It
+is written before the files. `loft idle revert` puts back every key that still holds
+Loft's value, deletes the ones that weren't set, forgets the record and reloads both.
+`loft idle stop`, the `ExecStopPost` of `loft-plasma-shell`, does the same unless the
+shell crashed (`SERVICE_RESULT`): then Loft's policy stays for the restart. If Plasma's
+shell takes over after repeated crashes, its `ExecStartPre` reverts.
 
 **Keep Awake** (`KeepAwake.qml`, Settings → Everyday): under KWin, loft-kwin holds a
 PowerDevil inhibition (`org.kde.Solid.PowerManagement.PolicyAgent.AddInhibition(4,
@@ -2114,30 +2181,27 @@ too.
 **swayidle under Plasma.** The module binds it to `niri.service` (`systemdTarget`), which
 a Plasma session doesn't start, so it never runs there.
 
-**Tested** in a nested KWin 6.8.2 with `loft-dev --compositor kwin --power` (§6: KWin's
-locker on, PowerDevil 6.8.2 and kscreenlocker 6.8.2 in the session, both on a stub system bus). Startup:
-the shell wrote the defaults into the scratch HOME's files. Then "user" values written
-with kwriteconfig6 (Timeout 15, LockGrace 30, AC displays off 1200 s, suspend after
-900 s) and Loft's changed to lock 30 s / displays off 60 s / suspend 1800 s / grace 0:
-both files matched within a second, and with no input the session locked 30 s later
-(`org.freedesktop.ScreenSaver.GetActive` → true) and DPMS went off (`kscreen-doctor
---dpms show`). `loft idle revert` then left exactly the user's keys (Timeout 15,
-LockGrace 30, 1200, 1 / 900) and removed the ones only Loft had written. Live reload
-without a lock: displays off at 45 s, changed to Never: still on after 70 s idle; changed
-to 30 s: off 30–40 s later. Keep Awake (`qs ipc call keepawake on`): `ListInhibitions` →
-`Loft / Keep Awake (manual)` after the 5 s delay, `HasInhibition(4)` true, the displays
-stayed on for 60 s with a 30 s timeout and the idle lock (30 s) didn't fire; after
-`off`, the inhibition was gone, the displays went off 30 s later and the session locked
-about 35 s later. Ending loft-kwin (SIGTERM) dropped the inhibition at once, and the
-shell's restarted loft-kwin took it again. Settings: the When Idle card under KWin;
-picking "Turn displays off after → 2 min" with real clicks wrote `120` into all three
-profiles and the card read "displays off 2 min" back from KDE. The real
-`~/.config/kscreenlockerrc` and `powerdevilrc` weren't touched. **Not tested:** suspend
-itself (the stub bus has no logind: an idle suspend can't reach the machine, and wasn't
-tried); PowerDevil restarting under a held inhibition (restarting it outside the session
-script would put it on the real system bus); the units' `ExecStopPost` / `ExecStartPre`
-in a real Plasma login (run by hand in the nested session instead); battery profiles
-(no UPower on the stub bus: PowerDevil loads `AC`).
+**Tested** in a nested KWin with `loft-dev --compositor kwin --power` (§6): PowerDevil
+6.8.3 on a stub system bus with mock logind and UPower (python-dbusmock; a laptop on
+battery with a lid). KDE files with other values than the defaults were imported exactly.
+Keys changed with kwriteconfig6 came back within 4 s, without a loop. The power button's
+shortcut and the lid reached logind as Hibernate and SuspendThenHibernate, "nothing" did
+nothing, "ask" showed the log-out screen, and either worked with the other on "nothing".
+At 15 % one warning, at 6 % one critical banner that stayed for the 25 s until the
+charger was plugged in, which cancelled the action. With the shell killed
+(SIGKILL), `Hibernate` reached logind 60 s after the level went critical.
+`loft idle stop` then left the KDE files as they were (key for key; KConfig may order them
+differently), and a restarted shell applied the same policy without importing again.
+
+Earlier, with the times alone: displays off at 45 s, changed to Never: still on after
+70 s idle; changed to 30 s: off 30-40 s later. Lock at 30 s: locked 30 s later. Keep
+Awake: `ListInhibitions` → `Loft / Keep Awake (manual)` after the 5 s delay, the displays
+stayed on for 60 s with a 30 s timeout and the idle lock didn't fire; after `off` both
+did. Ending loft-kwin dropped the inhibition at once, and the restarted one took it again.
+
+**Not tested:** real hardware (suspend, hibernate and resume, a lid switch, a power key, a
+battery running down); the units' `ExecStopPost` / `ExecStartPre` in a real Plasma login
+(`loft idle stop` was run by hand); PowerDevil restarting under a held inhibition.
 
 ### 4.21 Settings → Layout & Motion: KWin's animation speed and effects
 
@@ -2330,7 +2394,7 @@ when Loft stops:
 | the global Qt style (`programs.loft.qt.global`, §4.14): kdeglobals `[KDE] widgetStyle`, `[General] ColorScheme` / `ColorSchemeHash`, the `[Colors:*]` / `[ColorEffects:*]` / `[WM]` keys of Loft's scheme; Kvantum's `[General] theme` | `loft qt global start` (`ExecStartPost`, only when on) records the user's values in `<state>/qt-global.prev`; `loft qt global stop` (`ExecStopPost`, and plasmashell's `ExecStartPre`) puts back every key still Loft's and deletes the ones that weren't set, with KConfig's change notification so running apps follow |
 | Alt+F3 (KWin's Window Operations Menu, §4.4) | taken by Loft's `loft-window-menu` shortcut through the same claim / release as the others |
 | any other kwinrc key Loft needs (blur strength, effects) | the same record / revert list. Nothing outside it is touched |
-| Loft's idle settings (§4.20): `kscreenlockerrc [Daemon]` Autolock / Timeout / Lock / LockGrace / LockOnResume, `powerdevilrc` displays-off and idle-suspend keys of the AC / Battery / LowBattery profiles | the shell's `loft idle apply` records the user's values in `<state>/kde-idle.prev`; `loft idle revert` (`ExecStopPost` of loft-plasma-shell, and plasmashell's `ExecStartPre`) puts back every key still Loft's, deletes the ones that weren't set, and reloads kscreenlocker and PowerDevil |
+| Loft's lock, idle and power policy (§4.20): the keys of `kscreenlockerrc` and `powerdevilrc` listed there | the shell's `loft idle apply` records the user's values in `<state>/kde-idle.prev`; `loft idle stop` (`ExecStopPost` of loft-plasma-shell, not after a crash) and `loft idle revert` (plasmashell's `ExecStartPre`) put back every key still Loft's, delete the ones that weren't set, and reload kscreenlocker and PowerDevil |
 | the lock screen | `PLASMA_DEFAULT_SHELL` only in KWin's environment, and only when the login is Loft's (`loft-plasma lock-env`, §4.3). Lock and unlock stay Plasma's either way |
 | KDE Activities | written only when you ask (Settings → Spaces, `loft spaces new`, `rename` …, §4.2): the change is KDE's own and stays when you back out. Activities an older Loft build created (`<state>/kwin-activities.json`) are kept (harmless); `loft spaces prune` removes those and renames an adopted one back |
 

@@ -13,10 +13,7 @@
 # /etc/loft/greeter.json tells the CLI the helper's path and whether a
 # `loft theme apply` re-syncs the greeter (followLock). PLAN §4.5.
 #
-# With home-manager on the host, it also makes every user's
-# programs.loft.niriPackage default to the system's programs.niri.package.
-#
-# Checks: niri-follows-system (that default), greeter-module (the options land in sddm.conf / polkit / etc) and
+# Checks: greeter-module (the options land in sddm.conf / polkit / etc) and
 # greeter-vm (a NixOS VM: a wheel user logged in on tty1 runs `loft greeter
 # sync` → pkexec → helper without a password; a user outside the group is
 # refused; a theme change re-syncs in the background).
@@ -64,47 +61,6 @@
           grep -q 'isInGroup("wheel")' ${pkgs.writeText "polkit.js" c.security.polkit.extraConfig}
           touch $out
         '';
-
-      # Home-manager users' programs.loft.niriPackage defaults to the system's
-      # niri (home-manager.sharedModules; stubbed here, Loft has no
-      # home-manager input), and only when niri is the system's compositor.
-      checks.niri-follows-system =
-        let
-          eval =
-            extra:
-            (self.inputs.nixpkgs.lib.nixosSystem {
-              modules = [
-                self.nixosModules.default
-                {
-                  options.home-manager.sharedModules = lib.mkOption {
-                    type = lib.types.listOf lib.types.raw;
-                    default = [ ];
-                  };
-                  config = {
-                    nixpkgs.hostPlatform = pkgs.stdenv.hostPlatform.system;
-                    boot.loader.grub.enable = false;
-                    fileSystems."/" = {
-                      device = "nodev";
-                      fsType = "tmpfs";
-                    };
-                    system.stateVersion = "25.11";
-                  };
-                }
-                extra
-              ];
-            }).config;
-          niriLoft = self.packages.${pkgs.stdenv.hostPlatform.system}.niri-loft;
-          on = eval {
-            programs.niri.enable = true;
-            programs.niri.package = niriLoft;
-          };
-          off = eval { };
-          shared = on.home-manager.sharedModules;
-        in
-        assert lib.length shared == 1;
-        assert (lib.head shared).programs.loft.niriPackage.content == niriLoft;
-        assert off.home-manager.sharedModules == [ ];
-        pkgs.runCommand "niri-follows-system" { } "touch $out";
 
       # programs.loft.plasma: SDDM offers a "Loft" session that can be the
       # default (NixOS checks defaultSession against the provided sessions),
@@ -156,7 +112,8 @@
         assert ck.security.wrappers.loft-kwin_wayland.source == "${kwin}/bin/kwin_wayland";
         assert ck.security.wrappers.loft-kwin_wayland.capabilities == "cap_sys_nice+ep";
         # KWin finds Loft's decoration in the system profile.
-        assert lib.elem self.packages.${pkgs.stdenv.hostPlatform.system}.loft-kdecoration c.environment.systemPackages;
+        assert lib.elem self.packages.${pkgs.stdenv.hostPlatform.system}.loft-kdecoration
+          c.environment.systemPackages;
         pkgs.runCommand "plasma-session-module" { } ''
           f=${sessions}/share/wayland-sessions/loft.desktop
           grep -qx 'Name=Loft' "$f"
@@ -176,6 +133,8 @@
 
       checks.greeter-vm = pkgs.testers.runNixOSTest {
         name = "loft-greeter";
+        # Takes about 35 s; the driver's default is an hour, as long as the CI job.
+        globalTimeout = 300;
         nodes.machine = {
           imports = [ machine ];
           environment.systemPackages = [ self.packages.${pkgs.stdenv.hostPlatform.system}.loft ];
@@ -351,16 +310,6 @@
       };
 
       config = lib.mkMerge [
-        # Every home-manager user's programs.loft.niriPackage follows the
-        # system's niri: on a host running niri-loft, users who don't set it
-        # still get its per-workspace wallpapers and title bars, and nobody's
-        # Loft fragment includes KDL the running niri would reject (or leaves
-        # out what it supports). A user's own setting still wins.
-        (lib.optionalAttrs (options ? home-manager.sharedModules) {
-          home-manager.sharedModules = lib.mkIf config.programs.niri.enable [
-            { programs.loft.niriPackage = lib.mkDefault config.programs.niri.package; }
-          ];
-        })
         (lib.mkIf plasmaCfg.enable (
           lib.mkMerge [
             {

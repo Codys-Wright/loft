@@ -23,7 +23,7 @@
 //! - **Rename**: Loft's settings for an Activity linked by its old name
 //!   (a library document's `activity`) are linked by id instead, and window
 //!   rules whose `open-on-activity` names it name the new one (`fix_links`,
-//!   through loft-niri, which owns those files). loft-kwin's daemon does this
+//!   through loft-config, which owns those files). loft-kwin's daemon does this
 //!   for every rename it sees, Plasma's too (main.rs `activities_changed`).
 //!
 //! The shell sends `{"cmd": "activity", "op": …}` on stdin and gets
@@ -184,7 +184,7 @@ pub fn remove_plan(list: &[Activity], current: &str, key: &str, windows: &[(Stri
     })
 }
 
-/// Library documents (`loft-niri space list --json --archived`) linked to
+/// Library documents (`loft-config space list --json --archived`) linked to
 /// the Activity by its old name (any case), to be linked by id.
 pub fn doc_fixes(spaces: &Value, id: &str, old: &str) -> Vec<String> {
     let old = old.to_lowercase();
@@ -197,7 +197,7 @@ pub fn doc_fixes(spaces: &Value, id: &str, old: &str) -> Vec<String> {
         .collect()
 }
 
-/// Window rules (`loft-niri windows kwin-rules`: `{rules: [{name,
+/// Window rules (`loft-config windows kwin-rules`: `{rules: [{name,
 /// activityName}]}`) that open on the old name.
 pub fn rule_fixes(rules: &Value, old: &str) -> Vec<String> {
     let old = norm(old);
@@ -431,8 +431,8 @@ pub async fn edit_line(conn: &Connection, cmd: &Value, ctx: Option<Ctx<'_>>) -> 
     json!({ "ActivityEdit": r })
 }
 
-async fn loft_niri(args: &[&str]) -> Result<Value, String> {
-    let bin = std::env::var("LOFT_NIRI").unwrap_or_else(|_| "loft-niri".into());
+async fn loft_config(args: &[&str]) -> Result<Value, String> {
+    let bin = std::env::var("LOFT_CONFIG_BIN").unwrap_or_else(|_| "loft-config".into());
     let out = tokio::process::Command::new(&bin)
         .args(args)
         .stdin(std::process::Stdio::null())
@@ -454,11 +454,11 @@ pub async fn fix_links(id: &str, old: &str, new: &str) -> Value {
     let mut notes = Vec::new();
     let mut docs = Vec::new();
     let mut rules = Vec::new();
-    match loft_niri(&["space", "list", "--json", "--archived"]).await {
+    match loft_config(&["space", "list", "--json", "--archived"]).await {
         Ok(list) => {
             for doc in doc_fixes(&list, id, old) {
                 let patch = json!({ "activity": id }).to_string();
-                match loft_niri(&["--json", "space", "patch", &doc, &patch]).await {
+                match loft_config(&["--json", "space", "patch", &doc, &patch]).await {
                     Ok(_) => docs.push(doc),
                     Err(e) => notes.push(format!("couldn't link Loft settings “{doc}” to “{new}”: {e}")),
                 }
@@ -466,11 +466,11 @@ pub async fn fix_links(id: &str, old: &str, new: &str) -> Value {
         }
         Err(e) => notes.push(format!("Loft settings not checked: {e}")),
     }
-    match loft_niri(&["--json", "windows", "kwin-rules", "--displays", "[]"]).await {
+    match loft_config(&["--json", "windows", "kwin-rules", "--displays", "[]"]).await {
         Ok(v) => {
             for app in rule_fixes(&v, old) {
                 let batch = json!({ "window_rules": { &app: { "open-on-activity": new } } }).to_string();
-                match loft_niri(&["--json", "apply", &batch, "--no-validate", "--no-reload"]).await {
+                match loft_config(&["--json", "apply", &batch]).await {
                     Ok(_) => rules.push(app),
                     Err(e) => notes.push(format!("window rule {app} still opens on “{old}”: {e}")),
                 }
@@ -518,7 +518,12 @@ pub fn parse_cli(args: &[String]) -> Option<Result<Value, String>> {
         v
     };
     let usage = |u: &str| Err(format!("usage: loft-kwin spaces {u}"));
-    Some(match args.first().map(String::as_str)? {
+    let verb = args.first().map(String::as_str)?;
+    let known = ["new", "create", "rename", "icon", "remove", "delete", "order", "move"].contains(&verb);
+    if known && let Some(bad) = plain.iter().find(|a| a.starts_with("--")) {
+        return Some(Err(format!("loft-kwin spaces {verb}: unknown option {bad}")));
+    }
+    Some(match verb {
         "new" | "create" => match plain.as_slice() {
             [] => usage("new NAME [--icon ICON]"),
             names => Ok(json!({ "op": "create", "name": names.join(" "), "icon": flag("--icon").unwrap_or_default() })),

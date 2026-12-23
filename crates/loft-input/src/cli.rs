@@ -7,30 +7,30 @@ use anyhow::{Result, bail};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 pub const AFTER_HELP: &str = "\
-Coordinates are global logical pixels of the target niri (what `loft-input info`
+Coordinates are global logical pixels of the target session (what `loft-input info`
 and `loft-shot --grid` show); --output NAME makes them relative to that output.
 
 Target: --session NAME (a `loft-dev --session NAME` test session), else
 $LOFT_SESSION, else the session this runs inside. The live desktop only with --live.
 
-niri keybinds do not fire for virtual-keyboard keys (the compositor hands them
-straight to the focused app) — use `bind COMBO` to run a bind's action instead.
+`key` combos reach KWin like a real keyboard's, so global shortcuts fire;
+`bind COMPONENT/NAME` runs one by name (`bind --list`).
 
 Examples:
-  loft-input --session t1 bind mod+space           # Spotlight
+  loft-input --session t1 key super+space          # Spotlight
   loft-input --session t1 spawn foot
   loft-input --session t1 type kitty
   loft-input --session t1 key Return
   loft-input --session t1 click 1210 14            # a bar icon
   loft-input --session t1 drag 900 400 1100 400 --duration 400
   loft-input --session t1 scroll down 3 --at 800 500
-  printf 'bind mod+space\\nwait 400\\ntype foot\\nkey Return\\n' | loft-input --session t1 script";
+  printf 'key super+space\\nwait 400\\ntype foot\\nkey Return\\n' | loft-input --session t1 script";
 
 #[derive(Debug, Parser)]
 #[command(
     name = "loft-input",
     version,
-    about = "Drive a niri session with a virtual mouse and keyboard",
+    about = "Drive a Loft session with a virtual mouse and keyboard",
     after_help = AFTER_HELP,
     allow_negative_numbers = true
 )]
@@ -50,7 +50,7 @@ pub struct Global {
     #[arg(long, global = true)]
     pub live: bool,
     /// Use kernel uinput devices instead of the Wayland protocols: real
-    /// keyboard + pointer for the whole live seat (niri binds fire). Needs
+    /// keyboard + pointer for the whole live seat (shortcuts fire). Needs
     /// --live --yes-live; never reaches nested sessions.
     #[arg(long, global = true)]
     pub uinput: bool,
@@ -200,23 +200,23 @@ pub enum Cmd {
         #[arg(value_name = "MS")]
         ms: u64,
     },
-    /// Run the niri keybind for COMBO (niri ignores virtual-keyboard keys).
+    /// Run a global shortcut by name: `bind "kwin/Window Close"`.
     Bind {
-        combo: Option<String>,
-        /// List the session's binds instead.
+        #[arg(value_name = "COMPONENT/NAME")]
+        name: Option<String>,
+        /// List the session's shortcuts instead.
         #[arg(long)]
         list: bool,
         /// Print the action without running it.
         #[arg(long)]
         dry_run: bool,
     },
-    /// Start a program inside the session (niri spawns it, with the
-    /// session's environment).
+    /// Start a program inside the session, with its environment.
     Spawn {
         #[arg(required = true, num_args = 1.., allow_hyphen_values = true, trailing_var_arg = true)]
         command: Vec<String>,
     },
-    /// Outputs, windows (global geometry), layer surfaces of the target.
+    /// The target's outputs, in global logical px.
     Info {
         #[arg(long)]
         json: bool,
@@ -356,7 +356,7 @@ mod tests {
     fn parses_scripts() {
         let s = "\
 # open Spotlight and launch kitty
-bind mod+space
+bind kwin/Overview
 wait 400
 type kitty
 key Return
@@ -367,7 +367,7 @@ shot --grid --out /tmp/x.png
 ";
         let cmds = parse_script(s).unwrap();
         assert_eq!(cmds.len(), 8);
-        assert!(matches!(&cmds[0].1, Cmd::Bind { combo: Some(c), .. } if c == "mod+space"));
+        assert!(matches!(&cmds[0].1, Cmd::Bind { name: Some(n), .. } if n == "kwin/Overview"));
         assert!(matches!(cmds[1].1, Cmd::Wait { ms: 400 }));
         match &cmds[4].1 {
             Cmd::Click { args, .. } => {

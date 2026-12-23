@@ -238,13 +238,11 @@ PanelWindow {
 
     // ── Blur behind the panel(s) ─────────────────────────────────────────
     BackgroundEffect.blurRegion: blur
-    Region {
+    GlassBlur {
         id: blur
-        item: Theme.blur && shown && !slide.running ? backing : null
-        radius: backing.radius
-        Region {
-            item: Theme.blur && shown && !slide.running && root.editing ? gallery : null
-            radius: gallery.radius
+        glass: Theme.menuBlur && shown && !slide.running ? backing : null
+        GlassBlur {
+            glass: Theme.menuBlur && shown && !slide.running && root.editing ? gallery : null
         }
     }
 
@@ -305,6 +303,8 @@ PanelWindow {
 
                 GlassSurface {
                     id: backing
+                    menu: true
+                    cards: true
                     anchors.fill: parent
                     radius: Theme.panelRadius + 8
                 }
@@ -433,12 +433,12 @@ PanelWindow {
                         width: editLabel.implicitWidth + 24
                         height: 24
                         radius: 12
-                        color: root.editing ? Theme.accent : editMouse.containsMouse ? Theme.withAlpha(Theme.text, 0.12) : "transparent"
+                        color: root.editing ? Theme.menuSelection : editMouse.containsMouse ? GlassBackdrop.veil(0.12) : "transparent"
                         Text {
                             id: editLabel
                             anchors.centerIn: parent
                             text: root.editing ? "Done" : "Edit Controls…"
-                            color: root.editing ? Theme.bg : Theme.subtext
+                            color: root.editing ? Theme.menuOnSelection : editMouse.containsMouse ? Theme.menuText : Theme.menuSecondary
                             font.family: Theme.fontUi
                             font.pixelSize: 12
                             font.weight: Font.Medium
@@ -507,7 +507,7 @@ PanelWindow {
                         width: backRow.implicitWidth + 16
                         height: 26
                         radius: 13
-                        color: backMouse.containsMouse ? Theme.withAlpha(Theme.text, 0.12) : "transparent"
+                        color: backMouse.containsMouse ? GlassBackdrop.veil(0.12) : "transparent"
                         Row {
                             id: backRow
                             anchors.centerIn: parent
@@ -515,11 +515,11 @@ PanelWindow {
                             Icon {
                                 text: "󰅁"
                                 size: 13
-                                color: Theme.subtext
+                                color: Theme.menuSecondary
                             }
                             Text {
                                 text: "Control Center"
-                                color: Theme.subtext
+                                color: Theme.menuSecondary
                                 font.family: Theme.fontUi
                                 font.pixelSize: 12
                             }

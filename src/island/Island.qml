@@ -335,7 +335,7 @@ PanelWindow {
     BackgroundEffect.blurRegion: blur
     Region {
         id: blur
-        item: Theme.blur && !root.black && !root.concealed ? hitBox : null
+        item: Theme.menuBlur && !root.black && !root.concealed ? hitBox : null
         topLeftRadius: root.attached ? 0 : pill.radius
         topRightRadius: root.attached ? 0 : pill.radius
         bottomLeftRadius: pill.radius
@@ -405,7 +405,7 @@ PanelWindow {
         // The outline: alerts pulse, unread notifications turn it white;
         // otherwise a glass hairline, or none on black (like the notch).
         property real edgeWidth: root.alerting || (root.unread && !root.expanded) ? 2 : root.black ? 0 : 1
-        property color edgeColor: root.alerting ? Theme.withAlpha(root.alertColor, alertPulse.value) : root.unread && !root.expanded ? Theme.islandText : root.black ? "transparent" : Theme.glassBorder
+        property color edgeColor: root.alerting ? Theme.withAlpha(root.alertColor, alertPulse.value) : root.unread && !root.expanded ? Theme.islandText : root.black ? "transparent" : Theme.menuHairline
 
         // Alerts breathe instead of sitting there (stepped: SlowPulse).
         SlowPulse {
@@ -499,7 +499,7 @@ PanelWindow {
             anchors.fill: parent
             radius: pill.radius
             shoulder: pill.shoulder
-            color: root.black ? Theme.islandFill : Theme.fillFor(1.6)
+            color: root.black ? Theme.islandFill : Theme.menuFill
             borderWidth: pill.edgeWidth
             borderColor: pill.edgeColor
         }
@@ -508,10 +508,10 @@ PanelWindow {
             visible: !root.attached && !root.black
             anchors.fill: parent
             radius: pill.radius
-            showHighlight: false
-            textShadow: false
-            strength: 1.6
-            border.width: pill.edgeWidth
+            menu: true
+            shadow: false
+            // The glass has its hairline; this is the alert and unread ring.
+            border.width: pill.edgeWidth > 1 ? pill.edgeWidth : 0
             border.color: pill.edgeColor
         }
 
@@ -551,20 +551,12 @@ PanelWindow {
             anchors.fill: parent
             clip: true
 
-            // On clear glass, a soft shadow under the content (as
-            // GlassSurface gives its own children).
-            readonly property bool shadowed: !root.black && Theme.textShadowStrength > 0.02
             // Only while big content is up: the compact layers stay inside
             // the corners, and an idle collapsed island stays one plain item.
             readonly property bool clipToShape: expandedLayer.visible || bannerLayer.visible || callLayer.visible
-            layer.enabled: shadowed || clipToShape
+            layer.enabled: clipToShape
             layer.effect: MultiEffect {
-                shadowEnabled: body.shadowed
-                shadowColor: Theme.textShadow
-                shadowBlur: 0.35
-                shadowVerticalOffset: 1
-                shadowHorizontalOffset: 0
-                maskEnabled: body.clipToShape
+                maskEnabled: true
                 maskSource: shapeMask
                 maskThresholdMin: 0.5
                 maskSpreadAtMin: 1
@@ -604,7 +596,7 @@ PanelWindow {
                     Icon {
                         text: root.soonEvent?.joinUrl ? "󰕧" : "󰃭"
                         size: 13
-                        color: Theme.accent
+                        color: Theme.menuSelection
                     }
 
                     Text {
@@ -619,7 +611,7 @@ PanelWindow {
 
                     Text {
                         text: root.soonEvent ? Agenda.when(root.soonEvent) : ""
-                        color: Theme.accent
+                        color: Theme.islandText
                         font.family: Theme.fontUi
                         font.pixelSize: 12
                         font.weight: Font.DemiBold
@@ -722,7 +714,7 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.spaceFlash?.icon || "󰕰"
                         size: 14
-                        color: Theme.accent
+                        color: Theme.menuSelection
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
@@ -780,7 +772,7 @@ PanelWindow {
                             width: parent.width * Math.max(0, Math.min(1, Hud.value))
                             height: parent.height
                             radius: 2
-                            color: Hud.muted ? Theme.withAlpha(Theme.islandText, 0.35) : Theme.accent
+                            color: Hud.muted ? Theme.withAlpha(Theme.islandText, 0.35) : Theme.menuSelection
 
                             Behavior on width {
                                 NumberAnimation {
@@ -813,7 +805,7 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         text: Hud.icon
                         size: 14
-                        color: Theme.accent
+                        color: Theme.menuSelection
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter

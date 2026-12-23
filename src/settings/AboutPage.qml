@@ -80,7 +80,7 @@ ColumnLayout {
 
         Row_ {
             label: "loft"
-            hint: "niri + Quickshell · github.com/Codys-Wright/loft"
+            hint: "KDE Plasma + Quickshell · github.com/Codys-Wright/loft"
         }
         Row_ {
             label: "Settings file"

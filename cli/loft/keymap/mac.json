@@ -88,6 +88,12 @@
         "rubymine",
         "android-studio"
       ]
+    },
+    "daws": {
+      "name": "DAWs",
+      "apps": [
+        "REAPER"
+      ]
     }
   },
   "groups": [
@@ -96,7 +102,7 @@
       "name": "Esc / Caps Lock: tap = Escape, hold = window-manager key",
       "section": "modmap",
       "wmKey": true,
-      "description": "Hold is the window-manager key. niri: Right Alt, which XKB lv3:ralt_switch makes niri's Mod (ISO_Level3_Shift). Plasma: a key apps never see that sends Meta with the next key, so Caps Lock + T reaches KWin as Meta+T.",
+      "description": "Hold is the window-manager key (written Alt_R here): a key apps never see that sends Meta with the next key, so Caps Lock + T reaches KWin as Meta+T.",
       "remap": {
         "Esc": {
           "tap": "Esc",
@@ -128,10 +134,94 @@
       }
     },
     {
+      "id": "daw-cmd",
+      "name": "DAWs: ⌘ is Ctrl, Control is Super (same keys as macOS)",
+      "section": "modmap",
+      "description": "The physical keys match REAPER on macOS, for shortcuts and mouse modifiers alike: left ⌘ reaches DAWs as Ctrl (REAPER stores macOS ⌘ and Linux Ctrl as one modifier) and left Control as Super (REAPER's macOS Control modifier); ⌥ is already Alt. The ⌘ shortcuts macOS keeps from apps still reach the desktop as Super (`systemRemap`): ⌘Tab and ⌘` (⇧ backwards; Super stays held until ⌘ is let go), ⌘Space, ⌥⌘Esc, ⌘H, ⌘⇧3/4/5; ⌃⌘Q is the same chord after the swap. Text editing, ⌃+arrows, the symbols layer and Right ⌘ stay out of DAWs; the window-manager key (Caps Lock / Esc held) still works.",
+      "application": {
+        "only": [
+          "@daws"
+        ]
+      },
+      "remap": {
+        "Super_L": "Ctrl_L",
+        "Ctrl_L": "Super_L"
+      },
+      "systemRemap": {
+        "Ctrl_L-Tab": [
+          {
+            "press": "Super_L"
+          },
+          {
+            "release": "Ctrl_L"
+          },
+          {
+            "press": "Tab"
+          },
+          {
+            "set_mode": "super-held"
+          }
+        ],
+        "Ctrl_L-Shift-Tab": [
+          {
+            "press": "Super_L"
+          },
+          {
+            "release": "Ctrl_L"
+          },
+          {
+            "press": "Tab"
+          },
+          {
+            "set_mode": "super-held"
+          }
+        ],
+        "Ctrl_L-grave": [
+          {
+            "press": "Super_L"
+          },
+          {
+            "release": "Ctrl_L"
+          },
+          {
+            "press": "grave"
+          },
+          {
+            "set_mode": "super-held"
+          }
+        ],
+        "Ctrl_L-Shift-grave": [
+          {
+            "press": "Super_L"
+          },
+          {
+            "release": "Ctrl_L"
+          },
+          {
+            "press": "grave"
+          },
+          {
+            "set_mode": "super-held"
+          }
+        ],
+        "Ctrl_L-Space": "Super_L-Space",
+        "Ctrl_L-Alt-Esc": "Super_L-Alt-Esc",
+        "Ctrl_L-h": "Ctrl-Alt-Super_L-h",
+        "Ctrl_L-Shift-3": "Super_R-Shift-3",
+        "Ctrl_L-Shift-4": "Super_R-Shift-4",
+        "Ctrl_L-Shift-5": "Super_R-Shift-5"
+      }
+    },
+    {
       "id": "app-switching",
       "name": "App and tab switching",
       "section": "keymap",
-      "description": "⌘` switches the app's windows (⇧ backwards); ⌘Tab reaches niri as it is, for Loft's app switcher",
+      "description": "⌘` switches the app's windows (⇧ backwards); ⌘Tab reaches KWin as it is, for Loft's app switcher",
+      "application": {
+        "not": [
+          "@daws"
+        ]
+      },
       "remap": {
         "Super_L-Shift-grave": "Alt-Shift-grave",
         "Super_L-grave": "Alt-grave"
@@ -142,12 +232,14 @@
       "name": "macOS system shortcuts → Loft (⌃←/→/↑/↓, ⌃⌘…, ⌘H/M)",
       "section": "keymap",
       "wmKey": true,
-      "description": "⌃←/→ spaces, ⌃↑ Mission Control, ⌃↓ App Exposé reach niri as Mod+⌃+arrow (plain ⌃+arrows, which ⌥←/→ word navigation sends, stay the app's); ⌃⌘ shortcuts pass through to niri instead of becoming Ctrl+key; ⌘H / ⌘M hide on Right Super (generated from keymap/parity.json)",
+      "description": "⌃←/→ spaces, ⌃↑ Mission Control, ⌃↓ App Exposé reach KWin as Meta+⌃+arrow (plain ⌃+arrows, which ⌥←/→ word navigation sends, stay the app's), and so do ⌃⇧←/→ (move the window a desktop); ⌃⌘ shortcuts pass through instead of becoming Ctrl+key; ⌘H / ⌘M hide on Meta+⌃⌥H / M (generated from keymap/parity.json)",
       "exact_match": true,
       "remap": {
         "Ctrl-Down": "Ctrl-Alt_R-Down",
         "Ctrl-Left": "Ctrl-Alt_R-Left",
         "Ctrl-Right": "Ctrl-Alt_R-Right",
+        "Ctrl-Shift-Left": "Ctrl-Shift-Super_L-Left",
+        "Ctrl-Shift-Right": "Ctrl-Shift-Super_L-Right",
         "Ctrl-Super_L-a": "Ctrl-Super_L-a",
         "Ctrl-Super_L-f": "Ctrl-Super_L-f",
         "Ctrl-Super_L-q": "Ctrl-Super_L-q",
@@ -156,14 +248,13 @@
         "Ctrl-Up": "Ctrl-Alt_R-Up",
         "Super_L-Alt-Esc": "Super_L-Alt-Esc",
         "Super_L-Space": "Super_L-Space",
-        "Super_L-h": "Super_R-h",
-        "Super_L-m": "Super_R-m"
-      },
-      "plasmaRemap": {
-        "Ctrl-Shift-Left": "Ctrl-Shift-Super_L-Left",
-        "Ctrl-Shift-Right": "Ctrl-Shift-Super_L-Right",
         "Super_L-h": "Ctrl-Alt-Super_L-h",
         "Super_L-m": "Ctrl-Alt-Super_L-m"
+      },
+      "application": {
+        "not": [
+          "@daws"
+        ]
       }
     },
     {
@@ -173,7 +264,8 @@
       "description": "⌘ as Ctrl in apps: ⌘C/V/X/Z/A/S/T/W/Q/F/…",
       "application": {
         "not": [
-          "@terminals"
+          "@terminals",
+          "@daws"
         ]
       },
       "remap": {
@@ -248,7 +340,8 @@
       "application": {
         "not": [
           "@terminals",
-          "@fileManagers"
+          "@fileManagers",
+          "@daws"
         ]
       },
       "remap": {
@@ -373,6 +466,11 @@
       "section": "keymap",
       "on": false,
       "description": "Hold Right Super + a letter for a symbol",
+      "application": {
+        "not": [
+          "@daws"
+        ]
+      },
       "remap": {
         "Super_R-0": "Shift-9",
         "Super_R-1": "leftbrace",
@@ -425,18 +523,23 @@
       "id": "right-cmd",
       "name": "Right ⌘ = the system's Super key (Right ⌘ L locks)",
       "section": "keymap",
-      "description": "Left ⌘ is the macOS ⌘; Right ⌘ is never remapped to Ctrl and reaches the desktop as plain Super (KDE's Meta shortcuts and Loft's under Plasma, niri's Super binds). Right ⌘ L locks the screen, sent as ⌃⌘Q (Loft's Lock Screen on niri and Plasma), not as Meta+L (the WM key's focus right under Plasma). Comes after the symbols layer, which takes Right ⌘ over when on.",
+      "description": "Left ⌘ is the macOS ⌘; Right ⌘ is never remapped to Ctrl and reaches the desktop as plain Super (KDE's and Loft's Meta shortcuts). Right ⌘ L locks the screen, sent as ⌃⌘Q (Loft's Lock Screen), not as Meta+L (the WM key's focus right). Comes after the symbols layer, which takes Right ⌘ over when on.",
       "exact_match": true,
+      "application": {
+        "not": [
+          "@daws"
+        ]
+      },
       "remap": {
         "Super_R-l": "Ctrl-Super_L-q"
       }
     },
     {
       "id": "terminal-cmd-swallow",
-      "name": "Swallow Cmd keys in terminals (prevent niri Mod leak)",
+      "name": "Swallow Cmd keys in terminals (keep them from KWin)",
       "section": "keymap",
       "on": false,
-      "description": "With lv3:lwin_switch, keep unmapped ⌘ keys in terminals from reaching niri as Mod",
+      "description": "Keep unmapped ⌘ keys in terminals from reaching KWin as Meta",
       "application": {
         "only": [
           "@terminals"

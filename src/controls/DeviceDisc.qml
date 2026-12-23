@@ -13,12 +13,12 @@ Rectangle {
     implicitWidth: discSize
     implicitHeight: discSize
     radius: discSize / 2
-    color: active ? (inverted ? Theme.bg : Theme.accent) : Theme.withAlpha(inverted ? Theme.bg : Theme.text, 0.14)
+    color: active ? (inverted ? Theme.menuOnSelection : Theme.menuSelection) : Theme.withAlpha(inverted ? Theme.menuOnSelection : Theme.menuText, 0.14)
 
     Icon {
         anchors.centerIn: parent
         text: disc.glyph
         size: disc.discSize * 0.5
-        color: disc.active ? (disc.inverted ? Theme.accent : Theme.bg) : (disc.inverted ? Theme.bg : Theme.text)
+        color: disc.active ? (disc.inverted ? Theme.menuSelection : Theme.menuOnSelection) : (disc.inverted ? Theme.menuOnSelection : Theme.menuText)
     }
 }

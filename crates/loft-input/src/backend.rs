@@ -20,7 +20,7 @@ use wayland_protocols_wlr::virtual_pointer::v1::client::{
     zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1,
 };
 
-use crate::niri::Rect;
+use crate::layout::Rect;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Axis {
@@ -173,7 +173,7 @@ fn wl_axis(a: Axis) -> wl_pointer::Axis {
 
 impl Backend for Wayland {
     fn motion_abs(&mut self, x: f64, y: f64, b: Rect) -> Result<()> {
-        // niri maps (x / x_extent) onto the bounding box of all outputs when
+        // wlroots' protocol maps (x / x_extent) onto the bounding box of all outputs when
         // the virtual pointer has no output. Extents in 1/4 logical pixels.
         const SUB: f64 = 4.0;
         let ext_w = (b.w * SUB).round().max(1.0);
@@ -269,7 +269,7 @@ impl Drop for Wayland {
 // --- uinput ------------------------------------------------------------------
 
 /// Kernel-level virtual devices: the live seat's libinput sees a real
-/// keyboard and an absolute pointer, so niri keybinds fire too. Affects the
+/// keyboard and an absolute pointer, so KWin's shortcuts fire too. Affects the
 /// whole seat (whatever has focus on the live desktop); never reaches nested
 /// sessions (they get input from their host window, not libinput).
 pub struct Uinput {

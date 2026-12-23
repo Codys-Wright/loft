@@ -51,7 +51,7 @@ ColumnLayout {
             const out = [];
             const byKey = {};
             for (const w of Compositor.workspaces) {
-                if (!w.name || w.name.startsWith("hidden-"))
+                if (!w.name)
                     continue;
                 const k = WorkspaceIcons.key(w.name);
                 if (!byKey[k]) {
@@ -103,7 +103,7 @@ ColumnLayout {
         Text {
             visible: WorkspaceIcons.enabled && wsCard.rows.length === 0
             Layout.fillWidth: true
-            text: "No named workspaces. Name them in your niri config (workspace \"music\" { … }) and they show up here."
+            text: "No named desktops. Rename them in System Settings → Virtual Desktops and they show up here."
             color: Theme.subtext
             font.family: Theme.fontUi
             font.pixelSize: 11
@@ -280,7 +280,7 @@ ColumnLayout {
         }
         SettingsRow {
             label: "Window commands"
-            hint: "Float / Tile, Full Screen, Maximize Column, Center"
+            hint: "Full Screen, Zoom, Center, Arrange"
             SettingsSwitch {
                 checked: AppMenu.pref("windowCommands")
                 onToggled: on => AppMenu.setPref("windowCommands", on)
@@ -288,7 +288,7 @@ ColumnLayout {
         }
         SettingsRow {
             label: "Hide, Hide Others, Show All"
-            hint: "niri has no minimize: hidden windows park on a \"hidden-<display>\" workspace"
+            hint: "Hiding minimizes; Show All and the dock bring windows back"
             SettingsSwitch {
                 checked: AppMenu.pref("hideCommands")
                 onToggled: on => AppMenu.setPref("hideCommands", on)

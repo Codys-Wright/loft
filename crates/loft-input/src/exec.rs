@@ -6,16 +6,14 @@ use std::thread::sleep;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
-use loft_niri::binds::{self, Bind};
-use loft_niri::config::ConfigTree;
 use serde_json::json;
 
 use crate::backend::{Axis, Backend, Uinput, Wayland};
 use crate::cli::{Button, Cmd, Global, ScrollDir, button_args};
 use crate::keymap::{Combo, Keymap, Modifier, keysym_name, parse_combo, text_strokes};
-use crate::niri::{Niri, OutputRect, bounding, find_output, window_rect};
+use crate::layout::{OutputRect, bounding, find_output};
+use crate::session;
 use crate::session::Target;
-use crate::{bind, session};
 
 fn ms(n: u64) -> Duration {
     Duration::from_millis(n)
@@ -30,7 +28,6 @@ pub struct Exec {
     backend: Option<Box<dyn Backend>>,
     keymap: Keymap,
     outputs: Option<Vec<OutputRect>>,
-    tree: Option<Option<ConfigTree>>,
     mask: u32,
     held_mods: Vec<Modifier>,
     held_keys: Vec<(u32, Combo)>,
@@ -65,7 +62,6 @@ impl Exec {
             backend: None,
             keymap: Keymap::new(),
             outputs: None,
-            tree: None,
             mask: 0,
             held_mods: Vec::new(),
             held_keys: Vec::new(),
@@ -74,33 +70,11 @@ impl Exec {
         }
     }
 
-    fn niri(&self) -> Result<Niri> {
-        let s = self.target.niri_socket.as_ref().with_context(|| {
-            format!("{} has no niri socket ($NIRI_SOCKET)", self.target.label())
-        })?;
-        Ok(Niri::new(s))
-    }
-
     fn outputs(&mut self) -> Result<&[OutputRect]> {
         if self.outputs.is_none() {
             self.outputs = Some(self.target.outputs()?);
         }
         Ok(self.outputs.as_deref().unwrap_or_default())
-    }
-
-    fn tree(&mut self) -> Option<&ConfigTree> {
-        if self.target.is_kwin() {
-            return None;
-        }
-        if self.tree.is_none() {
-            let t = self
-                .target
-                .niri_config
-                .as_deref()
-                .and_then(|p| ConfigTree::load(p, &|_| false).ok());
-            self.tree = Some(t);
-        }
-        self.tree.as_ref().and_then(|t| t.as_ref())
     }
 
     /// Open the devices the commands need, with a keymap covering all of
@@ -298,30 +272,6 @@ impl Exec {
         Ok(())
     }
 
-    /// Hint when a `key` combo is really a niri bind (which won't fire).
-    fn bind_hint(&mut self, combo_text: &str) {
-        let nested = self.target.nested;
-        if let Some(t) = self.tree() {
-            let all = binds::collect(t);
-            let mk = bind::mod_key(t, nested);
-            if bind::find(&all, combo_text, &mk).is_ok() && !self.global.uinput {
-                eprintln!(
-                    "loft-input: note: `{combo_text}` is a niri keybind; niri ignores virtual-keyboard keys (the focused app gets them). Use `bind {combo_text}` to run the bind."
-                );
-            }
-        }
-    }
-
-    fn binds(&mut self) -> Result<(Vec<Bind>, String)> {
-        let nested = self.target.nested;
-        let path = self.target.niri_config.clone();
-        let t = self.tree().with_context(|| match &path {
-            Some(p) => format!("can't read the niri config {}", p.display()),
-            None => format!("no niri config known for {}", "the target"),
-        })?;
-        Ok((binds::collect(t), bind::mod_key(t, nested)))
-    }
-
     pub fn run(&mut self, cmd: &Cmd) -> Result<()> {
         if self.global.verbose {
             eprintln!("> {cmd:?}");
@@ -433,13 +383,6 @@ impl Exec {
             Cmd::Key { combos } => {
                 for c in combos {
                     let combo = parse_combo(c)?;
-                    if combo
-                        .mods
-                        .iter()
-                        .any(|m| matches!(m, Modifier::Super | Modifier::Level3 | Modifier::Alt))
-                    {
-                        self.bind_hint(c);
-                    }
                     self.combo(&combo, true, true)?;
                 }
             }
@@ -458,22 +401,16 @@ impl Exec {
                 sleep(ms(*n));
             }
             Cmd::Bind {
-                combo,
+                name,
                 list,
                 dry_run,
-            } => self.bind(combo.as_deref(), *list, *dry_run)?,
+            } => self.bind(name.as_deref(), *list, *dry_run)?,
             Cmd::Info { json } => self.info(*json)?,
             Cmd::Spawn { command } => {
-                if self.target.is_live() && !self.global.live {
-                    bail!("refusing to spawn on the live desktop without --live");
+                if self.target.is_live() {
+                    bail!("`spawn` starts apps in a test session only (--session NAME)");
                 }
-                if self.target.is_kwin() {
-                    self.spawn_kwin(command)?;
-                } else {
-                    self.niri()?.action(niri_ipc::Action::Spawn {
-                        command: command.clone(),
-                    })?;
-                }
+                self.spawn(command)?;
             }
             Cmd::Shot { args } => {
                 if let Some(b) = self.backend.as_mut() {
@@ -486,46 +423,14 @@ impl Exec {
         Ok(())
     }
 
-    fn bind(&mut self, combo: Option<&str>, list: bool, dry_run: bool) -> Result<()> {
-        if self.target.is_kwin() {
-            return self.bind_kwin(combo, list, dry_run);
+    /// KWin sees loft-input's keys (they come from the host like a real
+    /// keyboard's), so `key COMBO` already fires global shortcuts. `bind`
+    /// runs one by name through kglobalaccel on the session's bus:
+    /// `bind "kwin/Window Close"`, `bind --list`.
+    fn bind(&mut self, name: Option<&str>, list: bool, dry_run: bool) -> Result<()> {
+        if self.target.is_live() {
+            bail!("`bind` runs shortcuts of a test session only (--session NAME)");
         }
-        let (all, mk) = self.binds()?;
-        if list || combo.is_none() {
-            println!("Mod = {mk}");
-            for b in all.iter().filter(|b| !b.shadowed) {
-                println!("{:<28} {}", b.combo, b.action_text);
-            }
-            return Ok(());
-        }
-        let combo = combo.unwrap_or_default();
-        let b = bind::find(&all, combo, &mk)?;
-        let args = bind::action_args(b)?;
-        if dry_run || self.global.verbose {
-            println!("{} → niri msg action {}", b.combo, args.join(" "));
-        }
-        if !dry_run {
-            if self.target.is_live() && !self.global.live {
-                bail!("refusing to run a bind on the live desktop without --live");
-            }
-            let sock = self
-                .target
-                .niri_socket
-                .clone()
-                .context("no niri socket for the target")?;
-            if let Some(be) = self.backend.as_mut() {
-                be.sync()?;
-            }
-            bind::run(b, &sock)?;
-        }
-        Ok(())
-    }
-
-    /// KDE sessions: KWin sees loft-input's keys (they come from the host
-    /// like a real keyboard's), so `key COMBO` already fires global
-    /// shortcuts. `bind` runs one by name through kglobalaccel on the
-    /// session's bus: `bind kwin/Window Close`, `bind --list`.
-    fn bind_kwin(&mut self, name: Option<&str>, list: bool, dry_run: bool) -> Result<()> {
         let qdbus = |args: &[&str]| -> Result<String> {
             let out = Command::new("qdbus")
                 .envs(&self.target.env)
@@ -568,7 +473,7 @@ impl Exec {
         };
         let (comp, action) = name.split_once('/').with_context(|| {
             format!(
-                "`{name}`: KDE sessions take a shortcut by name, COMPONENT/NAME (e.g. `kwin/Window Close`, see `bind --list`); for a key combo use `key {name}`, which KWin receives directly"
+                "`{name}`: expected a shortcut's name, COMPONENT/NAME (e.g. `kwin/Window Close`, see `bind --list`); for a key combo use `key {name}`"
             )
         })?;
         // kglobalaccel's object paths mangle names like this (component names
@@ -592,117 +497,31 @@ impl Exec {
     }
 
     fn info(&mut self, as_json: bool) -> Result<()> {
-        if self.target.is_kwin() {
-            let outputs = self.target.outputs()?;
-            let b = bounding(&outputs);
-            if as_json {
-                let v = json!({
-                    "target": self.target.name.clone().unwrap_or_else(|| "live".into()),
-                    "compositor": "kwin",
-                    "wayland_display": self.target.wayland_display,
-                    "bounds": b,
-                    "outputs": outputs,
-                });
-                println!("{}", serde_json::to_string_pretty(&v)?);
-            } else {
-                println!(
-                    "{}  KDE session (KWin): outputs only, KWin reports no windows here",
-                    self.target.label()
-                );
-                for o in &outputs {
-                    println!("  {:<8} {}", o.name, o.rect);
-                }
-            }
-            return Ok(());
-        }
-        let niri = self.niri()?;
-        let outputs = niri.outputs()?;
-        let ws = niri.workspaces()?;
-        let wins = niri.windows()?;
-        let layers = niri.layers().unwrap_or_default();
+        let outputs = self.target.outputs()?;
         let b = bounding(&outputs);
-        let win_rows: Vec<serde_json::Value> = wins
-            .iter()
-            .map(|w| {
-                let r = window_rect(w, &ws, &outputs);
-                json!({
-                    "id": w.id, "app_id": w.app_id, "title": w.title, "pid": w.pid,
-                    "workspace_id": w.workspace_id, "focused": w.is_focused,
-                    "floating": w.is_floating, "rect": r,
-                })
-            })
-            .collect();
         if as_json {
             let v = json!({
                 "target": self.target.name.clone().unwrap_or_else(|| "live".into()),
                 "wayland_display": self.target.wayland_display,
-                "niri_socket": self.target.niri_socket,
                 "bounds": b,
                 "outputs": outputs,
-                "windows": win_rows,
-                "layers": layers.iter().map(|l| json!({
-                    "namespace": l.namespace, "output": l.output,
-                    "layer": format!("{:?}", l.layer),
-                    "keyboard": format!("{:?}", l.keyboard_interactivity),
-                })).collect::<Vec<_>>(),
-                "workspaces": ws.iter().map(|w| json!({
-                    "id": w.id, "idx": w.idx, "name": w.name, "output": w.output,
-                    "active": w.is_active, "focused": w.is_focused,
-                })).collect::<Vec<_>>(),
             });
             println!("{}", serde_json::to_string_pretty(&v)?);
-            return Ok(());
-        }
-        println!(
-            "{}  (all coordinates: global logical px; bounds {})",
-            self.target.label(),
-            b
-        );
-        println!("outputs:");
-        for o in &outputs {
+        } else {
             println!(
-                "  {:<8} {}  scale {}  {}",
-                o.name, o.rect, o.scale, o.transform
+                "{}  (all coordinates: global logical px; bounds {b})",
+                self.target.label()
             );
-        }
-        println!("windows:");
-        for (w, row) in wins.iter().zip(&win_rows) {
-            let _ = row;
-            let (ww, wh) = w.layout.window_size;
-            let r = match window_rect(w, &ws, &outputs) {
-                Some(r) => format!("{r}  center {:.0},{:.0}", r.center().0, r.center().1),
-                None if !w.is_floating => format!(
-                    "tiled {ww}x{wh}, column {:?} (niri reports no position for tiled windows)",
-                    w.layout.pos_in_scrolling_layout.map(|p| p.0).unwrap_or(0)
-                ),
-                None => format!("{ww}x{wh} (not on a visible workspace)"),
-            };
-            println!(
-                "  #{:<4} {:<22} {:<30} {}{}{}",
-                w.id,
-                w.app_id.as_deref().unwrap_or("?"),
-                format!("\"{}\"", w.title.as_deref().unwrap_or("")),
-                r,
-                if w.is_focused { "  focused" } else { "" },
-                if w.is_floating { "  floating" } else { "" },
-            );
-        }
-        println!("layer surfaces (niri reports no geometry for these):");
-        for l in &layers {
-            println!(
-                "  {:<28} {:<10} on {}  keyboard {:?}",
-                l.namespace,
-                format!("{:?}", l.layer),
-                l.output,
-                l.keyboard_interactivity
-            );
+            for o in &outputs {
+                println!("  {:<8} {}  scale {}", o.name, o.rect, o.scale);
+            }
         }
         Ok(())
     }
 
-    /// KDE sessions: a transient unit bound to the session's, with its
+    /// A transient unit bound to the session's, with its
     /// environment, so `loft-dev --stop` takes it down too.
-    fn spawn_kwin(&self, command: &[String]) -> Result<()> {
+    fn spawn(&self, command: &[String]) -> Result<()> {
         let unit = self
             .target
             .env
@@ -711,10 +530,7 @@ impl Exec {
         let mut cmd = Command::new("systemd-run");
         cmd.args(["--user", "--quiet", "--collect"])
             .arg(format!("--property=BindsTo={unit}"))
-            .arg(format!("--property=After={unit}"))
-            // The user manager's environment may name the real desktop's
-            // niri; the session's own variables follow.
-            .arg("--property=UnsetEnvironment=NIRI_SOCKET");
+            .arg(format!("--property=After={unit}"));
         for (k, v) in &self.target.env {
             cmd.arg(format!("--setenv={k}={v}"));
         }

@@ -11,7 +11,7 @@ import qs.menubar
 // live capture of the window (niri-loft: WindowThumb), else a snapshot
 // where one exists (Previews / WindowThumbs), else the app icon in the
 // window's shape — its title, and where it is (desktop, display, or
-// hidden on the parking workspace). Click a card to focus that window
+// minimized). Click a card to focus that window
 // anywhere (a hidden one comes back first), × closes it, ⋯ or a right-click
 // gives Move to Desktop ▸ / Display ▸ / Hide; middle-click closes too.
 // The dock opens and closes it (Dock.qml): the pointer may travel from the
@@ -47,7 +47,7 @@ PanelWindow {
     property real progress: shown ? 1 : 0
     Behavior on progress {
         NumberAnimation {
-            duration: 200
+            duration: Motion.reduce ? 0 : root.shown ? 160 : Motion.menuFade
             easing.type: Easing.OutCubic
         }
     }
@@ -73,10 +73,9 @@ PanelWindow {
     }
 
     BackgroundEffect.blurRegion: blur
-    Region {
+    GlassBlur {
         id: blur
-        item: Theme.blur && root.shown ? panel : null
-        radius: panel.radius
+        glass: Theme.menuBlur && root.shown ? panel : null
     }
 
     // ── Layout ───────────────────────────────────────────────────────────
@@ -108,15 +107,16 @@ PanelWindow {
         property real holdH: 0
         width: Math.max(grid.width + 24, holdW)
         height: Math.max(head.height + grid.height + 34, holdH)
-        radius: 20
-        strength: 2
+        menu: true
+        cards: true
+        radius: Theme.menuRadius + 7
         x: {
             const want = root.edge === "left" ? root.ax + 10 - slide : root.edge === "right" ? root.ax - width - 10 + slide : root.ax - width / 2;
-            return Math.max(8, Math.min(root.width - width - 8, want));
+            return Math.round(Math.max(8, Math.min(root.width - width - 8, want)));
         }
         y: {
             const want = root.edge === "bottom" ? root.ay - height - 10 + slide : root.ay - height / 2;
-            return Math.max(40, Math.min(root.height - height - 8, want));
+            return Math.round(Math.max(40, Math.min(root.height - height - 8, want)));
         }
         opacity: root.progress
         scale: 0.94 + 0.06 * root.progress
@@ -157,7 +157,7 @@ PanelWindow {
                 }
                 text: root.appId !== "" ? Apps.name(root.appId) : ""
                 elide: Text.ElideRight
-                color: Theme.text
+                color: Theme.menuText
                 font.family: Theme.fontUi
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
@@ -169,7 +169,7 @@ PanelWindow {
                     verticalCenter: parent.verticalCenter
                 }
                 text: root.count === 1 ? "1 window" : `${root.count} windows`
-                color: Theme.subtext
+                color: Theme.menuSecondary
                 font.family: Theme.fontUi
                 font.pixelSize: 11
             }
@@ -196,7 +196,7 @@ PanelWindow {
 
     // Where a window is, in words.
     function where(w) {
-        if (Previews.isParked(w))
+        if (Previews.isHidden(w))
             return "Hidden";
         const ws = Compositor.workspaceMap[w.workspace_id];
         if (!ws)
@@ -228,7 +228,7 @@ PanelWindow {
         id: card
         required property int modelData
         readonly property var win: Compositor.windowMap[modelData] ?? null
-        readonly property bool parked: win ? Previews.isParked(win) : false
+        readonly property bool hidden: win ? Previews.isHidden(win) : false
         readonly property string thumb: Previews.thumb(modelData)
         // A picture to show: the live capture, else the cached snapshot.
         readonly property bool pictured: live.ready || thumb !== ""
@@ -244,7 +244,7 @@ PanelWindow {
         Rectangle {
             anchors.fill: parent
             radius: 14
-            color: card.hot ? Theme.withAlpha(Theme.text, 0.1) : "transparent"
+            color: card.hot ? GlassBackdrop.veil(0.08) : "transparent"
             Behavior on color {
                 ColorAnimation {
                     duration: 120
@@ -284,15 +284,13 @@ PanelWindow {
                 anchors.centerIn: parent
                 width: card.pictured ? root.thumbW : Math.max(72, card.size[0] * card.fit)
                 height: card.pictured ? root.thumbH : Math.max(48, card.size[1] * card.fit)
-                opacity: card.parked ? 0.55 : 1
+                opacity: card.hidden ? 0.55 : 1
 
                 Rectangle {
                     anchors.fill: parent
                     visible: !card.pictured
                     radius: 10
-                    color: Theme.withAlpha(Theme.text, 0.08)
-                    border.width: 1
-                    border.color: Theme.withAlpha(Theme.text, 0.12)
+                    color: GlassBackdrop.veil(0.08)
                     AppIcon {
                         anchors.centerIn: parent
                         width: Math.min(56, parent.height * 0.6)
@@ -346,13 +344,13 @@ PanelWindow {
                     radius: 11
                     color: "transparent"
                     border.width: 2
-                    border.color: Theme.accent
+                    border.color: Theme.menuSelection
                 }
             }
 
             // Hidden: a pill on the frame.
             Rectangle {
-                visible: card.parked
+                visible: card.hidden
                 anchors {
                     bottom: parent.bottom
                     bottomMargin: 6
@@ -361,12 +359,12 @@ PanelWindow {
                 width: hiddenText.implicitWidth + 16
                 height: 20
                 radius: 10
-                color: Theme.withAlpha(Theme.bg, 0.8)
+                color: Theme.withAlpha(Theme.neutral.raised, 0.85)
                 Text {
                     id: hiddenText
                     anchors.centerIn: parent
                     text: "Hidden"
-                    color: Theme.text
+                    color: Theme.menuText
                     font.family: Theme.fontUi
                     font.pixelSize: 11
                     font.weight: Font.Medium
@@ -382,14 +380,14 @@ PanelWindow {
                 height: 20
                 radius: 10
                 visible: card.hot
-                color: closeMouse.containsMouse ? Theme.trafficClose : Theme.withAlpha(Theme.bg, 0.85)
+                color: closeMouse.containsMouse ? Theme.trafficClose : Theme.withAlpha(Theme.neutral.raised, 0.92)
                 border.width: 1
-                border.color: Theme.withAlpha(Theme.text, 0.2)
+                border.color: Theme.withAlpha(Theme.menuText, 0.2)
                 Icon {
                     anchors.centerIn: parent
                     text: "󰅖"
                     size: 12
-                    color: closeMouse.containsMouse ? "#4d0000" : Theme.text
+                    color: closeMouse.containsMouse ? "#4d0000" : Theme.menuText
                 }
                 MouseArea {
                     id: closeMouse
@@ -408,14 +406,14 @@ PanelWindow {
                 height: 20
                 radius: 10
                 visible: card.hot
-                color: moreMouse.containsMouse ? Theme.withAlpha(Theme.accent, 0.9) : Theme.withAlpha(Theme.bg, 0.85)
+                color: moreMouse.containsMouse ? Theme.neutral.raised : Theme.withAlpha(Theme.neutral.raised, 0.92)
                 border.width: 1
-                border.color: Theme.withAlpha(Theme.text, 0.2)
+                border.color: Theme.withAlpha(Theme.menuText, 0.2)
                 Icon {
                     anchors.centerIn: parent
                     text: "󰇘"
                     size: 13
-                    color: Theme.text
+                    color: Theme.menuText
                 }
                 MouseArea {
                     id: moreMouse
@@ -444,7 +442,7 @@ PanelWindow {
             horizontalAlignment: Text.AlignHCenter
             text: card.win ? (card.win.title || Apps.name(card.win.app_id)) : ""
             elide: Text.ElideRight
-            color: Theme.text
+            color: Theme.menuText
             font.family: Theme.fontUi
             font.pixelSize: 12
             font.weight: Font.Medium
@@ -461,7 +459,7 @@ PanelWindow {
             horizontalAlignment: Text.AlignHCenter
             text: card.win ? root.where(card.win) : ""
             elide: Text.ElideRight
-            color: Theme.subtext
+            color: Theme.menuSecondary
             font.family: Theme.fontUi
             font.pixelSize: 11
         }

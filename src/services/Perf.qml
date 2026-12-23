@@ -81,6 +81,37 @@ Singleton {
     property real lastCpuTicks: -1
     property real lastCpuAt: 0
     property int childCount: 0
+    // Lag the shell doesn't cause itself (#16): time the GUI thread was ready
+    // to run but had no core (a build on every core), and pages it had to read
+    // back from swap or disk. Samples over the last windowS.
+    property var waits: []        // {wait: ms per second, faults: per second}
+    property real lastWaitNs: -1
+    property real lastFaults: -1
+    property real lastHostAt: 0
+    readonly property int cpuWaitMs: waits.length ? Math.round(waits.reduce((a, b) => a + b.wait, 0) / waits.length) : 0
+    readonly property int faultsPerS: waits.length ? Math.round(waits.reduce((a, b) => a + b.faults, 0) / waits.length) : 0
+
+    function sampleHost() {
+        schedFile.reload();
+        threadStatFile.reload();
+        const now = Date.now();
+        const wait = parseInt(schedFile.text().split(" ")[1]);
+        const st = threadStatFile.text();
+        const faults = parseInt(st.slice(st.lastIndexOf(")") + 2).split(" ")[9]); // majflt
+        if (isNaN(wait) || isNaN(faults))
+            return;
+        if (lastWaitNs >= 0 && now > lastHostAt) {
+            const s = (now - lastHostAt) / 1000;
+            const w = waits.slice();
+            w.push({ wait: (wait - lastWaitNs) / 1e6 / s, faults: (faults - lastFaults) / s });
+            if (w.length > windowS * 1000 / sampleMs)
+                w.shift();
+            waits = w;
+        }
+        lastWaitNs = wait;
+        lastFaults = faults;
+        lastHostAt = now;
+    }
     readonly property real cpuAvg: cpuHistory.length ? Math.round(cpuHistory.reduce((a, b) => a + b, 0) / cpuHistory.length) : 0
 
     FileView {
@@ -92,6 +123,20 @@ Singleton {
     FileView {
         id: statmFile
         path: `/proc/${root.pid}/statm`
+        blockLoading: true
+        printErrors: false
+    }
+    // The GUI thread's scheduler counters: "<ns running> <ns runnable but
+    // waiting for a core> <slices>" (the process's main thread is the GUI one).
+    FileView {
+        id: schedFile
+        path: `/proc/${root.pid}/task/${root.pid}/schedstat`
+        blockLoading: true
+        printErrors: false
+    }
+    FileView {
+        id: threadStatFile
+        path: `/proc/${root.pid}/task/${root.pid}/stat`
         blockLoading: true
         printErrors: false
     }
@@ -127,6 +172,7 @@ Singleton {
         if (!isNaN(pages))
             rssMB = Math.round(pages * 4096 / 1048576);
         childCount = childrenFile.text().trim().split(/\s+/).filter(s => s !== "").length;
+        sampleHost();
         check();
     }
     Timer {
@@ -203,6 +249,10 @@ echo $n`, "sh", String(root.pid), String(Math.floor(Quickshell.launchTime.getTim
 
     function likelyCulprit(l) {
         const v = VideoWallpapers;
+        if (l.p99 > 50 && cpuWaitMs >= 50)
+            return `the computer is busy: the GUI thread waited ${cpuWaitMs} ms of every second for a free CPU core`;
+        if (l.p99 > 50 && faultsPerS >= 20)
+            return `the shell's memory was swapped out: ${faultsPerS} pages a second read back from disk`;
         if (v.playingCount > 0 && v.decodePath.indexOf("zero-copy") < 0)
             return `${v.playingCount} video wallpaper(s) playing, decoded as "${v.decodePath}" (frames may be copied through the CPU; try Settings → Appearance → Wallpaper → Video wallpapers: Still frame)`;
         if (v.playingCount > 0)
@@ -224,7 +274,7 @@ echo $n`, "sh", String(root.pid), String(Math.floor(Quickshell.launchTime.getTim
         const now = Date.now();
         if (now - persist.loggedAt > 10 * 60 * 1000) {
             persist.loggedAt = now;
-            console.warn(`loft perf: shell slow for ${windowS}s+ (cpu ${cpu}%, lag p99 ${l.p99} ms, rss ${rssMB} MB); likely: ${culprit}`);
+            console.warn(`loft perf: shell slow for ${windowS}s+ (cpu ${cpu}%, lag p99 ${l.p99} ms, rss ${rssMB} MB, cpu wait ${cpuWaitMs} ms/s, page-ins ${faultsPerS}/s); likely: ${culprit}`);
         }
         if (Settings.system.perfHint && !persist.hinted) {
             persist.hinted = true;
@@ -246,6 +296,8 @@ echo $n`, "sh", String(root.pid), String(Math.floor(Quickshell.launchTime.getTim
             cpuAvg: cpuAvg,
             window: windowS,
             rssMB: rssMB,
+            cpuWaitMs: cpuWaitMs,
+            faultsPerS: faultsPerS,
             lag: lagStats(),
             settled: settled,
             videos: {
@@ -268,7 +320,7 @@ echo $n`, "sh", String(root.pid), String(Math.floor(Quickshell.launchTime.getTim
     IpcHandler {
         target: "perf"
 
-        // {pid, uptime, reloads, cpu, cpuAvg, rssMB, lag{p50,p99,max,stalls}, videos{…}, surfaces, children, troubled, hints}
+        // {pid, uptime, reloads, cpu, cpuAvg, rssMB, cpuWaitMs, faultsPerS, lag{p50,p99,max,stalls}, videos{…}, surfaces, children, troubled, hints}
         function status(): string {
             return JSON.stringify(root.status());
         }

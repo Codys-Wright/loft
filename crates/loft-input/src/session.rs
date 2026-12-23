@@ -7,27 +7,26 @@
 //! `$XDG_RUNTIME_DIR/loft-dev`), with a `session.env`:
 //!
 //! ```text
-//! NIRI_SOCKET=/run/user/1000/niri.wayland-3.1234.sock
-//! WAYLAND_DISPLAY=wayland-3
-//! LOFT_NIRI_CONFIG=/run/user/1000/loft-dev-agent1/config.kdl
 //! LOFT_SESSION=agent1
-//! NIRI_PID=1234
+//! LOFT_DEV_COMPOSITOR=kwin
+//! WAYLAND_DISPLAY=wayland-loft
+//! LOFT_DEV_HOST_DISPLAY=wayland-1
+//! LOFT_DEV_OUTPUT_RECTS=WL-0=0,0,1600x1000+WL-1=1600,0,1600x1000
+//! KWIN_PID=1234
 //! …
 //! ```
 //!
-//! KDE sessions (`loft-dev --compositor kwin`) have no niri: their
-//! session.env says `LOFT_DEV_COMPOSITOR=kwin`, `WAYLAND_DISPLAY` is KWin's
-//! socket (for clients), `LOFT_DEV_HOST_DISPLAY` the headless host KWin is a
-//! window in (where input and screenshots go), and `LOFT_DEV_OUTPUT_RECTS`
-//! the outputs' layout (`WL-0=0,0,1600x1000+WL-1=1600,0,1600x1000`; `+`, so the file
-//! still sources in a shell).
+//! `WAYLAND_DISPLAY` is KWin's socket (for clients), `LOFT_DEV_HOST_DISPLAY`
+//! the headless host KWin is a window in (where input and screenshots go),
+//! `LOFT_DEV_OUTPUT_RECTS` the outputs' layout (`+`, so the file still
+//! sources in a shell).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 
-use crate::niri::{Niri, OutputRect, Rect};
+use crate::layout::{self, OutputRect, Rect};
 
 pub const DEFAULT_SESSION: &str = "dev";
 
@@ -36,14 +35,7 @@ pub struct Target {
     /// Session name, None for the live desktop.
     pub name: Option<String>,
     pub wayland_display: String,
-    pub niri_socket: Option<PathBuf>,
-    /// The niri entry config (for `bind`).
-    pub niri_config: Option<PathBuf>,
-    /// Whether niri runs nested (winit) — decides `mod-key` vs `mod-key-nested`.
-    pub nested: bool,
-    /// The compositor: `niri`, or `kwin` (a KDE session from loft-dev).
-    pub compositor: String,
-    /// Fixed output layout (KDE sessions: the host's outputs).
+    /// The session's outputs (None, live: KScreen's).
     pub fixed_outputs: Option<Vec<OutputRect>>,
     pub env: BTreeMap<String, String>,
 }
@@ -53,20 +45,12 @@ impl Target {
         self.name.is_none()
     }
 
-    pub fn is_kwin(&self) -> bool {
-        self.compositor == "kwin"
-    }
-
-    /// Enabled outputs, left to right: niri's, or the session's fixed layout.
+    /// Enabled outputs, left to right.
     pub fn outputs(&self) -> Result<Vec<OutputRect>> {
-        if let Some(o) = &self.fixed_outputs {
-            return Ok(o.clone());
+        match &self.fixed_outputs {
+            Some(o) => Ok(o.clone()),
+            None => layout::kscreen(),
         }
-        let s = self
-            .niri_socket
-            .as_ref()
-            .with_context(|| format!("{} has no niri socket ($NIRI_SOCKET)", self.label()))?;
-        Niri::new(s).outputs()
     }
 
     pub fn label(&self) -> String {
@@ -128,16 +112,6 @@ fn pid_alive(pid: &str) -> bool {
     !pid.is_empty() && Path::new(&format!("/proc/{pid}")).exists()
 }
 
-/// The niri pid recorded for a session (NIRI_PID, else from the socket name
-/// `niri.wayland-N.PID.sock`).
-pub fn niri_pid(env: &BTreeMap<String, String>) -> Option<String> {
-    env.get("NIRI_PID").cloned().or_else(|| {
-        let s = env.get("NIRI_SOCKET")?;
-        let stem = s.strip_suffix(".sock")?;
-        Some(stem.rsplit('.').next()?.to_string())
-    })
-}
-
 /// `NAME=X,Y,WxH+…` (LOFT_DEV_OUTPUT_RECTS), left to right.
 pub fn parse_output_rects(s: &str) -> Result<Vec<OutputRect>> {
     let mut out = Vec::new();
@@ -149,33 +123,17 @@ pub fn parse_output_rects(s: &str) -> Result<Vec<OutputRect>> {
             name: name.trim().to_string(),
             rect: Rect::parse(r)?,
             scale: 1.0,
-            transform: "Normal".into(),
         });
     }
-    out.sort_by(|a, b| {
-        (a.rect.x, a.rect.y)
-            .partial_cmp(&(b.rect.x, b.rect.y))
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    layout::sort(&mut out);
     Ok(out)
 }
 
-fn is_kwin(env: &BTreeMap<String, String>) -> bool {
-    env.get("LOFT_DEV_COMPOSITOR").is_some_and(|c| c == "kwin")
-}
-
-/// Whether a session's compositor still runs (KWin and its host for KDE
-/// sessions; niri, and its socket, otherwise).
+/// Whether a session's KWin, and the host it's a window in, still run.
 fn alive(env: &BTreeMap<String, String>) -> bool {
-    if is_kwin(env) {
-        return ["KWIN_PID", "LOFT_DEV_HOST_PID"]
-            .iter()
-            .all(|k| env.get(*k).is_some_and(|p| pid_alive(p)));
-    }
-    niri_pid(env).is_some_and(|p| pid_alive(&p))
-        && env
-            .get("NIRI_SOCKET")
-            .is_some_and(|s| Path::new(s).exists())
+    ["KWIN_PID", "LOFT_DEV_HOST_PID"]
+        .iter()
+        .all(|k| env.get(*k).is_some_and(|p| pid_alive(p)))
 }
 
 /// Every loft-dev session dir with a session.env: (name, dir, env, alive).
@@ -214,67 +172,34 @@ pub fn load(name: &str) -> Result<Target> {
         format!("no loft-dev session `{name}` ({} missing) — start one with `loft-dev --session {name}`", file.display())
     })?;
     let env = parse_env(&text);
-    let kwin = is_kwin(&env);
-    // KDE sessions: input and screenshots go to the host KWin runs in.
-    let display = env
-        .get(if kwin {
-            "LOFT_DEV_HOST_DISPLAY"
-        } else {
-            "WAYLAND_DISPLAY"
-        })
-        .cloned()
-        .with_context(|| format!("{} has no WAYLAND_DISPLAY", file.display()))?;
-    if kwin && !alive(&env) {
+    let var = |k: &str| {
+        env.get(k)
+            .with_context(|| format!("{} has no {k}", file.display()))
+    };
+    if !alive(&env) {
         bail!(
-            "session `{name}` is not running (KWin exited); restart it with `loft-dev --session {name} --compositor kwin`"
+            "session `{name}` is not running (KWin exited); restart it with `loft-dev --session {name}`"
         );
     }
-    let fixed_outputs = env
-        .get("LOFT_DEV_OUTPUT_RECTS")
-        .map(|s| parse_output_rects(s))
-        .transpose()?;
-    if !kwin
-        && let Some(pid) = niri_pid(&env)
-        && !pid_alive(&pid)
-    {
-        bail!(
-            "session `{name}` is not running (niri {pid} exited); restart it with `loft-dev --session {name}`"
-        );
-    }
-    let niri_config = env
-        .get("LOFT_NIRI_CONFIG")
-        .map(PathBuf::from)
-        .or_else(|| Some(dir.join("config.kdl")).filter(|p| p.exists()));
+    let display = var("LOFT_DEV_HOST_DISPLAY")?.clone();
+    let outputs = parse_output_rects(var("LOFT_DEV_OUTPUT_RECTS")?)?;
     Ok(Target {
         name: Some(name.to_string()),
         wayland_display: display,
-        niri_socket: env.get("NIRI_SOCKET").map(PathBuf::from),
-        niri_config,
-        // `loft-dev --outputs` runs niri on virtual outputs, not nested.
-        nested: env.get("LOFT_DEV_NESTED").is_none_or(|v| v != "0"),
-        compositor: if kwin { "kwin" } else { "niri" }.into(),
-        fixed_outputs,
+        fixed_outputs: Some(outputs),
         env,
     })
 }
 
-/// The desktop this process runs in ($WAYLAND_DISPLAY / $NIRI_SOCKET).
+/// The desktop this process runs in ($WAYLAND_DISPLAY).
 pub fn live() -> Result<Target> {
     let display = std::env::var("WAYLAND_DISPLAY")
         .ok()
         .filter(|v| !v.is_empty())
         .context("$WAYLAND_DISPLAY is not set")?;
-    let niri_socket = std::env::var_os("NIRI_SOCKET")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from);
-    let niri_socket_set = niri_socket.is_some();
     Ok(Target {
         name: None,
         wayland_display: display,
-        niri_socket,
-        niri_config: loft_niri::config::entry_config(None),
-        nested: false,
-        compositor: if niri_socket_set { "niri" } else { "unknown" }.into(),
         fixed_outputs: None,
         env: BTreeMap::new(),
     })
@@ -337,12 +262,9 @@ mod tests {
 
     #[test]
     fn parses_session_env() {
-        let env = parse_env(
-            "NIRI_SOCKET=/run/user/1000/niri.wayland-3.4242.sock\nWAYLAND_DISPLAY=wayland-3\n# c\nLOFT_THEME_PATH=a:b=c\n",
-        );
+        let env = parse_env("WAYLAND_DISPLAY=wayland-3\n# c\nLOFT_THEME_PATH=a:b=c\n");
         assert_eq!(env["WAYLAND_DISPLAY"], "wayland-3");
         assert_eq!(env["LOFT_THEME_PATH"], "a:b=c");
-        assert_eq!(niri_pid(&env).as_deref(), Some("4242"));
     }
 
     #[test]
@@ -350,7 +272,6 @@ mod tests {
         let env = parse_env(
             "LOFT_DEV_COMPOSITOR=kwin\nKWIN_PID=999999999\nLOFT_DEV_HOST_PID=1\nLOFT_DEV_OUTPUT_RECTS=WL-1=1600,0,1280x800+WL-0=0,0,1600x1000\n",
         );
-        assert!(is_kwin(&env));
         assert!(!alive(&env));
         let o = parse_output_rects(&env["LOFT_DEV_OUTPUT_RECTS"]).unwrap();
         assert_eq!(o[0].name, "WL-0");

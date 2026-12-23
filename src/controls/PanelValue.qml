@@ -22,7 +22,7 @@ GridLayout {
             Layout.fillWidth: !isKey
             Layout.alignment: Qt.AlignTop
             text: pair ? (isKey ? pair[0] : pair[1]) : ""
-            color: isKey ? Theme.subtext : Theme.text
+            color: isKey ? Theme.menuSecondary : Theme.menuText
             font.family: Theme.fontUi
             font.pixelSize: 11
             elide: isKey ? Text.ElideNone : Text.ElideMiddle

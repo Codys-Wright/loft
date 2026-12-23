@@ -96,7 +96,7 @@ ColumnLayout {
 
     // The app list: the selected app, then apps with something set, then
     // open windows; filtered by the search. A string so the Repeater only
-    // rebuilds when the list really changes (niri events re-run this).
+    // rebuilds when the list really changes (window events re-run this).
     readonly property string appsKey: {
         if (!active)
             return "";
@@ -140,7 +140,7 @@ ColumnLayout {
 
         Text {
             Layout.fillWidth: true
-            text: "Keys are remapped before apps see them, the way a Mac keyboard works: ⌘ (the Super key) runs app shortcuts — ⌘C copies, ⌘Q quits — and in terminals ⌘C / ⌘V copy and paste without sending Ctrl+C. Each app gets the groups meant for its kind (terminal, browser, file manager, editor). If an app misbehaves, fix it below under Apps instead of turning a group off everywhere. The window-manager shortcuts (Mod+…) are niri's: Keyboard Shortcuts."
+            text: "Keys are remapped before apps see them, the way a Mac keyboard works: ⌘ (the Super key) runs app shortcuts — ⌘C copies, ⌘Q quits — and in terminals ⌘C / ⌘V copy and paste without sending Ctrl+C. Each app gets the groups meant for its kind (terminal, browser, file manager, editor). If an app misbehaves, fix it below under Apps instead of turning a group off everywhere. The window-manager shortcuts (Mod+…) are in Keyboard Shortcuts."
             color: Theme.subtext
             font.family: Theme.fontUi
             font.pixelSize: 11

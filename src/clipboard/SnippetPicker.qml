@@ -32,10 +32,9 @@ PanelWindow {
     color: "transparent"
 
     BackgroundEffect.blurRegion: blur
-    Region {
+    GlassBlur {
         id: blur
-        item: Theme.blur && open ? panel : null
-        radius: panel.radius
+        glass: Theme.menuBlur && open ? panel : null
     }
 
     property string query: ""
@@ -77,7 +76,8 @@ PanelWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.round(parent.height * 0.4 - height / 2)
         radius: Theme.panelRadius + 8
-        strength: 1.6
+        menu: true
+        cards: true
 
         MouseArea {
             anchors.fill: parent
@@ -98,14 +98,14 @@ PanelWindow {
                 Icon {
                     text: G.snippet
                     size: 20
-                    color: Theme.accent
+                    color: Theme.menuSecondary
                 }
 
                 TextInput {
                     id: search
                     Layout.fillWidth: true
-                    color: Theme.text
-                    selectionColor: Theme.withAlpha(Theme.accent, 0.5)
+                    color: Theme.menuText
+                    selectionColor: Theme.withAlpha(Theme.menuSelection, 0.5)
                     font.family: Theme.fontUi
                     font.pixelSize: 20
                     clip: true
@@ -118,7 +118,7 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: search.text === ""
                         text: "Type a trigger or search snippets"
-                        color: Theme.withAlpha(Theme.subtext, 0.7)
+                        color: Theme.menuSecondary
                         font: search.font
                     }
 
@@ -144,7 +144,7 @@ PanelWindow {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 1
-                color: Theme.glassBorder
+                color: Theme.menuSeparator
             }
 
             Item {
@@ -156,7 +156,7 @@ PanelWindow {
                     visible: root.rows.length === 0
                     horizontalAlignment: Text.AlignHCenter
                     text: Snippets.items.length === 0 ? "No snippets yet — add some in Settings → Keyboard & Mouse → Snippets" : "No matches"
-                    color: Theme.subtext
+                    color: Theme.menuSecondary
                     font.family: Theme.fontUi
                     font.pixelSize: 13
                 }
@@ -177,8 +177,8 @@ PanelWindow {
                         readonly property bool selected: index === root.current
                         width: ListView.view.width
                         height: 54
-                        radius: 12
-                        color: selected ? Theme.withAlpha(Theme.accent, 0.28) : mouse.containsMouse ? Theme.withAlpha(Theme.text, 0.07) : "transparent"
+                        radius: Theme.menuRowRadius + 2
+                        color: selected ? Theme.menuSelection : mouse.containsMouse ? GlassBackdrop.veil(0.07) : "transparent"
 
                         MouseArea {
                             id: mouse
@@ -202,12 +202,12 @@ PanelWindow {
                                 Layout.preferredWidth: Math.max(76, trig.implicitWidth + 14)
                                 Layout.preferredHeight: 22
                                 radius: 6
-                                color: Theme.withAlpha(Theme.accent, item.selected ? 0.35 : 0.18)
+                                color: Theme.withAlpha(item.selected ? Theme.menuOnSelection : Theme.menuText, item.selected ? 0.18 : 0.09)
                                 Text {
                                     id: trig
                                     anchors.centerIn: parent
                                     text: item.modelData.trigger ?? ""
-                                    color: Theme.text
+                                    color: item.selected ? Theme.menuOnSelection : Theme.menuText
                                     font.family: "monospace"
                                     font.pixelSize: 12
                                 }
@@ -220,7 +220,7 @@ PanelWindow {
                                 Text {
                                     Layout.fillWidth: true
                                     text: item.modelData.name || "Untitled"
-                                    color: Theme.text
+                                    color: item.selected ? Theme.menuOnSelection : Theme.menuText
                                     font.family: Theme.fontUi
                                     font.pixelSize: 13
                                     font.weight: Font.Medium
@@ -230,7 +230,7 @@ PanelWindow {
                                     Layout.fillWidth: true
                                     // Variables shown as-is: {clipboard} is filled at expansion.
                                     text: (item.modelData.text ?? "").replace(/\s+/g, " ").trim() || "(empty)"
-                                    color: Theme.subtext
+                                    color: item.selected ? Theme.menuOnSelection : Theme.menuSecondary
                                     font.family: Theme.fontUi
                                     font.pixelSize: 11
                                     elide: Text.ElideRight
@@ -249,14 +249,14 @@ PanelWindow {
                 Text {
                     Layout.fillWidth: true
                     text: "↵ type into the focused app   ⌃E edit snippets"
-                    color: Theme.subtext
+                    color: Theme.menuSecondary
                     font.family: Theme.fontUi
                     font.pixelSize: 11
                 }
 
                 Text {
                     text: "Edit snippets…"
-                    color: Theme.accent
+                    color: Theme.menuText
                     font.family: Theme.fontUi
                     font.pixelSize: 11
                     MouseArea {

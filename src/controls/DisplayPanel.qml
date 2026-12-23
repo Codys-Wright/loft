@@ -58,7 +58,7 @@ ColumnLayout {
         Icon {
             text: "󰃞"
             size: 14
-            color: Theme.subtext
+            color: Theme.menuSecondary
         }
         VolumeSlider {
             Layout.fillWidth: true
@@ -68,7 +68,7 @@ ColumnLayout {
         Icon {
             text: "󰃠"
             size: 14
-            color: Theme.subtext
+            color: Theme.menuSecondary
         }
     }
 
@@ -127,7 +127,7 @@ ColumnLayout {
         Icon {
             text: "󰝤"
             size: 14
-            color: Theme.subtext
+            color: Theme.menuSecondary
         }
         VolumeSlider {
             Layout.fillWidth: true
@@ -137,7 +137,7 @@ ColumnLayout {
         Icon {
             text: "󰝣"
             size: 14
-            color: Theme.subtext
+            color: Theme.menuSecondary
         }
     }
 

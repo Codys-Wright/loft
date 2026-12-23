@@ -63,7 +63,7 @@ ColumnLayout {
 
         SettingsRow {
             label: "Hiding windows"
-            hint: "niri has no minimize: Hide parks an app's windows on a \"hidden-<display>\" workspace; Show All brings them back"
+            hint: "Hide minimizes an app's windows; Show All or a click on its icon brings them back"
         }
     }
 

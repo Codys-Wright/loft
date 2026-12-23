@@ -54,7 +54,7 @@ PanelWindow {
     readonly property bool concealed: FullscreenChrome.barConcealedOn(screenName)
     // KWin draws no title bar on a fullscreen window, so a revealed bar
     // brings one down under it, as macOS does: the traffic lights (green
-    // leaves full screen) and the title. niri-loft has its own.
+    // leaves full screen) and the title.
     readonly property var titleWindow: hides ? Displays.fullscreenWindowOn(modelData) : null
     readonly property int titleHeight: 28
     // A bar menu (or a status item's panel), the Control Center or the Sound

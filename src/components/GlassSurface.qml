@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import qs.services
+import "glass.js" as Glass
 
 // The Liquid Glass material (docs/DESIGN-GOLDEN-GATE.md): a tinted,
 // semi-transparent fill the compositor blurs behind (the owning window adds
@@ -8,7 +9,8 @@ import qs.services
 // bright top specular for depth. Every value comes from Theme: the Liquid
 // Glass slider (Theme.glass) sets fill, tint and text shadow together, and
 // Reduce transparency (Theme.reduceTransparency) turns it into a flat opaque
-// fill — no surface picks its own opacity.
+// fill — no surface picks its own opacity. `menu: true` is the neutral glass
+// every menu and popup shares.
 //
 // The window's blur: `BackgroundEffect.blurRegion: blur` always, and the
 // Region's `item` turns null when the glass is gone (blur off, panel hidden,
@@ -36,17 +38,46 @@ Rectangle {
     // Clear glass: a light frost over the blurred backdrop instead of the
     // theme's tint (the dock; Theme.clearFillFor), with a stronger specular.
     property bool clear: false
+    // The neutral glass of menus and popups (Theme.menu*): the same whatever
+    // the palette, dense enough for its text over any wallpaper, with a soft
+    // shadow. Surfaces inside one become quiet cards: a lift, no outline
+    // (`card: true` where the panel's glass is a sibling, not a parent).
+    property bool menu: false
+    // A panel with cards on it: just dense enough for the text on them.
+    property bool cards: false
+    // How dense, for a menu surface that needs more than Theme.menuFill: a
+    // popup over its own window (no blur there).
+    property real density: 0
+    property bool shadow: menu && !nested
+    property bool card: nested && host !== null && host.neutral
+    readonly property bool neutral: menu || card
 
     default property alias content: body.data
     readonly property bool isGlassSurface: true
     property bool nested: false
+    // The surface around this one.
+    property var host: null
 
-    radius: Theme.radius
-    color: clear ? Theme.clearFillFor(strength) : Theme.fillFor(strength)
-    border.width: showBorder ? 1 : 0
+    radius: menu ? Theme.menuRadius : Theme.radius
+    property color fill: {
+        if (card)
+            return Theme.withAlpha(Theme.dark ? "#ffffff" : "#000000", Math.min(cardVeil, 0.055 * strength));
+        if (menu)
+            return Theme.withAlpha(Theme.menuFill, Math.max(density, Theme.menuFill.a, cards ? Glass.floorUnderCards(Theme.menuFill.g, Theme.menuSecondary.g, Theme.dark, cardVeil) : 0));
+        return clear ? Theme.clearFillFor(strength) : Theme.fillFor(strength);
+    }
+    readonly property real cardVeil: 0.08
+    // The same glass, clearer where the wallpaper behind it leaves room.
+    readonly property bool adaptive: menu && !nested && density === 0 && Theme.menuBlur && !Theme.reduceTransparency && !Theme.increaseContrast
+    readonly property var behind: adaptive ? GlassBackdrop.under(root) : null
+    // The neutral glass draws itself (GlassMaterial), outline and all.
+    color: menu ? "transparent" : fill
+    border.width: showBorder && !neutral ? 1 : 0
     border.color: Theme.glassBorder
 
-    Behavior on color {
+    property bool ready: false
+    Behavior on fill {
+        enabled: root.ready
         ColorAnimation {
             duration: 180
         }
@@ -56,16 +87,34 @@ Rectangle {
         for (let p = parent; p; p = p.parent) {
             if (p.isGlassSurface === true) {
                 nested = true;
+                host = p;
                 break;
             }
         }
+        ready = true;
     }
 
     readonly property bool glassy: !Theme.reduceTransparency
 
+    Loader {
+        active: root.menu
+        z: -1
+        anchors.fill: parent
+        anchors.margins: item ? -item.margin : 0
+        sourceComponent: GlassMaterial {
+            radius: root.radius
+            base: root.fill
+            alpha: Glass.adapt(root.fill.g, root.fill.a, Theme.dark, root.behind)
+            veil: root.cards ? root.cardVeil : 0
+            shadow: root.shadow
+            outline: root.showBorder
+            flush: !root.showEdge
+        }
+    }
+
     // Depth: a darker rim just inside the hairline.
     Rectangle {
-        visible: root.glassy && root.showEdge && Theme.edgeDarken > 0
+        visible: root.glassy && !root.neutral && root.showEdge && Theme.edgeDarken > 0
         anchors.fill: parent
         anchors.margins: root.border.width
         radius: Math.max(0, root.radius - root.border.width)
@@ -76,7 +125,7 @@ Rectangle {
 
     // Specular: a soft sheen down from the top edge …
     Rectangle {
-        visible: root.glassy && root.showHighlight && Theme.specular > 0
+        visible: root.glassy && !root.neutral && root.showHighlight && Theme.specular > 0
         anchors {
             left: parent.left
             right: parent.right
@@ -99,7 +148,7 @@ Rectangle {
 
     // … and a bright line along it, fading out toward the corners.
     Rectangle {
-        visible: root.glassy && root.showHighlight && Theme.specular > 0
+        visible: root.glassy && !root.neutral && root.showHighlight && Theme.specular > 0
         anchors {
             left: parent.left
             right: parent.right
@@ -150,9 +199,9 @@ Rectangle {
         anchors.fill: parent
         // Children that ask their parent for these keep working.
         readonly property real radius: root.radius
-        readonly property color color: root.color
+        readonly property color color: root.fill
 
-        layer.enabled: root.textShadow && !root.nested && Theme.textShadowStrength > 0.02
+        layer.enabled: root.textShadow && !root.neutral && !root.nested && Theme.textShadowStrength > 0.02
         layer.effect: MultiEffect {
             shadowEnabled: true
             shadowColor: Theme.textShadow

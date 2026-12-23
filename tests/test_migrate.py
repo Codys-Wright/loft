@@ -137,10 +137,10 @@ class Migrate(Home):
                 "qylock-osu": "qylock-osu", "qylock-osumania": "qylock-osu@mania",
             },
         )  # fmt: skip
-        # 4 themes (with loft), 4 variants (loft 1, cozytile 1, material-you 1, osu 1);
-        # osu / osumania share colors and wallpapers, so 2 + 5 colors and 5 wallpapers.
-        self.assertEqual((s["themes"], s["variants"], s["chips"]), (4, 4, 8))
-        self.assertEqual(s["facets"]["colors"], 7)
+        # 5 themes (with loft and liquid-glass), 5 variants (loft 1, liquid-glass 1, cozytile 1, material-you 1, osu 1);
+        # osu / osumania share colors and wallpapers, so 4 + 5 colors and 5 wallpapers.
+        self.assertEqual((s["themes"], s["variants"], s["chips"]), (5, 5, 10))
+        self.assertEqual(s["facets"]["colors"], 9)
         self.assertEqual(s["facets"]["wallpapers"], 5)
         self.assertEqual(s["facets"]["lock"], 7)
         self.assertEqual(s["facets"]["material"], 3)  # liquid-glass (loft), imported, imported-dense

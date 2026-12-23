@@ -2,7 +2,7 @@
 // run by `nix flake check` (app-icons):
 // node tests/appicons.test.js src/services/appicons.js
 //
-// Regression: a niri window-rule naming ~25 app ids (Settings → Window Rules
+// Regression: a window rule naming ~25 app ids (Settings → Window Rules
 // lists them all, each with an AppIcon) froze the shell. Quickshell emitted
 // DesktopEntries valuesChanged in bursts (rescans + reordered rows), Apps.qml
 // dropped its caches on each, and every AppIcon re-ran ~12 uncached theme

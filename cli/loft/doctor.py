@@ -134,6 +134,8 @@ def cmd_perf(ctx, a) -> None:
         print(f"               {p.get('screen', '?'):<10} {state:<26} {'display copy' if p.get('copy') else 'original':<13} {p.get('size', '')}  {p.get('path', '')}")
     print(f"surfaces     {s.get('surfaces', 0)} wallpaper surfaces")
     print(f"children     {len(kids)}: " + ", ".join(f"{k['name']}{' (zombie)' if k['state'] == 'Z' else ''}" for k in kids))
+    if "cpuWaitMs" in s:
+        print(f"host         waiting for a CPU core {s['cpuWaitMs']} ms/s · pages read back from swap or disk {s.get('faultsPerS', 0)}/s")
     if s.get("hints"):
         print("shell says   " + "; ".join(s["hints"]))
     print()

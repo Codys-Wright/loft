@@ -1,0 +1,19 @@
+[package]
+name = "loft-config"
+version = "0.1.0"
+description = "Loft desktop settings: shortcuts, window rules and spaces, kept as JSON for loft-kwin and the shell"
+edition.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "loft-config"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0.104"
+clap = { version = "4.6.7", features = ["derive"] }
+# The shortcut file is KDL v1.
+kdl = { version = "6.7.1", default-features = false, features = ["v1", "span"] }
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"

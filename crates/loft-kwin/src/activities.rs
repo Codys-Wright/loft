@@ -415,7 +415,12 @@ async fn apply(p: &Proxy<'_>, map: &mut Map, ops: &[Op]) -> Vec<String> {
 /// `loft-kwin spaces list` / `prune [--dry-run]`.
 pub async fn cli(args: &[String]) -> Result<()> {
     let sub = args.first().map(String::as_str).unwrap_or("list");
-    let dry = args.iter().any(|a| a == "--dry-run" || a == "-n");
+    // A mistyped --dry-run must not prune for real.
+    let dry = match args.get(1..).unwrap_or_default() {
+        [] => false,
+        [a] if sub == "prune" && (a == "--dry-run" || a == "-n") => true,
+        _ => anyhow::bail!("usage: loft-kwin spaces list | prune [--dry-run]"),
+    };
     let conn = Connection::session().await?;
     let path = map_path(&state_dir());
     let (mut map, existed) = load(&path);

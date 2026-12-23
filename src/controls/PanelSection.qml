@@ -22,21 +22,20 @@ Item {
     implicitHeight: 24
     implicitWidth: label.implicitWidth + 40
 
-    Rectangle {
+    MenuHighlight {
         anchors.fill: parent
-        radius: Theme.controlRadius
-        color: sec.lit ? Theme.accent : "transparent"
+        lit: sec.lit
     }
 
     Text {
         id: label
         anchors {
             left: parent.left
-            leftMargin: 10
+            leftMargin: Theme.menuRowInset
             verticalCenter: parent.verticalCenter
         }
         text: sec.text
-        color: sec.lit ? Theme.bg : Theme.subtext
+        color: sec.lit ? Theme.menuOnSelection : Theme.menuSecondary
         font.family: Theme.fontUi
         font.pixelSize: 11
         font.weight: Font.DemiBold
@@ -45,12 +44,12 @@ Item {
     Text {
         anchors {
             right: chevron.visible ? chevron.left : parent.right
-            rightMargin: 10
+            rightMargin: Theme.menuRowInset
             verticalCenter: parent.verticalCenter
         }
         visible: sec.trailing !== ""
         text: sec.trailing
-        color: sec.lit ? Theme.bg : Theme.subtext
+        color: sec.lit ? Theme.menuOnSelection : Theme.menuSecondary
         font.family: Theme.fontUi
         font.pixelSize: 11
     }
@@ -60,13 +59,13 @@ Item {
         visible: sec.collapsible
         anchors {
             right: parent.right
-            rightMargin: 10
+            rightMargin: Theme.menuRowInset
             verticalCenter: parent.verticalCenter
         }
         text: "󰅂"
         size: 12
         rotation: sec.expanded ? 90 : 0
-        color: sec.lit ? Theme.bg : Theme.subtext
+        color: sec.lit ? Theme.menuOnSelection : Theme.menuSecondary
         Behavior on rotation {
             NumberAnimation {
                 duration: 150

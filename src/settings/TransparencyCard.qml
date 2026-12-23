@@ -6,7 +6,7 @@ import qs.services
 // Transparency and Blur (Settings → Appearance, mirrored at the top of
 // Window Rules): one master dial from Solid to Clear that moves window
 // opacity, terminal backgrounds, GTK glass and the shell's own glass
-// together, and one from Frosted to Clear (no blur) for niri's blur. Under
+// together, and one from Frosted to Clear (no blur) for the blur. Under
 // Advanced, each value the master dial drives, overridable one by one
 // (Transparency.qml has the plumbing, cli/loft/render/look.py the curves).
 SettingsCard {
@@ -150,7 +150,7 @@ SettingsCard {
             enabled: WindowRules.enabled && !Transparency.reduced
             overridden: WindowRules.userGlass.focused !== undefined
             value: WindowRules.glass.focused ?? 0.9
-            followText: `Following Transparency · niri fades the whole window, text too`
+            followText: `Following Transparency · fades the whole window, text too`
             onPicked: v => WindowRules.setGlass({ focused: v })
             onFollow: WindowRules.setGlass({ focused: null })
         }
@@ -199,7 +199,7 @@ SettingsCard {
 
         Text {
             Layout.fillWidth: true
-            text: "Transparency moves each of these from the theme's value (the middle of the slider) toward opaque or toward its clearest: windows ease in and stop at 55 % (focused) and 40 % (others) — clearer is an override away here, since niri fades their text too; terminal backgrounds go to 30 % (their text stays opaque); GTK glass to 30 %. Windows kept opaque in Window Rules stay opaque."
+            text: "Transparency moves each of these from the theme's value (the middle of the slider) toward opaque or toward its clearest: windows ease in and stop at 55 % (focused) and 40 % (others) — clearer is an override away here, since their text fades too; terminal backgrounds go to 30 % (their text stays opaque); GTK glass to 30 %. Windows kept opaque in Window Rules stay opaque."
             color: Theme.subtext
             font.family: Theme.fontUi
             font.pixelSize: 11

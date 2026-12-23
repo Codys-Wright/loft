@@ -3,7 +3,7 @@
   "kind": "motion",
   "id": "minimal",
   "name": "Minimal",
-  "description": "Crossfades only in the shell; niri animations off",
+  "description": "Crossfades only in the shell",
   "data": {
     "minimal": true
   }

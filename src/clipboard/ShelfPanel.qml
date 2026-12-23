@@ -50,10 +50,9 @@ PanelWindow {
     color: "transparent"
 
     BackgroundEffect.blurRegion: blur
-    Region {
+    GlassBlur {
         id: blur
-        item: Theme.blur && expanded ? panel : null
-        radius: panel.radius
+        glass: Theme.menuBlur && expanded ? panel : null
     }
 
     // Leaving the shelf mid-drag: stay out a moment (the pointer often
@@ -104,7 +103,7 @@ PanelWindow {
         signal clicked
         property string tip
         size: 15
-        color: hbMouse.containsMouse ? Theme.text : Theme.subtext
+        color: hbMouse.containsMouse ? Theme.menuText : Theme.menuSecondary
         MouseArea {
             id: hbMouse
             anchors.fill: parent
@@ -135,7 +134,7 @@ PanelWindow {
         width: 8
         height: 80
         radius: 4
-        color: Theme.withAlpha(Theme.accent, handleMouse.containsMouse ? 0.9 : 0.6)
+        color: Theme.withAlpha(Theme.menuSelection, handleMouse.containsMouse ? 0.9 : 0.6)
 
         MouseArea {
             id: handleMouse
@@ -153,8 +152,9 @@ PanelWindow {
         width: root.panelWidth
         height: parent.height
         x: root.onLeft ? 8 : parent.width - width - 8
+        menu: true
+        cards: true
         radius: 22
-        strength: dropArea.containsDrag ? 2.2 : 1.6
 
         Keys.onEscapePressed: Shelf.open = false
         focus: Shelf.open && root.onThisScreen
@@ -185,9 +185,9 @@ PanelWindow {
             anchors.margins: 6
             radius: parent.radius - 6
             visible: dropArea.containsDrag
-            color: Theme.withAlpha(Theme.accent, 0.12)
+            color: Theme.withAlpha(Theme.menuSelection, 0.12)
             border.width: 2
-            border.color: Theme.withAlpha(Theme.accent, 0.7)
+            border.color: Theme.withAlpha(Theme.menuSelection, 0.7)
         }
 
         ColumnLayout {
@@ -204,12 +204,12 @@ PanelWindow {
                 Icon {
                     text: G.tray
                     size: 16
-                    color: Theme.accent
+                    color: Theme.menuSecondary
                 }
                 Text {
                     Layout.fillWidth: true
                     text: Shelf.items.length > 0 ? `Shelf · ${Shelf.items.length}` : "Shelf"
-                    color: Theme.text
+                    color: Theme.menuText
                     font.family: Theme.fontUi
                     font.pixelSize: 14
                     font.weight: Font.DemiBold
@@ -245,13 +245,13 @@ PanelWindow {
                         Layout.alignment: Qt.AlignHCenter
                         text: G.tray
                         size: 34
-                        color: Theme.withAlpha(Theme.subtext, 0.6)
+                        color: Theme.menuSecondary
                     }
                     Text {
                         Layout.alignment: Qt.AlignHCenter
                         horizontalAlignment: Text.AlignHCenter
                         text: "Drop files, links or text here.\nDrag them out when you get there."
-                        color: Theme.subtext
+                        color: Theme.menuSecondary
                         font.family: Theme.fontUi
                         font.pixelSize: 12
                     }
@@ -270,7 +270,7 @@ PanelWindow {
                         width: ListView.view.width
                         height: 52
                         radius: 12
-                        color: dragMouse.containsMouse ? Theme.withAlpha(Theme.text, 0.12) : Theme.withAlpha(Theme.text, 0.06)
+                        color: dragMouse.containsMouse ? GlassBackdrop.veil(0.12) : GlassBackdrop.veil(0.06)
 
                         // What actually gets dragged out (Drag.Automatic starts a
                         // system drag-and-drop with this mime data).
@@ -314,7 +314,7 @@ PanelWindow {
                                 Layout.preferredWidth: 36
                                 Layout.preferredHeight: 36
                                 radius: 9
-                                color: Theme.withAlpha(Theme.text, 0.08)
+                                color: GlassBackdrop.veil(0.08)
                                 clip: true
 
                                 Icon {
@@ -322,7 +322,7 @@ PanelWindow {
                                     visible: thumb.status !== Image.Ready
                                     text: root.iconFor(card.modelData)
                                     size: 18
-                                    color: card.modelData.kind === "url" ? Theme.accent : Theme.subtext
+                                    color: card.modelData.kind === "url" ? Theme.menuText : Theme.menuSecondary
                                 }
                                 Image {
                                     id: thumb
@@ -340,7 +340,7 @@ PanelWindow {
                                 Text {
                                     Layout.fillWidth: true
                                     text: card.modelData.name
-                                    color: Theme.text
+                                    color: Theme.menuText
                                     font.family: Theme.fontUi
                                     font.pixelSize: 12
                                     font.weight: Font.Medium
@@ -349,7 +349,7 @@ PanelWindow {
                                 Text {
                                     Layout.fillWidth: true
                                     text: card.modelData.kind === "file" ? card.modelData.value.replace(Quickshell.env("HOME"), "~").replace(/\/[^/]*$/, "") || "/" : card.modelData.kind === "url" ? "Link" : `Text · ${card.modelData.value.length} characters`
-                                    color: Theme.subtext
+                                    color: Theme.menuSecondary
                                     font.family: Theme.fontUi
                                     font.pixelSize: 10
                                     elide: Text.ElideMiddle
@@ -360,7 +360,7 @@ PanelWindow {
                                 visible: dragMouse.containsMouse || copyMouse.containsMouse || rmMouse.containsMouse
                                 text: G.copy
                                 size: 13
-                                color: copyMouse.containsMouse ? Theme.text : Theme.subtext
+                                color: copyMouse.containsMouse ? Theme.menuText : Theme.menuSecondary
                                 MouseArea {
                                     id: copyMouse
                                     anchors.fill: parent
@@ -374,7 +374,7 @@ PanelWindow {
                                 visible: dragMouse.containsMouse || copyMouse.containsMouse || rmMouse.containsMouse
                                 text: G.close
                                 size: 13
-                                color: rmMouse.containsMouse ? Theme.urgent : Theme.subtext
+                                color: rmMouse.containsMouse ? Theme.urgent : Theme.menuSecondary
                                 MouseArea {
                                     id: rmMouse
                                     anchors.fill: parent
@@ -393,7 +393,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 visible: root.hasItems
                 text: "Drag out to drop · double-click to open"
-                color: Theme.subtext
+                color: Theme.menuSecondary
                 font.family: Theme.fontUi
                 font.pixelSize: 10
                 horizontalAlignment: Text.AlignHCenter

@@ -15,6 +15,7 @@ import tarfile
 import tempfile
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from loft import greeter, greeter_helper
@@ -57,6 +58,10 @@ def helper(root: Path, *argv: str, stdin=None) -> tuple[int, str]:
 class Helper(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        # A host running Loft has its own maxBytes in /etc/loft/greeter.json.
+        config = unittest.mock.patch.object(greeter_helper, "CONFIG", self.root / "no-host-config.json")
+        config.start()
+        self.addCleanup(config.stop)
 
     def tearDown(self):
         shutil.rmtree(self.root)
@@ -99,12 +104,8 @@ class Helper(unittest.TestCase):
         self.refused(GOOD, name="../x", why="bad name")
         bad_main = [GOOD[0], ("greeter.json", b'{"main": "theme.json"}', tarfile.REGTYPE)]
         self.refused(bad_main, why="main")
-        old = greeter_helper.DEFAULT_MAX_BYTES
-        greeter_helper.DEFAULT_MAX_BYTES = 10
-        try:
+        with unittest.mock.patch.object(greeter_helper, "DEFAULT_MAX_BYTES", 10):
             self.refused(GOOD, why="larger than")
-        finally:
-            greeter_helper.DEFAULT_MAX_BYTES = old
 
     def test_root_flag_refused_as_root(self):
         if os.geteuid() != 0:

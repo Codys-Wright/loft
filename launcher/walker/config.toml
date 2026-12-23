@@ -4,9 +4,9 @@ force_keyboard_focus = true
 close_when_open = true
 click_to_close = true
 selection_wrap = true
-# niri blurs behind the sheet (ext-background-effect-v1).
+# KWin blurs behind the sheet (ext-background-effect-v1).
 ext_background_effect_blur = true
-blur_corner_radius = 26
+blur_corner_radius = 24
 
 [placeholders]
 "default" = { input = "Spotlight Search", list = "No Results" }

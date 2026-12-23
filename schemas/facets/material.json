@@ -36,13 +36,13 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 31,
-          "description": "niri blur passes (niri clamps to 1..31): more = a wider, softer blur, and more GPU work"
+          "description": "Kept from older packs: the compositor's blur passes. KWin has one blur strength of its own, so nothing reads this"
         },
         "offset": {
           "type": "number",
           "minimum": 0,
           "maximum": 100,
-          "description": "niri blur sample offset (niri: 0..100): with passes, how far the blur reaches"
+          "description": "Kept from older packs, as `passes`: nothing reads it"
         }
       },
       "additionalProperties": false
@@ -102,7 +102,7 @@
     },
     "windows": {
       "type": "object",
-      "description": "App windows (niri window rules, written by loft-niri): translucent with blur behind, focused and unfocused opacity. Off without blur.enabled; Settings \u2192 Window Rules overrides per user and per app.",
+      "description": "App windows: translucent with blur behind, focused and unfocused opacity. Off without blur.enabled; Settings \u2192 Window Rules overrides per user and per app.",
       "properties": {
         "translucent": {
           "type": "boolean"

@@ -1,5 +1,5 @@
 """`loft mcp`: a Model Context Protocol server over stdio, so an AI agent can
-drive the desktop (niri + the Loft shell) with structured tools instead of
+drive the desktop (KWin + the Loft shell) with structured tools instead of
 clicking pixels. The tools are in mcptools.py; this module is the protocol.
 
 MCP over stdio is JSON-RPC 2.0, one message per line (no embedded newlines).
@@ -273,9 +273,9 @@ def _error(mid: Any, code: int, message: str) -> dict:
 def add_parser(top) -> None:
     s = top.add_parser(
         "mcp",
-        help="MCP server on stdio: niri + Loft shell tools for an AI agent",
+        help="MCP server on stdio: desktop + Loft shell tools for an AI agent",
         description="Speaks the Model Context Protocol (JSON-RPC 2.0, one message per line) on "
-        "stdin/stdout. Needs the desktop session's NIRI_SOCKET and WAYLAND_DISPLAY (plus "
+        "stdin/stdout. Needs the desktop session's WAYLAND_DISPLAY (plus "
         "XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS). Logs one line per call on stderr. "
         "`--list-tools` prints the tools and exits.",
     )

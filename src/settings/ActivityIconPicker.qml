@@ -24,16 +24,14 @@ ColumnLayout {
                 readonly property bool selected: picker.current === modelData.kde
                 implicitWidth: 30
                 implicitHeight: 30
-                radius: 7
-                color: selected ? Theme.withAlpha(Theme.accent, 0.3) : hov.containsMouse ? Theme.withAlpha(Theme.text, 0.1) : "transparent"
-                border.width: selected ? 1 : 0
-                border.color: Theme.accent
+                radius: Theme.menuRowRadius
+                color: selected ? Theme.menuSelection : hov.containsMouse ? GlassBackdrop.veil(0.1) : "transparent"
 
                 Icon {
                     anchors.centerIn: parent
                     text: choice.modelData.glyph
                     size: 16
-                    color: Theme.text
+                    color: choice.selected ? Theme.menuOnSelection : Theme.menuText
                 }
                 MouseArea {
                     id: hov
