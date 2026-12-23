@@ -914,7 +914,7 @@ hard-coded (KWin 6.8.2, `src/window.cpp`):
   (`MoveResizeFilter::keyboardKey` in `src/input.cpp`). Releasing the key mid-drag takes
   effect at the next pointer motion. The patch keeps all of that.
 
-**The patches.** `loft-kwin-patched` carries three, all applying to 6.7.5 and 6.8.2. Two
+**The patches.** `loft-kwin-patched` carries three of Loft's own, all applying to 6.7.5 and 6.8.2. Two
 are off until a kwinrc key is set: this one, and
 `nix/kwin/client-window-menu-service.patch` ([Windows] `ClientWindowMenuService`: the
 window menus apps with their own title bars ask for go to Loft, §4.4). The third,
@@ -929,6 +929,12 @@ was shifted right and down by the shadow's margin. It is on the Plasma/6.8 branc
 no release up to 6.8.4. **Drop it when the packaged KWin has it**: the build then stops with
 "Reversed (or previously applied) patch detected". 6.7 has other code there and doesn't
 get the patch.
+
+`programs.loft.gtkMenuBlur` (off by default) is the switch that uses it: GTK 4 menus become
+glass. It isn't automatic because CSS can't tell which KWin is running, and on an unpatched
+one the blur would sit beside the menu. Turn it on together with `plasma.kwinPackage`, and
+log in again so the new KWin runs. GTK before 4.24 ignores the blur and shows the menu 86%
+opaque, still readable.
 
 **The patch** (`nix/kwin/tile-while-moving-modifier.patch`, ~30 lines, upstreamable):
 a kcfg entry `[Windows] TileWhileMovingModifier` = `Shift` (default) | `Alt` | `Ctrl` |

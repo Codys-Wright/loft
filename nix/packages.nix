@@ -31,6 +31,8 @@
 #                          ClientWindowMenuService: apps' own window menus → Loft)
 #                          + nix/kwin/unique-script-ids.patch (a KWin script id is
 #                          never handed out twice, so kdotool can't stop Loft's)
+#                          + on 6.8, nix/kwin/blur-region-client-side-shadow.patch
+#                          (upstream's: blur behind GTK 4 menus where they are)
 #   loft-kwin-tile-modifier  sets that key while Loft runs in Plasma, reverts after
 #   loft-kwin-window-menu  the same for ClientWindowMenuService
 #
