@@ -2,11 +2,22 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const src = fs.readFileSync(process.argv[2], 'utf8').replace(/^\.pragma library.*$/m, '');
-const H = new Function(`${src}; return { subscribe, parse, command, detail, key, hold };`)();
+const H = new Function(`${src}; return { subscribe, parse, command, detail, key, hold, reason };`)();
 const base = { v: 1, owner: 'w2:7', seq: 42, state: 'listening', mode: 'ptt', mic: true,
     muted: false, voice: true, thread: true, transcript: 'hello', reply: '', tool: '', error: '' };
 const parse = (change, prev) => H.parse(JSON.stringify({...base, ...change}), prev);
-assert.deepEqual(JSON.parse(H.subscribe()), { v: 1, cmd: 'subscribe' });
+assert.deepEqual(JSON.parse(H.subscribe()), { v: 1, cmd: 'subscribe', fullReply: true });
+assert.equal(parse({reply:'a'.repeat(20000),result:true}).reply.length, 20000);
+assert.equal(parse({wakeArmed:'yes'}), null);
+const ready = parse({mode:'ptt',wakeArmed:true,controls:true});
+const press = {};
+H.key(press,ready,true,1);
+assert.equal(JSON.parse(H.hold(press,ready)).cmd,'ptt');
+const talking = parse({mode:'conversation',busy:true,working:true,controls:true,task:'abc'});
+assert.equal(JSON.parse(H.key({},talking,true,2)).cmd,'hangup');
+assert.equal(JSON.parse(H.command(talking,'hangup')).cmd,'hangup');
+assert.equal(JSON.parse(H.command(talking,'stopTask')).cmd,'stopTask');
+assert.equal(H.command(ready,'stopTask'),'');
 const s = parse({});
 assert.equal(H.detail(s), 'hello');
 assert.equal(H.detail(parse({transcript: 'hello again', seq: 43}, s)), 'hello again');
@@ -50,7 +61,8 @@ assert.equal(edge(false, 1400), '');
 edge(true, 2000);
 assert.equal(H.hold(g, parse({owner:'other'})), '');
 assert.equal(edge(false, 2400), '');
-for (const state of [null, parse({muted:true}), parse({mode:'off'}), parse({mode:'wake'})]) {
+for (const [state, why] of [[null,'Desktop offline'], [parse({muted:true}),'Microphone muted'], [parse({mode:'off'}),'Voice is off'], [parse({busy:true}),'Composer busy']]) {
+    assert.equal(H.reason(state), why);
     assert.equal(edge(true, 3000, state), '');
     assert.equal(H.hold(g, state), '');
     assert.equal(edge(false, 3500, state), '');

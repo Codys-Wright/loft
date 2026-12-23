@@ -56,7 +56,7 @@ ColumnLayout {
         SettingsRow {
             visible: Hermes.online
             label: "Microphone"
-            hint: "Hold to talk, double-tap for conversation, tap again to leave. Wake listens for a phrase."
+            hint: "Ready: hold Right Ctrl or use a wake phrase enabled in Hermes. Double-tap for Talk, tap again to hang up without stopping work."
             SettingsSegmented {
                 options: Hermes.modes
                 current: Hermes.mode

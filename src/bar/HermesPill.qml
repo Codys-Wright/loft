@@ -9,7 +9,10 @@ Rectangle {
     required property real room
     property real barHeight: 30
     readonly property var info: Hermes.snapshot
-    readonly property bool expanded: Hermes.online && ((info.active ?? (info.state !== "idle" && info.state !== "error")) || !!info.reply)
+    readonly property bool expanded: Hermes.online && ((info.active ?? (info.state !== "idle" && info.state !== "error")) || !!info.working || !!info.reply)
+    property bool showAll: false
+    readonly property string reply: info.reply || ""
+    onReplyChanged: showAll = false
     readonly property string agent: info.agent || "Hermes"
     readonly property string engine: ({ "gpt-live": "GPT-Live", "voice-chat": "Voice Chat", "gemini-live": "Gemini Live", "grok-live": "Grok Live", "elevenlabs-live": "ElevenLabs Live" })[info.engine] ?? ""
 
@@ -22,7 +25,7 @@ Rectangle {
             screen: Hermes.screen
             anchors { top: true; left: true }
             implicitWidth: Math.min(480, (screen?.width ?? 500) - 20)
-            implicitHeight: Math.ceil(64 + Math.min(body.implicitHeight, Math.min(360, (screen?.height ?? 800) * 0.33)))
+            implicitHeight: Math.ceil(102 + Math.min(body.implicitHeight, Math.min(360, (screen?.height ?? 800) * 0.33)))
             margins.top: pill.barHeight + 5
             margins.left: Math.round(Math.max(10, Math.min((screen?.width ?? 500) - implicitWidth - 10, pill.x + pill.width - implicitWidth)))
             color: "transparent"
@@ -63,15 +66,49 @@ Rectangle {
                         }
                     }
                 }
+                RowLayout {
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 14; bottomMargin: 8 }
+                    height: 34
+                    spacing: 18
+                    Action {
+                        visible: !!pill.reply && (pill.showAll || answer.truncated)
+                        text: pill.showAll ? "Show less" : "Show more"
+                        color: Theme.accent
+                        onActivated: {
+                            pill.showAll = !pill.showAll;
+                            Qt.callLater(scroll.follow);
+                        }
+                    }
+                    Item { Layout.fillWidth: true }
+                    Action {
+                        visible: !!pill.info.result
+                        text: "Dismiss"
+                        onActivated: Hermes.send("dismiss")
+                    }
+                    Action {
+                        visible: !!pill.info.active
+                        text: "Hang up"
+                        onActivated: Hermes.send("hangup")
+                    }
+                    Action {
+                        visible: !!pill.info.working && !!pill.info.task
+                        text: "■ Stop task"
+                        color: Theme.urgent
+                        onActivated: Hermes.send("stopTask")
+                    }
+                }
                 Flickable {
                     id: scroll
-                    anchors { fill: parent; margins: 16; topMargin: 48 }
+                    anchors { fill: parent; margins: 16; topMargin: 48; bottomMargin: 54 }
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     contentHeight: body.implicitHeight
                     contentWidth: width
                     // Follow new text, not heartbeat frames, so scrolling back sticks.
-                    function follow() { contentY = Math.max(0, contentHeight - height); }
+                    function follow() {
+                        const bottom = Math.max(0, contentHeight - height);
+                        contentY = pill.showAll ? Math.min(answer.y, bottom) : bottom;
+                    }
                     onContentHeightChanged: Qt.callLater(follow)
                     onHeightChanged: Qt.callLater(follow)
                     Column {
@@ -97,9 +134,14 @@ Rectangle {
                             visible: !!pill.info.transcript && !!pill.info.reply
                             color: Theme.glassBorder
                         }
-                        Caption { text: pill.info.reply || "" }
                         Caption {
-                            text: pill.info.transcript || pill.info.reply ? "" : Hermes.detail || pill.info.state
+                            id: answer
+                            text: pill.reply
+                            maximumLineCount: pill.showAll || !pill.info.result ? 2147483647 : 4
+                            elide: pill.showAll || !pill.info.result ? Text.ElideNone : Text.ElideRight
+                        }
+                        Caption {
+                            text: pill.info.working ? "Working · " + (pill.info.tool || pill.agent) : pill.info.transcript || pill.reply ? "" : Hermes.detail || pill.info.state
                             color: Theme.subtext
                         }
                     }
@@ -115,9 +157,9 @@ Rectangle {
             }
         }
     }
-    readonly property bool active: info.state !== "idle" || !!info.mic || !!Hermes.detail
-    readonly property string label: Hermes.modes.find(m => m.value === Hermes.mode)?.label ?? "Off"
-    width: Math.min(Math.max(0, room), active ? 440 : 186)
+    readonly property bool active: info.state !== "idle" || !!info.mic || !!Hermes.detail || !!Hermes.notice
+    readonly property string label: Hermes.modes.find(m => m.value === Hermes.mode)?.label ?? "Wake"
+    width: Math.min(Math.max(0, room), active ? 440 : info.wakeArmed ? 294 : 218)
     height: 24
     radius: height / 2
     color: Theme.surface
@@ -152,13 +194,24 @@ Rectangle {
         Action {
             visible: Hermes.online
             text: pill.label
-            onActivated: Hermes.setMode(Hermes.modes[(Hermes.modes.findIndex(m => m.value === Hermes.mode) + 1) % Hermes.modes.length].value)
+            onActivated: {
+                if (Hermes.mode === "conversation") Hermes.send("hangup");
+                else Hermes.setMode(Hermes.mode === "ptt" ? "off" : "ptt");
+            }
+        }
+        Action {
+            visible: Hermes.online && Hermes.mode === "ptt" && !pill.info.active && !Hermes.muted && !pill.info.busy
+            text: "Talk"
+            color: Theme.accent
+            onActivated: Hermes.setMode("conversation")
         }
         Action {
             Layout.fillWidth: true
             elide: Text.ElideRight
             maximumLineCount: 1
             text: {
+                if (Hermes.notice) return Hermes.notice;
+                if (!Hermes.online) return "Desktop offline";
                 const s = pill.info;
                 const state = s.state === "idle" ? "Hermes" : s.state;
                 if (pill.expanded) {
@@ -176,9 +229,10 @@ Rectangle {
             onActivated: Hermes.send("mute", !Hermes.muted)
         }
         Action {
-            visible: pill.info.state !== "idle" || !!pill.info.mic
-            text: "■"
-            onActivated: Hermes.send("cancel")
+            visible: !!pill.info.wakeArmed
+            text: "◉ Wake armed"
+            color: Theme.ok
+            onActivated: Hermes.setMode("off")
         }
     }
 }

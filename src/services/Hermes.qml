@@ -14,10 +14,16 @@ Singleton {
     readonly property var screen: Displays.resolve(output) ?? [...Displays.screens].sort((a, b) => b.x - a.x)[0] ?? null
     readonly property var modes: [
         { value: "off", label: "Off" },
-        { value: "ptt", label: "PTT" },
-        { value: "conversation", label: "Talk" },
-        { value: "wake", label: "Wake" }
+        { value: "ptt", label: "Ready" },
+        { value: "conversation", label: "Talk" }
     ]
+    property string feedback: ""
+    readonly property string notice: feedback || snapshot.notice || ""
+    function explain() {
+        feedback = H.reason(current);
+        if (feedback) feedbackTimer.restart();
+    }
+    Timer { id: feedbackTimer; interval: 2400; onTriggered: root.feedback = "" }
     property var current: null
     property var gesture: ({})
     readonly property bool online: wanted && sock.connected && current !== null
@@ -84,10 +90,11 @@ Singleton {
         }
     }
     Connections {
-        target: root.online && keymap.mapped ? KWin : null
+        target: root.wanted && keymap.mapped ? KWin : null
         function onShortcutKey(id, state) {
             if (id !== "hermes" || (state !== "pressed" && state !== "released")) return;
             const down = state === "pressed";
+            if (down) root.explain();
             root.write(H.key(root.gesture, root.current, down, Date.now()));
             if (!down) holdTimer.stop();
             else if (root.gesture.armed && !holdTimer.running) holdTimer.start();
@@ -96,7 +103,10 @@ Singleton {
     Timer {
         id: holdTimer
         interval: 220
-        onTriggered: root.write(H.hold(root.gesture, root.current))
+        onTriggered: {
+            root.explain();
+            root.write(H.hold(root.gesture, root.current));
+        }
     }
     Socket {
         id: sock

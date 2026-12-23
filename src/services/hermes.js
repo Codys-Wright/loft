@@ -1,16 +1,15 @@
 .pragma library
 
-// Desktop voice v1. Never infer mic state from a key or a pending command.
+// v1 ptt = Ready. Wake is a detector, not an alternative to the keyboard.
 const modes = ["off", "ptt", "conversation", "wake"];
 const states = ["idle", "listening", "transcribing", "thinking", "working", "speaking", "error"];
 
 function subscribe() {
-    return '{"v":1,"cmd":"subscribe"}\n';
+    return '{"v":1,"cmd":"subscribe","fullReply":true}\n';
 }
 
 function parse(line, previous) {
-    if (typeof line !== "string" || line.length > 8192)
-        return null;
+    if (typeof line !== "string" || line.length > 1048576) return null;
     let s;
     try {
         s = JSON.parse(line);
@@ -25,8 +24,8 @@ function parse(line, previous) {
         return null;
     if (![s.transcript, s.reply, s.tool, s.error].every(x => typeof x === "string"))
         return null;
-    if ((s.active !== undefined && typeof s.active !== "boolean") ||
-        [s.engine, s.agent].some(x => x !== undefined && typeof x !== "string"))
+    if ([s.active, s.busy, s.controls, s.wakeArmed, s.working, s.result].some(x => x !== undefined && typeof x !== "boolean") ||
+        [s.engine, s.agent, s.task, s.notice].some(x => x !== undefined && typeof x !== "string"))
         return null;
     return s;
 }
@@ -34,7 +33,7 @@ function parse(line, previous) {
 function detail(s) {
     switch (s.state) {
     case "error": return s.error;
-    case "working": return s.tool;
+    case "working": return s.tool || "Working…";
     case "idle":
     case "speaking": return s.reply.trim();
     default: return s.transcript || s.reply;
@@ -42,8 +41,7 @@ function detail(s) {
 }
 
 function command(s, cmd, value) {
-    if (!s)
-        return "";
+    if (!s) return "";
     switch (cmd) {
     case "mode":
         if (!modes.includes(value)) return "";
@@ -57,6 +55,17 @@ function command(s, cmd, value) {
         if (!s.thread) return "";
         value = undefined;
         break;
+    case "stopTask":
+        if (!s.controls || !s.working || !s.task) return "";
+        return JSON.stringify({ v: 1, owner: s.owner, cmd, task: s.task }) + "\n";
+    case "dismiss":
+        if (!s.controls) return "";
+        value = undefined;
+        break;
+    case "hangup":
+        if (!s.controls) return command(s, "mode", "ptt");
+        value = undefined;
+        break;
     case "cancel":
         value = undefined;
         break;
@@ -65,13 +74,22 @@ function command(s, cmd, value) {
     return JSON.stringify({ v: 1, owner: s.owner, cmd: cmd, value: value }) + "\n";
 }
 
-// The gesture belongs to the same composer until release. Double-tap
-// switches on the second press so a held second press works too.
+function reason(s) {
+    if (!s) return "Desktop offline";
+    if (s.mode === "conversation") return ""; // a tap can always hang up
+    if (s.mode === "off") return "Voice is off";
+    if (s.muted) return "Microphone muted";
+    if (s.busy) return "Composer busy";
+    if (s.mode === "wake") return "Older Desktop: select Ready";
+    return "";
+}
+
+// The gesture belongs to the same composer until release. Never suppress
+// the up edge because the composer became busy while the key was down.
 function key(g, s, down, now) {
     if (!s || (g.owner && g.owner !== s.owner)) {
-        g.down = g.held = false;
-        g.tap = undefined;
-        g.owner = undefined;
+        g.down = g.held = g.armed = false;
+        g.tap = g.owner = undefined;
         return "";
     }
     if (!down) {
@@ -85,20 +103,21 @@ function key(g, s, down, now) {
         g.armed = false;
         return "";
     }
-    if (g.down || s.muted || !["ptt", "conversation"].includes(s.mode)) return "";
+    if (g.down) return "";
+    if (reason(s)) { g.tap = undefined; return ""; }
     g.owner = s.owner;
     g.down = true;
     g.start = now;
     const twice = g.tap !== undefined && now >= g.tap && now - g.tap <= 340;
     g.tap = undefined;
     g.armed = s.mode === "ptt" && !twice;
-    if (s.mode === "conversation") return command(s, "mode", "ptt");
+    if (s.mode === "conversation") return command(s, "hangup");
     if (twice) return command(s, "mode", "conversation");
     return "";
 }
 
 function hold(g, s) {
-    if (!g.down || !g.armed || !s || g.owner !== s.owner || s.muted || s.mode !== "ptt") return "";
+    if (!g.down || !g.armed || !s || g.owner !== s.owner || reason(s) || s.mode !== "ptt") return "";
     g.armed = false;
     g.held = true;
     return command(s, "ptt", true);
