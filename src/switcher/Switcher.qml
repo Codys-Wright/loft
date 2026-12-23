@@ -162,6 +162,9 @@ PanelWindow {
         target: Compositor
         enabled: Compositor.capabilities.shortcutKeys === true
         function onShortcutKey(id, state) {
+            // ⌘Esc: KWin takes the key, so the surface never sees it.
+            if (id === "switcher-cancel" && state === "pressed")
+                root.apply(Switching.closed());
             if (state === "released" || (id !== "switcher-next" && id !== "switcher-prev"))
                 return;
             // A held Tab repeats 25 times a second: too fast to stop on an app.
