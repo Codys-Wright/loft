@@ -172,7 +172,7 @@ PanelWindow {
                             Layout.preferredWidth: 30
                             Layout.preferredHeight: 30
                             radius: 15
-                            color: outputTile.ready && !outputTile.sink.audio.muted ? Theme.menuSelection : Theme.withAlpha(Theme.menuText, 0.15)
+                            color: outputTile.ready && !outputTile.sink.audio.muted ? Theme.menuSelection : GlassBackdrop.veil(0.15)
 
                             Icon {
                                 anchors.centerIn: parent
@@ -335,7 +335,7 @@ PanelWindow {
                             Layout.preferredWidth: 30
                             Layout.preferredHeight: 30
                             radius: 15
-                            color: Sound.micsMuted ? Theme.urgent : Sound.recording ? Theme.warn : Theme.withAlpha(Theme.menuText, 0.15)
+                            color: Sound.micsMuted ? Theme.urgent : Sound.recording ? Theme.warn : GlassBackdrop.veil(0.15)
 
                             Icon {
                                 anchors.centerIn: parent
@@ -402,7 +402,7 @@ PanelWindow {
                             implicitWidth: 44
                             implicitHeight: 26
                             radius: 13
-                            color: Sound.micsMuted ? Theme.urgent : Theme.withAlpha(Theme.menuText, 0.2)
+                            color: Sound.micsMuted ? Theme.urgent : GlassBackdrop.veil(0.2)
 
                             Rectangle {
                                 width: 22

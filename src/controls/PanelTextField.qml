@@ -19,7 +19,7 @@ Rectangle {
     Layout.fillWidth: true
     implicitHeight: 28
     radius: Theme.menuRowRadius
-    color: Theme.withAlpha(Theme.menuText, 0.08)
+    color: GlassBackdrop.field
     border.width: 1
     border.color: input.activeFocus ? Theme.menuSelection : "transparent"
 

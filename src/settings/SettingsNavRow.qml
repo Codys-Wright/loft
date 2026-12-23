@@ -37,7 +37,7 @@ Item {
         anchors.fill: parent
         anchors.margins: -6
         radius: Theme.controlRadius
-        color: mouse.containsMouse && row.available ? Theme.withAlpha(Theme.menuText, 0.06) : "transparent"
+        color: mouse.containsMouse && row.available ? GlassBackdrop.veil(0.06) : "transparent"
     }
 
     MouseArea {
@@ -80,7 +80,7 @@ Item {
                 Layout.fillWidth: true
                 visible: text !== ""
                 text: row.summary
-                color: Theme.menuSecondary
+                color: mouse.containsMouse ? Theme.menuText : Theme.menuSecondary
                 font.family: Theme.fontUi
                 font.pixelSize: 11
                 elide: Text.ElideRight
@@ -91,7 +91,7 @@ Item {
             Layout.maximumWidth: 220
             visible: text !== ""
             text: row.featureOn ? row.value : "Off"
-            color: Theme.menuSecondary
+            color: mouse.containsMouse ? Theme.menuText : Theme.menuSecondary
             font.family: Theme.fontUi
             font.pixelSize: 12
             elide: Text.ElideRight

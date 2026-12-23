@@ -91,7 +91,7 @@ GlassSurface {
                                 Layout.fillWidth: true
                                 implicitHeight: 44
                                 radius: 10
-                                color: hover.containsMouse ? Theme.withAlpha(Theme.menuText, 0.06) : "transparent"
+                                color: hover.containsMouse ? GlassBackdrop.veil(0.06) : "transparent"
 
                                 MouseArea {
                                     id: hover
@@ -109,7 +109,7 @@ GlassSurface {
                                         Layout.preferredWidth: 30
                                         Layout.preferredHeight: 30
                                         radius: 15
-                                        color: Theme.withAlpha(Theme.menuText, 0.14)
+                                        color: GlassBackdrop.veil(0.14)
                                         Icon {
                                             anchors.centerIn: parent
                                             text: item.modelData.icon
@@ -144,7 +144,7 @@ GlassSurface {
                                         Layout.preferredWidth: barLabel.implicitWidth + 14
                                         Layout.preferredHeight: 22
                                         radius: 11
-                                        color: on ? Theme.menuSelection : Theme.withAlpha(Theme.menuText, 0.12)
+                                        color: on ? Theme.menuSelection : GlassBackdrop.veil(0.12)
                                         Text {
                                             id: barLabel
                                             anchors.centerIn: parent
@@ -165,11 +165,11 @@ GlassSurface {
                                         Layout.preferredWidth: 22
                                         Layout.preferredHeight: 22
                                         radius: 11
-                                        color: item.inCc ? Theme.withAlpha(Theme.menuText, 0.10) : Theme.menuSelection
+                                        color: item.inCc ? GlassBackdrop.veil(0.10) : Theme.menuSelection
                                         Text {
                                             anchors.centerIn: parent
                                             text: item.inCc ? "✓" : "+"
-                                            color: item.inCc ? Theme.menuSecondary : Theme.menuOnSelection
+                                            color: item.inCc ? Theme.menuText : Theme.menuOnSelection
                                             font.pixelSize: 14
                                             font.weight: Font.Bold
                                         }

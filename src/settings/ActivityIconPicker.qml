@@ -25,7 +25,7 @@ ColumnLayout {
                 implicitWidth: 30
                 implicitHeight: 30
                 radius: Theme.menuRowRadius
-                color: selected ? Theme.menuSelection : hov.containsMouse ? Theme.withAlpha(Theme.menuText, 0.1) : "transparent"
+                color: selected ? Theme.menuSelection : hov.containsMouse ? GlassBackdrop.veil(0.1) : "transparent"
 
                 Icon {
                     anchors.centerIn: parent

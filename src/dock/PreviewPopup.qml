@@ -244,7 +244,7 @@ PanelWindow {
         Rectangle {
             anchors.fill: parent
             radius: 14
-            color: card.hot ? Theme.withAlpha(Theme.menuText, 0.08) : "transparent"
+            color: card.hot ? GlassBackdrop.veil(0.08) : "transparent"
             Behavior on color {
                 ColorAnimation {
                     duration: 120
@@ -290,7 +290,7 @@ PanelWindow {
                     anchors.fill: parent
                     visible: !card.pictured
                     radius: 10
-                    color: Theme.withAlpha(Theme.menuText, 0.08)
+                    color: GlassBackdrop.veil(0.08)
                     AppIcon {
                         anchors.centerIn: parent
                         width: Math.min(56, parent.height * 0.6)

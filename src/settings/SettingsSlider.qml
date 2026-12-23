@@ -33,7 +33,7 @@ Item {
         width: parent.width - Math.max(56, valueLabel.implicitWidth + 14)
         height: 6
         radius: 3
-        color: Theme.withAlpha(Theme.menuText, 0.15)
+        color: GlassBackdrop.veil(0.15)
 
         Rectangle {
             width: parent.width * Math.max(0, Math.min(1, sl.t))

@@ -19,7 +19,7 @@ Rectangle {
     implicitWidth: Math.max(140, label.implicitWidth + 40)
     implicitHeight: 28
     radius: Theme.menuRowRadius
-    color: Theme.withAlpha(Theme.menuText, hover.containsMouse || menu.visible ? 0.14 : 0.08)
+    color: GlassBackdrop.veil(hover.containsMouse || menu.visible ? 0.14 : 0.08)
     border.width: activeFocus && !menu.visible ? 2 : 0
     border.color: Theme.accent
     opacity: enabled ? 1 : 0.4

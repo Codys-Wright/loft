@@ -9,5 +9,5 @@ Rectangle {
     property bool trail: false
 
     radius: Theme.menuRowRadius
-    color: trail ? Theme.withAlpha(Theme.menuText, 0.1) : lit ? Theme.menuSelection : "transparent"
+    color: trail ? GlassBackdrop.veil(0.1) : lit ? Theme.menuSelection : "transparent"
 }

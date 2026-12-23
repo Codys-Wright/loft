@@ -12,7 +12,7 @@ Rectangle {
     implicitWidth: label.implicitWidth + 22
     implicitHeight: 24
     radius: Theme.menuRowRadius
-    color: primary ? Theme.menuSelection : Theme.withAlpha(Theme.menuText, hover.containsMouse ? 0.16 : 0.10)
+    color: primary ? Theme.menuSelection : GlassBackdrop.veil(hover.containsMouse ? 0.16 : 0.10)
     opacity: enabled ? 1 : 0.45
 
     Text {

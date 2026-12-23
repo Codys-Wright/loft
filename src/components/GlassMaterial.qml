@@ -10,7 +10,11 @@ ShaderEffect {
     id: root
 
     property real radius: 0
-    property color fill: Theme.menuFill
+    // As dense as its text needs over any backdrop …
+    property color base: Theme.menuFill
+    // … and as it is drawn: clearer over a known one (GlassSurface.behind).
+    property real alpha: base.a
+    readonly property color fill: Theme.withAlpha(base, alpha)
     property bool shadow: true
     property bool outline: true
     // Square against the compositor's own frame: a plain fill that continues it.
@@ -19,7 +23,7 @@ ShaderEffect {
     property real veil: 0
 
     // An opaque surface (a popup over its own window) is no lens either.
-    readonly property bool optical: !flush && fill.a < 0.99 && Theme.menuBlur && !Theme.increaseContrast && !Theme.reduceTransparency
+    readonly property bool optical: !flush && base.a < 0.99 && Theme.menuBlur && !Theme.increaseContrast && !Theme.reduceTransparency
     readonly property var list: shadow ? Theme.menuShadows : []
     readonly property var none: ({ color: "transparent", blur: 0, y: 0 })
     readonly property var first: list[0] ?? none
@@ -39,7 +43,7 @@ ShaderEffect {
     // Theme.menuFill; fully tinted glass has no lens left.
     readonly property real band: Math.min(12, (Math.min(width, height) / 2 - margin) * 0.7)
     readonly property real edgeFill: Theme.dark ? 0.4 : 0.6
-    readonly property vector4d optics: Qt.vector4d(band, optical ? edgeFill + (0.95 - edgeFill) * Theme.glass * Theme.glass : 1, optical ? Glass.lift(fill.g, fill.a, Theme.menuSecondary.g, Theme.dark, veil) : 0, optical ? (Theme.dark ? 0.2 : 0.5) * (1 - 0.7 * Theme.glass) : 0)
+    readonly property vector4d optics: Qt.vector4d(band, optical ? edgeFill + (0.95 - edgeFill) * Theme.glass * Theme.glass : 1, optical ? Glass.lift(base.g, base.a, Theme.menuSecondary.g, Theme.dark, veil) : 0, optical ? (Theme.dark ? 0.2 : 0.5) * (1 - 0.7 * Theme.glass) : 0)
 
     blending: true
     fragmentShader: Qt.resolvedUrl("shaders/glass.frag.qsb")

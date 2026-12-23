@@ -170,7 +170,7 @@ PanelWindow {
         width: actRow.implicitWidth + 16
         height: 26
         radius: 13
-        color: actMouse.containsMouse ? Theme.withAlpha(danger ? Theme.urgent : Theme.menuText, 0.16) : Theme.withAlpha(Theme.menuText, 0.08)
+        color: actMouse.containsMouse ? Theme.withAlpha(danger ? Theme.urgent : Theme.menuText, 0.16) : GlassBackdrop.veil(0.08)
         Row {
             id: actRow
             anchors.centerIn: parent
@@ -302,13 +302,13 @@ PanelWindow {
                             width: chip.implicitWidth + 18
                             height: 26
                             radius: 13
-                            color: selected ? Theme.menuSelection : chipMouse.containsMouse ? Theme.withAlpha(Theme.menuText, 0.1) : "transparent"
+                            color: selected ? Theme.menuSelection : chipMouse.containsMouse ? GlassBackdrop.veil(0.1) : "transparent"
 
                             Text {
                                 id: chip
                                 anchors.centerIn: parent
                                 text: modelData.label
-                                color: parent.selected ? Theme.menuOnSelection : Theme.menuSecondary
+                                color: parent.selected ? Theme.menuOnSelection : chipMouse.containsMouse ? Theme.menuText : Theme.menuSecondary
                                 font.family: Theme.fontUi
                                 font.pixelSize: 12
                                 font.weight: parent.selected ? Font.DemiBold : Font.Normal
@@ -396,7 +396,7 @@ PanelWindow {
                                 }
                                 height: 44
                                 radius: Theme.menuRowRadius + 2
-                                color: rowItem.selected ? Theme.menuSelection : rowMouse.containsMouse ? Theme.withAlpha(Theme.menuText, 0.07) : "transparent"
+                                color: rowItem.selected ? Theme.menuSelection : rowMouse.containsMouse ? GlassBackdrop.veil(0.07) : "transparent"
 
                                 MouseArea {
                                     id: rowMouse
@@ -497,7 +497,7 @@ PanelWindow {
                     Layout.preferredWidth: 300
                     Layout.fillHeight: true
                     radius: 16
-                    color: Theme.withAlpha(Theme.menuText, 0.05)
+                    color: GlassBackdrop.veil(0.05)
                     visible: root.row !== null
 
                     ColumnLayout {

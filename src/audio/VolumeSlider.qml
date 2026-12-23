@@ -22,7 +22,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: Theme.withAlpha(Theme.menuText, 0.12)
+        color: GlassBackdrop.veil(0.12)
     }
 
     Rectangle {
@@ -30,7 +30,7 @@ Item {
         width: Math.max(height, parent.width * root.t)
         height: parent.height
         radius: height / 2
-        color: root.dimmed ? Theme.withAlpha(Theme.menuText, 0.35) : root.value > 1.001 ? Theme.warn : Theme.menuText
+        color: root.dimmed ? GlassBackdrop.veil(0.35) : root.value > 1.001 ? Theme.warn : Theme.menuText
 
         Behavior on width {
             enabled: !drag.pressed
@@ -48,7 +48,7 @@ Item {
         width: 2
         height: parent.height - 8
         radius: 1
-        color: root.value >= 1 ? Theme.withAlpha(Theme.neutral.raised, 0.6) : Theme.withAlpha(Theme.menuText, 0.35)
+        color: root.value >= 1 ? Theme.withAlpha(Theme.neutral.raised, 0.6) : GlassBackdrop.veil(0.35)
     }
 
     MouseArea {

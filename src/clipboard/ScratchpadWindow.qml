@@ -93,7 +93,7 @@ FloatingWindow {
         implicitWidth: tbRow.implicitWidth + 16
         implicitHeight: 28
         radius: 14
-        color: active ? Theme.menuSelection : tbMouse.containsMouse ? Theme.withAlpha(Theme.menuText, 0.14) : Theme.withAlpha(Theme.menuText, 0.07)
+        color: active ? Theme.menuSelection : tbMouse.containsMouse ? GlassBackdrop.veil(0.14) : GlassBackdrop.veil(0.07)
         Row {
             id: tbRow
             anchors.centerIn: parent
@@ -183,7 +183,7 @@ FloatingWindow {
                                 width: Math.min(180, tabRow.implicitWidth + 22)
                                 height: 30
                                 radius: 10
-                                color: current ? Theme.withAlpha(Theme.menuText, 0.14) : tabMouse.containsMouse ? Theme.withAlpha(Theme.menuText, 0.07) : "transparent"
+                                color: current ? GlassBackdrop.veil(0.14) : tabMouse.containsMouse ? GlassBackdrop.veil(0.07) : "transparent"
 
                                 MouseArea {
                                     id: tabMouse
@@ -201,7 +201,7 @@ FloatingWindow {
                                     Text {
                                         width: Math.min(implicitWidth, 130)
                                         text: Scratchpad.titleOf(tab.modelData)
-                                        color: tab.current ? Theme.menuText : Theme.menuSecondary
+                                        color: tab.current || tabMouse.containsMouse ? Theme.menuText : Theme.menuSecondary
                                         font.family: Theme.fontUi
                                         font.pixelSize: 12
                                         font.weight: tab.current ? Font.DemiBold : Font.Normal
@@ -231,7 +231,7 @@ FloatingWindow {
                             width: 30
                             height: 30
                             radius: 10
-                            color: plusMouse.containsMouse ? Theme.withAlpha(Theme.menuText, 0.1) : "transparent"
+                            color: plusMouse.containsMouse ? GlassBackdrop.veil(0.1) : "transparent"
                             Icon {
                                 anchors.centerIn: parent
                                 text: G.plus

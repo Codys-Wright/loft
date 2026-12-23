@@ -63,10 +63,18 @@ values below are ours — tokens, so themes can tune them.
   nothing refracts for real: in a 12 px band at the edge, outside any text, the fill thins out
   and the blurred backdrop comes through brighter, lit from the upper left. That
   lens goes with Reduce transparency, Increase contrast or blur off.
+- **Clearer where it can be** — `Theme.menuFill` keeps text at 4.5:1 over pure white
+  or black. Where only wallpaper is behind a surface, `GlassBackdrop` knows how bright
+  or dark that gets (`WallpaperTone`'s grid, blurred as KWin blurs it), and the fill
+  thins, down to 42 %, until the glass is as bright or dark as it would be over the
+  worst one. Text reads as well; a lot more shows through. A window behind it, a video
+  wallpaper or no blur is unknown and keeps `menuFill`; one beside it counts for what
+  blur pulls in.
 - **What the text can spare** — `components/glass.js`: dark glass is lifted toward
   graphite by what is left of 4.5:1 at the current slider, and `cards: true` makes a
   panel just dense enough for secondary text on its cards. Put no brighter veil than
-  `cardVeil` (8 %) under secondary text.
+  `cardVeil` (8 %) under secondary text; controls' own fills are
+  `GlassBackdrop.veil()`, a mid grey that hardly brightens bright glass.
 - **Shaders** — compiled files are committed (the shell runs from a checkout too);
   `nix flake check` (`shaders`) fails when one isn't what its source compiles to.
 - **Liquid Glass slider** — `Theme.glass` (0..1) = `Settings.appearance.glass`

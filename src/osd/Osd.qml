@@ -94,7 +94,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 height: 6
                 radius: 3
-                color: Theme.withAlpha(Theme.menuText, 0.18)
+                color: GlassBackdrop.veil(0.18)
 
                 Rectangle {
                     width: parent.width * Math.max(0, Math.min(1, root.volume))

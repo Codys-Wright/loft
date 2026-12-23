@@ -50,7 +50,7 @@ ColumnLayout {
                 Rectangle {
                     anchors.fill: parent
                     radius: 14
-                    color: tap.containsMouse && parent.modelData.ok ? Theme.withAlpha(Theme.menuText, 0.12) : "transparent"
+                    color: tap.containsMouse && parent.modelData.ok ? GlassBackdrop.veil(0.12) : "transparent"
                 }
                 Icon {
                     anchors.centerIn: parent
@@ -78,7 +78,7 @@ ColumnLayout {
             Layout.preferredWidth: card.artSize
             Layout.preferredHeight: card.artSize
             radius: 10
-            color: Theme.withAlpha(Theme.menuText, 0.12)
+            color: GlassBackdrop.veil(0.12)
             clip: true
             Icon {
                 anchors.centerIn: parent
@@ -127,7 +127,7 @@ ColumnLayout {
             Layout.preferredWidth: card.artSize
             Layout.preferredHeight: card.artSize
             radius: 9
-            color: Theme.withAlpha(Theme.menuText, 0.12)
+            color: GlassBackdrop.veil(0.12)
             clip: true
 
             Icon {
@@ -206,7 +206,7 @@ ColumnLayout {
                 width: parent.width
                 height: 4
                 radius: 2
-                color: Theme.withAlpha(Theme.menuText, 0.14)
+                color: GlassBackdrop.veil(0.14)
             }
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter

@@ -13,7 +13,7 @@ Rectangle {
     implicitWidth: row.implicitWidth + 4
     implicitHeight: 28
     radius: 8
-    color: Theme.withAlpha(Theme.menuText, 0.08)
+    color: GlassBackdrop.veil(0.08)
     opacity: enabled ? 1 : 0.4
 
     function valueOf(o) {
@@ -34,7 +34,7 @@ Rectangle {
                 Layout.preferredHeight: 24
                 Layout.preferredWidth: Math.max(36, label.implicitWidth + 20)
                 radius: 6
-                color: selected ? Theme.menuSelection : hover.containsMouse ? Theme.withAlpha(Theme.menuText, 0.08) : "transparent"
+                color: selected ? Theme.menuSelection : hover.containsMouse ? GlassBackdrop.veil(0.08) : "transparent"
 
                 Text {
                     id: label

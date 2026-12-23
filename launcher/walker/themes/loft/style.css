@@ -105,7 +105,7 @@ row:selected .item-subtext {
 }
 
 .item-quick-activation {
-  background: @loft_menu_separator;
+  background: @loft_menu_field;
   border-radius: 6px;
   padding: 4px 8px;
   font-size: 11px;

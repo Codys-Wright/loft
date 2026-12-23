@@ -156,7 +156,7 @@ GlassSurface {
         implicitWidth: d
         implicitHeight: d
         radius: d / 2
-        color: on ? Theme.menuSelection : Theme.withAlpha(Theme.menuText, discMouse.containsMouse ? 0.22 : 0.14)
+        color: on ? Theme.menuSelection : GlassBackdrop.veil(discMouse.containsMouse ? 0.22 : 0.14)
         Behavior on color {
             ColorAnimation {
                 duration: 150

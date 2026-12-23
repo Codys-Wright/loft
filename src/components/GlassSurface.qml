@@ -67,6 +67,9 @@ Rectangle {
         return clear ? Theme.clearFillFor(strength) : Theme.fillFor(strength);
     }
     readonly property real cardVeil: 0.08
+    // The same glass, clearer where the wallpaper behind it leaves room.
+    readonly property bool adaptive: menu && !nested && density === 0 && Theme.menuBlur && !Theme.reduceTransparency && !Theme.increaseContrast
+    readonly property var behind: adaptive ? GlassBackdrop.under(root) : null
     // The neutral glass draws itself (GlassMaterial), outline and all.
     color: menu ? "transparent" : fill
     border.width: showBorder && !neutral ? 1 : 0
@@ -100,7 +103,8 @@ Rectangle {
         anchors.margins: item ? -item.margin : 0
         sourceComponent: GlassMaterial {
             radius: root.radius
-            fill: root.fill
+            base: root.fill
+            alpha: Glass.adapt(root.fill.g, root.fill.a, Theme.dark, root.behind)
             veil: root.cards ? root.cardVeil : 0
             shadow: root.shadow
             outline: root.showBorder

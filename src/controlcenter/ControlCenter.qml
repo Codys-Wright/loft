@@ -433,12 +433,12 @@ PanelWindow {
                         width: editLabel.implicitWidth + 24
                         height: 24
                         radius: 12
-                        color: root.editing ? Theme.menuSelection : editMouse.containsMouse ? Theme.withAlpha(Theme.menuText, 0.12) : "transparent"
+                        color: root.editing ? Theme.menuSelection : editMouse.containsMouse ? GlassBackdrop.veil(0.12) : "transparent"
                         Text {
                             id: editLabel
                             anchors.centerIn: parent
                             text: root.editing ? "Done" : "Edit Controls…"
-                            color: root.editing ? Theme.menuOnSelection : Theme.menuSecondary
+                            color: root.editing ? Theme.menuOnSelection : editMouse.containsMouse ? Theme.menuText : Theme.menuSecondary
                             font.family: Theme.fontUi
                             font.pixelSize: 12
                             font.weight: Font.Medium
@@ -507,7 +507,7 @@ PanelWindow {
                         width: backRow.implicitWidth + 16
                         height: 26
                         radius: 13
-                        color: backMouse.containsMouse ? Theme.withAlpha(Theme.menuText, 0.12) : "transparent"
+                        color: backMouse.containsMouse ? GlassBackdrop.veil(0.12) : "transparent"
                         Row {
                             id: backRow
                             anchors.centerIn: parent

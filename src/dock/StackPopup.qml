@@ -351,7 +351,7 @@ PanelWindow {
                     anchors.fill: parent
                     anchors.margins: 3
                     radius: 10
-                    color: gdrag.containsMouse ? Theme.withAlpha(Theme.menuText, 0.1) : "transparent"
+                    color: gdrag.containsMouse ? GlassBackdrop.veil(0.1) : "transparent"
                 }
                 Item {
                     id: gicon
@@ -486,7 +486,7 @@ PanelWindow {
             width: footText.implicitWidth + 26
             height: 26
             radius: 13
-            color: footMouse.containsMouse ? Theme.withAlpha(Theme.menuText, 0.16) : Theme.withAlpha(Theme.menuText, 0.08)
+            color: footMouse.containsMouse ? GlassBackdrop.veil(0.16) : GlassBackdrop.veil(0.08)
             Text {
                 id: footText
                 anchors.centerIn: parent

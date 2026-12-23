@@ -119,7 +119,7 @@ ColumnLayout {
             Layout.preferredWidth: outRow.implicitWidth + 14
             Layout.preferredHeight: 24
             radius: 12
-            color: root.picking || root.target ? Theme.withAlpha(Theme.menuSelection, 0.25) : outHover.containsMouse ? Theme.withAlpha(Theme.menuText, 0.14) : Theme.withAlpha(Theme.menuText, 0.08)
+            color: root.picking || root.target ? Theme.withAlpha(Theme.menuSelection, 0.25) : outHover.containsMouse ? GlassBackdrop.veil(0.14) : GlassBackdrop.veil(0.08)
 
             Row {
                 id: outRow

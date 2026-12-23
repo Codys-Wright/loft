@@ -13,7 +13,7 @@ Rectangle {
     implicitWidth: row.implicitWidth + 24
     implicitHeight: 28
     radius: 14
-    color: primary ? (hover.containsMouse ? Qt.lighter(Theme.menuSelection, 1.1) : Theme.menuSelection) : hover.containsMouse ? Theme.withAlpha(Theme.menuText, 0.13) : Theme.withAlpha(Theme.menuText, 0.09)
+    color: primary ? (hover.containsMouse ? Qt.lighter(Theme.menuSelection, 1.1) : Theme.menuSelection) : hover.containsMouse ? GlassBackdrop.veil(0.13) : GlassBackdrop.veil(0.09)
     opacity: enabled ? 1 : 0.4
 
     Row {

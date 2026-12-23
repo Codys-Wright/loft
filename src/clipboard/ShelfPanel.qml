@@ -270,7 +270,7 @@ PanelWindow {
                         width: ListView.view.width
                         height: 52
                         radius: 12
-                        color: dragMouse.containsMouse ? Theme.withAlpha(Theme.menuText, 0.12) : Theme.withAlpha(Theme.menuText, 0.06)
+                        color: dragMouse.containsMouse ? GlassBackdrop.veil(0.12) : GlassBackdrop.veil(0.06)
 
                         // What actually gets dragged out (Drag.Automatic starts a
                         // system drag-and-drop with this mime data).
@@ -314,7 +314,7 @@ PanelWindow {
                                 Layout.preferredWidth: 36
                                 Layout.preferredHeight: 36
                                 radius: 9
-                                color: Theme.withAlpha(Theme.menuText, 0.08)
+                                color: GlassBackdrop.veil(0.08)
                                 clip: true
 
                                 Icon {

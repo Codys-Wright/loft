@@ -68,7 +68,7 @@ SettingsCard {
                         implicitWidth: chipRow.implicitWidth + 16
                         implicitHeight: 22
                         radius: 11
-                        color: Theme.withAlpha(Theme.menuText, 0.07)
+                        color: GlassBackdrop.veil(0.07)
 
                         Row {
                             id: chipRow
@@ -80,7 +80,7 @@ SettingsCard {
                                 width: 6
                                 height: 6
                                 radius: 3
-                                color: chip.on ? Theme.badgeColor("green") : Theme.withAlpha(Theme.menuText, 0.3)
+                                color: chip.on ? Theme.badgeColor("green") : GlassBackdrop.veil(0.3)
                             }
                             Text {
                                 text: chip.isObj ? chip.modelData.label : chip.modelData

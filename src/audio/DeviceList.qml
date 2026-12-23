@@ -31,7 +31,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: 30
         radius: Theme.menuRowRadius
-        color: hover.containsMouse ? Theme.withAlpha(Theme.menuText, 0.10) : "transparent"
+        color: hover.containsMouse ? GlassBackdrop.veil(0.10) : "transparent"
 
         RowLayout {
             anchors {
@@ -45,7 +45,7 @@ ColumnLayout {
                 Layout.preferredWidth: 22
                 Layout.preferredHeight: 22
                 radius: 11
-                color: entry.checked ? Theme.menuSelection : Theme.withAlpha(Theme.menuText, 0.12)
+                color: entry.checked ? Theme.menuSelection : GlassBackdrop.veil(0.12)
 
                 Icon {
                     anchors.centerIn: parent

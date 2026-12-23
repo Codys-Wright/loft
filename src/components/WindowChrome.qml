@@ -163,7 +163,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 28
                     radius: Theme.controlRadius
-                    color: Theme.withAlpha(Theme.menuText, search.activeFocus ? 0.1 : 0.065)
+                    color: GlassBackdrop.field
                     border.width: search.activeFocus ? 1 : 0
                     border.color: Theme.withAlpha(Theme.menuSelection, 0.7)
 

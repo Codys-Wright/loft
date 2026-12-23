@@ -286,7 +286,7 @@ PanelWindow {
                     implicitWidth: 26
                     implicitHeight: 26
                     radius: 13
-                    color: gear.containsMouse ? Theme.withAlpha(Theme.menuText, 0.14) : "transparent"
+                    color: gear.containsMouse ? GlassBackdrop.veil(0.14) : "transparent"
                     Icon {
                         anchors.centerIn: parent
                         text: "󰒓"
@@ -401,7 +401,7 @@ PanelWindow {
             anchors.fill: parent
             anchors.margins: 2
             radius: 14
-            color: tile.selected ? Theme.withAlpha(Theme.menuText, 0.13) : hit.containsMouse ? Theme.withAlpha(Theme.menuText, 0.07) : "transparent"
+            color: tile.selected ? GlassBackdrop.veil(0.13) : hit.containsMouse ? GlassBackdrop.veil(0.07) : "transparent"
             Behavior on color {
                 ColorAnimation {
                     duration: 120
@@ -416,7 +416,7 @@ PanelWindow {
             width: 42
             height: 42
             radius: 21
-            color: tile.on ? Theme.menuSelection : Theme.withAlpha(Theme.menuText, tile.entry.kind === "app" ? 0 : 0.13)
+            color: tile.on ? Theme.menuSelection : GlassBackdrop.veil(tile.entry.kind === "app" ? 0 : 0.13)
             scale: hit.pressed ? 0.92 : 1
             Behavior on scale {
                 NumberAnimation {
@@ -486,7 +486,7 @@ PanelWindow {
 
         implicitHeight: 34
         radius: Theme.menuRowRadius + 2
-        color: selected ? Theme.menuSelection : lineHit.containsMouse ? Theme.withAlpha(Theme.menuText, 0.07) : "transparent"
+        color: selected ? Theme.menuSelection : lineHit.containsMouse ? GlassBackdrop.veil(0.07) : "transparent"
 
         Component.onCompleted: if (isClip && item.clip.image)
             Clipboard.decodeImage(item.clip)

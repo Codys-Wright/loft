@@ -12,7 +12,7 @@ Rectangle {
     Layout.fillWidth: true
     implicitHeight: 24
     radius: Theme.menuRowRadius
-    color: Theme.withAlpha(Theme.menuText, 0.10)
+    color: GlassBackdrop.veil(0.10)
 
     RowLayout {
         anchors {
@@ -29,7 +29,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 radius: 5
-                color: on ? Theme.menuSelection : hover.containsMouse ? Theme.withAlpha(Theme.menuText, 0.10) : "transparent"
+                color: on ? Theme.menuSelection : hover.containsMouse ? GlassBackdrop.veil(0.10) : "transparent"
 
                 Text {
                     anchors.centerIn: parent

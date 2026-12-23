@@ -59,7 +59,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: 260
         radius: Theme.menuRadius
-        color: Theme.withAlpha(Theme.menuText, 0.05)
+        color: GlassBackdrop.veil(0.05)
         clip: true
 
         ListView {
