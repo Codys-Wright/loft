@@ -1,0 +1,220 @@
+# shellcheck shell=bash
+# Session control and the helpers scenarios use. Sourced by tests/e2e/run,
+# which sets session, dev, root, art and ready_timeout.
+
+die() { echo "$*"; return 1; }
+
+# --- the session (used by run) ---
+unit() { echo "loft-dev-kwin-$session.service"; }
+session_env() { echo "$XDG_RUNTIME_DIR/loft-dev-$session/session.env"; }
+unit_log() { journalctl --user -u "$(unit)" -o cat --no-pager --since "@$started" 2> /dev/null | sed 's/\x1b\[[0-9;]*m//g'; }
+
+# The socket file of a D-Bus address.
+bus_socket() { local p="${1#*unix:path=}"; echo "${p%%[,;]*}"; }
+
+# Run a command with the session's environment and the shell's PATH. Refuses
+# unless that environment has its own D-Bus: the caller's bus is the live desktop.
+in_session() {
+  (
+    live_bus="${DBUS_SESSION_BUS_ADDRESS:-}"; live_rt="$XDG_RUNTIME_DIR"; env_file="$(session_env)"
+    unset DBUS_SESSION_BUS_ADDRESS NIRI_SOCKET SWAYSOCK WAYLAND_DISPLAY
+    [ -f "$env_file" ] || { echo "no session.env for $session"; exit 1; }
+    set -a; . "$env_file" || exit 1; set +a
+    case "${DBUS_SESSION_BUS_ADDRESS:-}" in
+      "" | "$live_bus" | *"$live_rt/bus"*) echo "refusing: $session has no private D-Bus"; exit 1 ;;
+    esac
+    # The same socket by another name (a link) is still the caller's bus.
+    for bus in "$live_bus" "unix:path=$live_rt/bus"; do
+      ! [ "$(bus_socket "$DBUS_SESSION_BUS_ADDRESS")" -ef "$(bus_socket "$bus")" ] ||
+        { echo "refusing: $session is on the caller's D-Bus"; exit 1; }
+    done
+    [ "$XDG_RUNTIME_DIR" = "$live_rt/loft-dev-$session/run" ] || { echo "refusing: not a private runtime dir"; exit 1; }
+    PATH="$shell_path:$PATH"; exec "$@"
+  )
+}
+
+find_shell() {
+  local cg p
+  cg="/sys/fs/cgroup$(systemctl --user show -p ControlGroup --value "$(unit)")"
+  shell_pid=""
+  for p in $(cat "$cg/cgroup.procs" 2> /dev/null); do
+    case "$(cat "/proc/$p/comm" 2> /dev/null)" in *quickshell*) shell_pid="$p"; break ;; esac
+  done
+  [ -n "$shell_pid" ] || return 1
+  shell_path="$(tr '\0' '\n' < "/proc/$shell_pid/environ" | sed -n 's/^PATH=//p')"
+}
+
+shell_ready() { find_shell && ipc motion status > /dev/null && window_open quickshell && launcher_ready; }
+launcher_ready() { in_session gdbus wait --session --timeout 1 dev.benz.walker && in_session gdbus wait --session --timeout 1 dev.loft.Launcher; }
+
+start_session() {
+  started="$(date +%s)"; shell_pid=""; shell_path=""; input_bin=""
+  held_file="$XDG_RUNTIME_DIR/loft-dev-$session/held-keys"
+  mkdir -p "${held_file%/*}"; chmod 700 "${held_file%/*}"; : > "$held_file"
+  "$dev" --session "$session" --compositor kwin --kwin-env "LOFT_DEV_HELD_KEYS=$held_file" "$root" & dev_pid=$!
+  local end=$((SECONDS + ready_timeout)) p
+  until [ -f "$(session_env)" ] && shell_ready > /dev/null 2>&1; do
+    kill -0 "$dev_pid" 2> /dev/null || die "loft-dev exited early" || return 1
+    [ "$SECONDS" -lt "$end" ] || die "timed out after ${ready_timeout}s" || return 1
+    sleep 0.3
+  done
+  # loft-input and loft-shot: the ones loft-dev itself uses.
+  p="$(systemctl --user show -p MainPID --value "loft-dev-kwin-$session-input.service")"
+  input_bin="$(tr '\0' '\n' < "/proc/$p/cmdline" | head -1)"
+  [ -x "$input_bin" ] || die "loft-input not found" || return 1
+  load_keys || { echo "Loft's shortcuts did not load"; return 1; }
+  echo "loft-kwin: $(for p in $(cat "/sys/fs/cgroup$(systemctl --user show -p ControlGroup --value "$(unit)")/cgroup.procs"); do readlink "/proc/$p/exe"; done 2> /dev/null | grep loft-kwin | head -1)"
+  sleep 3 # the held input devices settle (loft-dev's input-hold.txt)
+}
+
+# Loft's shortcuts, as loft-plasma-shell.service loads them (`loft keys kwin`,
+# nix/modules/home.nix): the KWin script registers them with the session's
+# kglobalaccel, and their keys are taken off KWin's own shortcuts. All in the
+# session's HOME, runtime dir and bus.
+load_keys() {
+  local d="$XDG_RUNTIME_DIR/loft-dev-$session" k
+  k="$d/run/loft/plasma-keys"
+  sed "s|@IPC@|\"quickshell\" \"ipc\" \"--path\" \"$root/src\" \"call\"|g" "$root/niri/shell-binds.kdl.in" > "$d/shell-binds.kdl"
+  in_session "$d/bin/loft" keys kwin render --binds "$d/shell-binds.kdl" --out "$k" --overrides /dev/null || return 1
+  key_units "$k" & units_pid=$!
+  in_session qdbus org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$k/loft-keys.js" loft-keys || return 1
+  in_session qdbus org.kde.KWin /Scripting org.kde.kwin.Scripting.start || return 1
+  # shellcheck disable=SC2016
+  in_session bash -c '"$1" keys kwin claim --names "$2" --record "$3" --address "$DBUS_SESSION_BUS_ADDRESS"' \
+    _ "$d/bin/loft" "$k/names" "$d/keys-taken.json" || return 1
+  # Registered: every name the renderer wrote is in kglobalaccel.
+  in_session qdbus org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.shortcutNames | grep -x loft-switcher-next > /dev/null
+}
+
+# A shortcut's command is a systemd unit (loft-plasma-key@ID:N.service). The
+# private bus has no systemd, so this stands in for it: it watches the bus for
+# the script's StartUnit calls and runs the action, as the unit would.
+key_units() {
+  in_session busctl --address="$(sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' "$(session_env)")" --json=short \
+    --match="interface='org.freedesktop.systemd1.Manager',member='StartUnit'" monitor 2> "$art/key-units.err" |
+    jq --unbuffered -r 'select(.type == "method_call") | .payload.data[0]' |
+    while read -r u; do
+      u="${u#loft-plasma-key@}"; u="${u%%:*}"
+      case "$u" in "" | *[!a-z0-9-]*) continue ;; esac
+      echo "$(date +%T.%3N) $u" >> "$art/key-units.log"
+      # The shell is on the socket's short name; `ipc --path` compares it.
+      in_session env WAYLAND_DISPLAY=wayland-loft bash "$1/actions/$u" >> "$art/key-units.log" 2>&1 &
+    done
+}
+
+stop_session() {
+  release > /dev/null 2>&1 || true
+  [ -n "$session" ] || return 0
+  # A second Ctrl-C (or timeout's TERM to the group) must not cut this short.
+  (trap '' INT TERM; "$dev" --stop "$session") > /dev/null 2>&1
+  [ -z "${dev_pid:-}" ] || { kill "$dev_pid"; wait "$dev_pid"; } 2> /dev/null
+  rm -rf "${XDG_RUNTIME_DIR:?}/loft-dev-$session"
+  [ -z "${units_pid:-}" ] || wait "$units_pid" 2> /dev/null # ends with the bus
+  session=""; dev_pid=""; units_pid=""
+}
+
+save_log() { unit_log > "$art/session.log"; }
+
+# QML failures in the log; succeeds when there are any. Add known noise to
+# E2E_ALLOW rather than widening the pattern.
+qml_errors() {
+  grep -E '\.qml(:|\[)[0-9]+.*(Error|not defined|not installed|Cannot|Unable to assign|not a type|Binding loop)|Failed to load configuration' "$art/session.log" |
+    { if [ -n "${E2E_ALLOW:-}" ]; then grep -vE "$E2E_ALLOW"; else cat; fi; } | grep .
+}
+
+# --- helpers for scenarios ---
+# press COMBO...            e.g. press super+space Escape
+press() { "$input_bin" --session "$session" key "$@"; }
+# type_text TEXT
+type_text() { "$input_bin" --session "$session" type "$1"; }
+# click X Y                 global logical px
+click() { "$input_bin" --session "$session" click "$@"; }
+# hold KEY [TAP...]         keep KEY down, tap the other keys under it, return with
+#                           KEY still down; `release` lets go. One hold at a time.
+hold() {
+  [ -z "${hold_pid:-}" ] || die "a key is already held" || return 1
+  held "$1"
+  { echo "keydown $1"; shift; for k in "$@"; do echo "wait 100"; echo "key $k"; done; echo "wait 600000"; } > "$art/hold.txt"
+  "$input_bin" --session "$session" script "$art/hold.txt" & hold_pid=$!
+  sleep 0.5
+}
+# The virtual keyboard goes away with its process, which releases its keys.
+release() {
+  [ -n "${hold_pid:-}" ] || return 0
+  kill "$hold_pid"; wait "$hold_pid" 2> /dev/null || true
+  hold_pid=""; held
+}
+# held [super|ctrl|alt]     what the kernel would say is down (evdev codes), for a
+#                           loft-kwin that reads it from LOFT_DEV_HELD_KEYS: a
+#                           virtual keyboard has no kernel device. hold, release and
+#                           keys call it; a loft-kwin without that ignores the file.
+held() {
+  local c=""
+  case "${1:-}" in super) c=125 ;; ctrl) c=29 ;; alt) c=56 ;; esac
+  echo "$c" > "$held_file.new"; mv "$held_file.new" "$held_file"
+}
+# keys LINE...              one timed run of loft-input script lines on one
+#                           keyboard: keys 'keydown super' 'key Tab' 'keyup super'
+keys() {
+  local rc=0
+  printf '%s\n' "$@" > "$art/keys.txt"
+  case "$1" in keydown\ *) held "${1#keydown }" ;; esac
+  "$input_bin" --session "$session" script "$art/keys.txt" || rc=$?
+  held; return "$rc"
+}
+# app NAME                  open a terminal with app id NAME and wait for its focus
+app() {
+  "$input_bin" --session "$session" spawn "$(PATH="$shell_path" command -v foot)" --app-id="$1" --title="$1" sleep 600
+  wait_until 15 active "$1"
+}
+# active CLASS              that window has the focus
+active() { window_open "^$1"$'\t.*\tactive$'; }
+# The app switcher: the shell's one surface centred on the (1600x1000) screen.
+switcher_open() {
+  local w; w="$(windows)" || return 1
+  awk -F'\t' '$1 == "quickshell" { split($3, g, ","); x = g[1] * 2 + g[3] - 1600; y = g[2] * 2 + g[4] - 1000
+    if (g[3] < 1600 && x * x <= 4 && y * y <= 4) f = 1 } END { exit !f }' <<< "$w"
+}
+switcher_closed() { windows > /dev/null && ! switcher_open; }
+# ipc TARGET FUNCTION [ARG...]   the shell's IPC; prints the reply. Fails on an
+# unknown target or function too (quickshell's own exit code is 0 for those).
+ipc() {
+  local r
+  r="$(in_session timeout 5 quickshell ipc --pid "$shell_pid" call "$@" 2>&1)" || die "ipc $*: $r" || return 1
+  case "$r" in "Target not found."* | "Function not found."*) die "ipc $*: $r"; return 1 ;; esac
+  printf '%s\n' "$r"
+}
+# windows                   KWin's windows, layer surfaces included, one per line:
+#                           CLASS<TAB>TITLE<TAB>X,Y,W,H<TAB>active|-
+windows() {
+  local tag; tag="E2EWIN-$RANDOM$RANDOM"
+  echo "for (const w of workspace.stackingOrder) print('$tag ' + w.resourceClass + '\t' + w.caption + '\t' + ['x', 'y', 'width', 'height'].map(k => Math.round(w.frameGeometry[k])).join(',') + '\t' + (w.active ? 'active' : '-')); print('$tag END');" > "$art/windows.js"
+  local s=(in_session qdbus org.kde.KWin /Scripting)
+  "${s[@]}" org.kde.kwin.Scripting.loadScript "$art/windows.js" "$tag" > /dev/null || return 1
+  "${s[@]}" org.kde.kwin.Scripting.start > /dev/null
+  local i log=""
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    log="$(unit_log | grep -a "$tag ")"
+    case "$log" in *"$tag END"*) break ;; esac
+    sleep 0.1
+  done
+  "${s[@]}" org.kde.kwin.Scripting.unloadScript "$tag" > /dev/null
+  case "$log" in *"$tag END"*) ;; *) return 1 ;; esac
+  sed "s/^.*$tag //" <<< "$log" | grep -vx END
+}
+# window_open REGEX         a window whose line in `windows` matches
+window_open() { local w; w="$(windows)" || return 1; grep -qE "$1" <<< "$w"; }
+window_closed() { local w; w="$(windows)" || return 1; ! grep -qE "$1" <<< "$w"; }
+# wait_until SECONDS COMMAND...
+wait_until() {
+  local end=$((SECONDS + $1)); shift
+  until "$@" > /dev/null 2>&1; do
+    [ "$SECONDS" -lt "$end" ] || die "timed out waiting for: $*" || return 1
+    sleep 0.2
+  done
+}
+# assert COMMAND...         assert_eq WANT GOT
+assert() { "$@" > /dev/null || die "assertion failed: $*"; }
+assert_eq() { [ "$1" = "$2" ] || die "expected '$1', got '$2'"; }
+# shot FILE.png             screenshot of the session
+shot() { [ -n "${input_bin:-}" ] && "$(dirname "$input_bin")/loft-shot" --session "$session" --out "$1" > /dev/null 2>&1; }

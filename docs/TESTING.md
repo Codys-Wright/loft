@@ -383,6 +383,52 @@ marker lives in the session's runtime dir, and no installed unit is touched.
 
 Agents: this changes the person's desktop. Only start it when asked.
 
+## Automated scenarios: tests/e2e/run
+
+```sh
+tests/e2e/run                            # every scenario; --list names them, -j N at once
+tests/e2e/run settings                   # one, or a path to a .sh file
+E2E_ROOT=../other-checkout tests/e2e/run # another branch: its QML, loft-kwin and shortcuts
+tests/e2e/selftest                       # the private-bus guard, against a dummy bus
+```
+
+Each scenario gets its own headless KWin session (`loft-dev --compositor kwin`), waited for
+with a timeout (`E2E_READY_TIMEOUT`, 90 s) and always torn down. It fails when a command
+fails or when the session's log has QML errors (`E2E_ALLOW=REGEX` skips known ones). The logs,
+and a `failure.png` when it failed, land in `~/.cache/loft-e2e/` (`E2E_OUT`). Commands run in
+the session refuse to start without its private D-Bus.
+
+To add a test, put a few lines in `tests/e2e/scenarios/NAME.sh`:
+
+```sh
+press super+space                              # Loft's shortcut, through KWin
+wait_until 15 window_open '^walker'            # regex on a line of `windows`, layer surfaces too
+press Escape
+wait_until 10 window_closed '^walker'
+assert_eq false "$(ipc motion status | jq .reduce)"   # shell IPC: TARGET FUNCTION [ARG...]
+```
+
+Also `hold KEY [TAP...]` / `release`, `keys LINE...` (a timed sequence on one keyboard),
+`app NAME` / `active NAME` (a terminal, and who has the focus), `switcher_open`, `type_text`,
+`click X Y`, `shot FILE`, `assert COMMAND` and `in_session COMMAND` (never call `loft-kwin`,
+`qdbus` or `gdbus` without it: they would reach the live desktop). All are in
+`tests/e2e/lib.sh`; `tests/e2e/examples/hold-release.sh` is a short hold and release.
+
+A line `# known-failing: REASON` keeps a scenario that fails today: it runs and is reported,
+but doesn't fail the run. Remove it when the run says it passes. A session that doesn't start
+or a QML error still fails.
+
+**What the shortcut scenarios exercise.** The harness loads Loft's shortcuts as
+`loft-plasma-shell.service` does (`loft keys kwin render`, the KWin script, `claim`), so a key
+goes through KWin's kglobalaccel, `loft-kwin` and the shell. Two things are stand-ins:
+
+- The private bus has no systemd. The harness watches it for the script's `StartUnit` calls
+  and runs the action itself.
+- Virtual keys have no kernel device, so nothing here tests reading the real keyboard's
+  modifiers. `hold`, `release` and `keys` write the held key's evdev code to the file
+  `LOFT_DEV_HELD_KEYS` names, for a `loft-kwin` that reads it in test sessions. One that
+  doesn't leaves the switcher with its own key events, and a very fast tap is then lost.
+
 ## Worked example
 
 ```sh
