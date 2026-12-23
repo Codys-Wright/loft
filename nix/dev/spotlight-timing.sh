@@ -14,8 +14,8 @@
 #   --trigger key       (default) Meta+Space through KWin, the way a person
 #                       opens it: loft-input's virtual keyboard → KWin →
 #                       loft-keys' shortcut → … → walker
-#   --trigger launcher  `loft-launcher open` in the session (the niri path,
-#                       and what the old KDE shortcut unit ran)
+#   --trigger launcher  `loft-launcher open` in the session (what
+#                       the old KDE shortcut unit ran)
 #   --trigger 'CMD'     any command, run in the session's environment
 #   --restart           restart the launcher (elephant + walker) first, as a
 #                       deploy does, and wait for walker's D-Bus name: run 1
@@ -86,7 +86,6 @@ case "${DBUS_SESSION_BUS_ADDRESS:-}" in
 esac
 export XDG_RUNTIME_DIR="$dir/run" HOME="$dir/home" XDG_CONFIG_HOME="$dir/home/.config" \
   XDG_DATA_HOME="$dir/home/.local/share" XDG_STATE_HOME="$dir/home/.local/state" XDG_CACHE_HOME="$dir/home/.cache"
-unset NIRI_SOCKET
 
 launcher_pid() { # the session's `loft-launcher service` (its bash), by cgroup
   local cg pid

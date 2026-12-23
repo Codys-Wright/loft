@@ -1,6 +1,6 @@
 /* Loft — Spotlight-style walker theme.
  *
- * A Liquid Glass sheet in the upper third of the screen (niri blurs behind it
+ * A Liquid Glass sheet in the upper third of the screen (KWin blurs behind it
  * via ext-background-effect; see config.toml). Colors come from colors.css,
  * a symlink to the active Loft theme's rendered walker.css, so applying a
  * theme recolors the launcher on its next open (walker re-reads CSS). */

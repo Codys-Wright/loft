@@ -20,7 +20,7 @@
       "pattern": "^(main|(left|right|top|bottom)(-([2-9]|[1-9][0-9]+))?|portrait|landscape|ultrawide|display-[1-9][0-9]*|\\*)$"
     },
     "match": {
-      "description": "How a window is recognized: app-id and title regexes (niri syntax), optional working directory.",
+      "description": "How a window is recognized: app-id and title regexes (Rust syntax), optional working directory.",
       "type": ["object", "string", "null"],
       "properties": {
         "appId": { "type": "string" },
@@ -46,7 +46,7 @@
       "additionalProperties": false
     },
     "layout": {
-      "description": "niri workspace `layout {}` overrides, as KDL in JSON: {\"struts\": {\"top\": 0}, \"focus-ring\": {\"off\": true}}. true = a bare flag node, false/null = omitted, numbers/strings = the node's argument, arrays = several arguments.",
+      "description": "Kept from older documents (niri's per-workspace layout). Nothing reads it.",
       "type": "object"
     },
     "binding": {
@@ -56,7 +56,7 @@
         {
           "type": "object",
           "properties": {
-            "workspace": { "description": "niri workspace name. Default: the space's workspace base for main, <base>/<role> otherwise.", "type": "string", "minLength": 1 },
+            "workspace": { "description": "Workspace name. Default: the space's workspace base for main, <base>/<role> otherwise.", "type": "string", "minLength": 1 },
             "apps": { "type": "array", "items": { "$ref": "#/$defs/app" } },
             "layout": { "$ref": "#/$defs/layout" }
           },
@@ -109,8 +109,8 @@
         "wallpapers": { "type": ["object", "null"], "additionalProperties": { "type": "string" } },
         "startup": { "enum": ["first-activate", "login", "never"] },
         "cwd": { "description": "Where the space's apps are spawned (an app's own cwd wins). `~` is your home.", "type": "string" },
-        "activity": { "description": "KDE (KWin): the Activity this document's settings attach to, by its id or its name (any case). Under KWin the Spaces are the KDE Activities; without a document naming it an Activity is a plain Space. niri ignores it.", "type": "string" },
-        "niri": { "description": "false: Loft settings for a KDE Activity only (`activity`), not a niri Space: niri leaves it out of its Spaces (⌘N, the switcher, spaces.kdl). Unset: a niri Space, unless it has an `activity` and binds no workspace. Made false by Settings → Spaces under KWin (New settings, Save This Activity's Apps).", "type": "boolean" }
+        "activity": { "description": "The KDE Activity this document's settings attach to, by its id or its name (any case). The Spaces are the KDE Activities; without a document naming it an Activity is a plain Space.", "type": "string" },
+        "niri": { "description": "false: settings for a KDE Activity only (`activity`), not a Space with workspaces of its own. The name dates from Loft's niri days and stays so saved documents keep working. Unset: a Space, unless it has an `activity` and binds no workspace. Made false by Settings → Spaces (New settings, Save This Activity's Apps).", "type": "boolean" }
       }
     },
     "space": {

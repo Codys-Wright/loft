@@ -115,7 +115,6 @@ class Cli(unittest.TestCase):
         st = json.loads((self.tmp / "state" / "appearance.json").read_text())
         self.assertEqual(st["transparency"], {"level": 1.0, "blur": 0.2})
         self.assertIn("background-opacity = 0.3", self.current("ghostty.conf"))
-        self.assertIn("passes 2", self.current("niri.kdl"))
         t = json.loads(self.current("theme.json"))
         self.assertEqual(t["windows"]["opacity"], {"focused": 0.55, "unfocused": 0.4})
         self.assertEqual(t["transparency"]["level"], 1.0)
@@ -123,12 +122,11 @@ class Cli(unittest.TestCase):
         # Only the changed units' hooks ran (wallpapers didn't change).
         self.assertEqual(len(self.ran), 1)
         self.assertNotIn("wallpapers", self.ran[0])
-        self.assertTrue({"shell", "niri", "ghostty", "kitty", "gtk"} <= set(self.ran[0]))
+        self.assertTrue({"shell", "ghostty", "kitty", "gtk"} <= set(self.ran[0]))
 
     def test_blur_clear_keeps_windows_translucent(self):
         rc, _, err = loft("appearance", "blur", "0")
         self.assertEqual(rc, 0, err)
-        self.assertRegex(self.current("niri.kdl"), r"blur \{\n    off\n")
         t = json.loads(self.current("theme.json"))
         self.assertTrue(t["windows"]["translucent"])
         self.assertFalse(t["glass"]["blur"])

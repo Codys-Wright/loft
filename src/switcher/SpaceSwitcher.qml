@@ -9,7 +9,7 @@ import qs.services
 // docs/SPACES.md §6.2): a Liquid Glass HUD listing the spaces in order with
 // their Mod+N keys and where each puts its workspaces. Type to filter,
 // ↑↓ (or ⌃N/⌃P, Tab) to choose, Enter activates, Esc closes; ⌘1…9 jump
-// straight to a space. Activation is loft-niri's (Spaces.focus).
+// straight to a space. Activation is loft-config's (Spaces.focus).
 PanelWindow {
     id: root
 

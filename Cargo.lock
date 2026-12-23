@@ -492,6 +492,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "loft-config"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "kdl 6.7.1",
+ "regex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "loft-input"
 version = "0.1.0"
 dependencies = [
@@ -499,8 +511,6 @@ dependencies = [
  "clap",
  "image",
  "libc",
- "loft-niri",
- "niri-ipc",
  "serde",
  "serde_json",
  "wayland-client",
@@ -524,19 +534,6 @@ dependencies = [
  "wayland-client",
  "wayland-protocols-plasma",
  "zbus",
-]
-
-[[package]]
-name = "loft-niri"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "kdl 6.7.1",
- "niri-ipc",
- "regex",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -643,16 +640,6 @@ checksum = "bb85c154ba489f01b25c0d36ae69a87e4a1c73a72631fc6c0eb6dde34a73e44b"
 dependencies = [
  "num-traits",
  "pxfm",
-]
-
-[[package]]
-name = "niri-ipc"
-version = "26.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6a4adbddf4037ce047854d36a60b5bf80a7990b8db2f0a0b9ede7534b0bae09a"
-dependencies = [
- "serde",
- "serde_json",
 ]
 
 [[package]]

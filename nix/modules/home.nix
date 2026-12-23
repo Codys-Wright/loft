@@ -1,21 +1,9 @@
 # home-manager module: programs.loft.
 #
-# Runs the shell and the launcher as systemd user services in the graphical
-# session, puts the `loft` CLI on PATH, and writes a niri fragment the
-# consumer's own niri config includes (after its binds):
-#
-#   include optional=true "~/.config/loft/niri.kdl"
-#
-# The fragment holds the shell keybinds, the active theme's niri.kdl and,
-# last, the runtime overrides from Loft Settings (loft-niri), so a
-# consumer keeps its own outputs, layout and binds (PLAN §1a) and runtime
-# changes win over them.
-#
-# niri uses the FIRST `output` block matching a monitor, so for display
-# overrides to win over the consumer's own output blocks, also include this
-# at the very top of the niri config:
-#
-#   include optional=true "~/.config/loft/niri-early.kdl"
+# Runs the shell and the launcher as systemd user services in a KDE Plasma
+# session started from the "Loft" login entry (Loft's NixOS module), puts the
+# `loft` CLI on PATH, and points KWin at Loft's shortcuts, title bars and lock
+# screen while Loft runs.
 { self, ... }:
 {
   flake.homeManagerModules.default =
@@ -36,7 +24,7 @@
 
       shellBinds = pkgs.runCommand "loft-shell-binds.kdl" { } ''
         sed 's|@IPC@|"${lib.getExe pkgs.quickshell}" "ipc" "--path" "${shellSrc}" "call"|g' \
-          ${self}/niri/shell-binds.kdl.in > $out
+          ${self}/shortcuts/shell-binds.kdl.in > $out
       '';
 
       # nix/migrate.sh, with the dirs this module uses (the activation may
@@ -49,8 +37,6 @@
         "XDG_CONFIG_HOME=${lib.escapeShellArg config.xdg.configHome}"
         (lib.getExe sp.loft-migrate)
       ];
-
-      lockCmd = "${lib.getExe pkgs.quickshell} ipc --path ${shellSrc} call lock lock";
 
       # The theme + wallpaper library (cli/loft/library.py); "none" = off.
       library = if cfg.library != null then cfg.library else "none";
@@ -69,9 +55,6 @@
       # Quickshell is a Qt app with no platform theme: without this it falls
       # back to hicolor and the dock/bar show generic icons.
       ++ lib.optional (cfg.iconTheme != null) "QS_ICON_THEME=${cfg.iconTheme}"
-      # niri-loft's place-within-workspace rule is in loft/niri.kdl: the shell
-      # may bind wallpapers to workspaces (WorkspaceWallpapers.qml).
-      ++ lib.optional workspaceLayers "LOFT_NIRI_WORKSPACE_LAYERS=1"
       # Feature defaults (Features.qml); Settings → General → Features still wins.
       ++ lib.optional (
         featureDefaults != [ ]
@@ -88,16 +71,6 @@
       # Spaces (docs/SPACES.md): the library folder their documents live in.
       spacesDir = if cfg.library != null then "${cfg.library}/Spaces" else null;
 
-      # Session autostart for spaces (spawn-at-startup in loft/niri.kdl):
-      # render spaces.kdl (the spaces' workspaces, rules and Mod+N binds; a
-      # no-op when nothing changed), then open the `startup: "login"` spaces.
-      spacesStartup = pkgs.writeShellScript "loft-spaces-startup" ''
-        ${lib.concatMapStrings (e: "export ${lib.escapeShellArg e}\n") env}
-        export PATH="${lib.makeBinPath [ cfg.niriPackage ]}:$PATH"
-        ${lib.getExe sp.loft-niri} space render || echo "loft-spaces-startup: render failed" >&2
-        exec ${lib.getExe sp.loft-niri} space startup
-      '';
-
       # programs.loft.qt.dolphinLauncher: Dolphin with the theme's style sheet
       # (Places rows inset), when it has been rendered; hiPrio over a plain
       # Dolphin in the same profile.
@@ -111,11 +84,6 @@
         ''
       );
 
-      # The consumer runs a niri that parses `place-within-workspace`.
-      workspaceLayers = cfg.niriPackage.passthru.loftWorkspaceLayers or false;
-      # …and `title-bar` (nix/niri/title-bar.patch).
-      titleBar = cfg.niriPackage.passthru.loftTitleBar or false;
-
       # programs.loft.keyboard: the seed `loft keys` layers runtime changes on.
       keyboardSeed = {
         inherit (cfg.keyboard)
@@ -128,91 +96,25 @@
       };
       keymapConfig = "${stateDir}/xremap/config.json";
       # The keymap as this seed renders it, for when `loft keys xremap` fails
-      # at start: a Loft failure never costs the remaps. One per
-      # window-manager key (cli/loft/keys.py): ralt in niri, meta in Plasma.
+      # at start: a Loft failure never costs the remaps.
       keymapFallback =
-        wmKey:
-        pkgs.runCommand "loft-keymap-fallback-${wmKey}.json"
+        pkgs.runCommand "loft-keymap-fallback.json"
           {
             seed = builtins.toJSON keyboardSeed;
             passAsFile = [ "seed" ];
           }
           ''
             HOME=$TMPDIR LOFT_STATE_DIR=$TMPDIR/state LOFT_KEYMAP_SEED=$seedPath \
-              ${lib.getExe sp.loft} keys render --wm-key ${wmKey} --out $out
+              ${lib.getExe sp.loft} keys render --out $out
           '';
-      # xremap's per-app remaps need NIRI_SOCKET, which niri doesn't put in
-      # the systemd user environment. More than one niri can be running (a
-      # stray `niri` from a TTY): take this session's (niri.$WAYLAND_DISPLAY.
-      # <pid>.sock) whose niri is alive, else any live one — a stale or
-      # foreign socket makes per-app remaps see the wrong window.
-      findNiriSocket = pkgs.writeShellScript "loft-keys-niri-socket" ''
-        live() {
-          local pid=''${1%.sock}; pid=''${pid##*.}
-          [ -S "$1" ] && [ -d "/proc/$pid" ]
-        }
-        pick=""
-        if [ -n "''${WAYLAND_DISPLAY:-}" ]; then
-          for sock in /run/user/$UID/niri."$WAYLAND_DISPLAY".*.sock; do
-            live "$sock" && pick=$sock
-          done
-        fi
-        if [ -z "$pick" ]; then
-          for sock in /run/user/$UID/niri.*.sock; do
-            live "$sock" && pick=$sock
-          done
-        fi
-        [ -n "$pick" ] && exec ${pkgs.systemd}/bin/systemctl --user set-environment NIRI_SOCKET="$pick"
-        exit 0
-      '';
       keymapStart = pkgs.writeShellScript "loft-keys-render" ''
         ${lib.concatMapStrings (e: "export ${lib.escapeShellArg e}\n") env}
         ${lib.getExe sp.loft} keys xremap && exit 0
         echo "loft keys xremap failed; using the keymap as Nix configured it" >&2
         mkdir -p "$(dirname ${lib.escapeShellArg keymapConfig})"
-        case "''${LOFT_WM_KEY:-}" in
-          meta) cp ${keymapFallback "meta"} ${lib.escapeShellArg keymapConfig} ;;
-          *) cp ${keymapFallback "ralt"} ${lib.escapeShellArg keymapConfig} ;;
-        esac
+        cp ${keymapFallback} ${lib.escapeShellArg keymapConfig}
         chmod 644 ${lib.escapeShellArg keymapConfig}
       '';
-
-      # Loft runs inside niri only. Started by niri's session unit, not
-      # graphical-session.target: other desktops (Plasma, GNOME) reach that
-      # target too, and must not get a second bar. Requisite (not BindsTo,
-      # which would start niri) keeps a crash restart from landing in
-      # whatever desktop came next; niri.service's ExecStopPost
-      # (loftSessionUnits below) stops the units when niri dies.
-      service = description: exec: {
-        Unit = {
-          Description = description;
-          PartOf = [
-            "graphical-session.target"
-            "niri.service"
-          ];
-          After = [
-            "graphical-session.target"
-            "niri.service"
-          ];
-          Requisite = [ "niri.service" ];
-        };
-        Service = {
-          ExecStart = exec;
-          # The window-manager key (cli/loft/keys.py): niri's Mod is Right
-          # Alt, so `loft keys …` run by these units renders it that way.
-          Environment = env ++ [ "LOFT_WM_KEY=ralt" ];
-          Restart = "on-failure";
-          RestartSec = 2;
-        };
-        Install.WantedBy = [ "niri.service" ];
-      };
-
-      loftSessionUnits = [
-        "loft-shell.service"
-        "loft-launcher.service"
-      ]
-      ++ lib.optional cfg.keyboard.enable "loft-keys.service"
-      ++ lib.optional cfg.sleepWatcher "loft-sleep.service";
 
       # ── Loft as the shell of a Plasma session (programs.loft.plasma) ─────
       # The "Loft" login entry (Loft's NixOS module) records the PID of the
@@ -337,8 +239,7 @@
       };
 
       # A Loft unit in a Plasma session: started with Plasma's workspace,
-      # skipped unless this session is Loft's, and Requisite on KWin (like
-      # niri.service above) so a crash restart never lands in another desktop.
+      # skipped unless this session is Loft's, and Requisite on KWin so a crash restart never lands in another desktop.
       plasmaService = description: exec: {
         Unit = {
           Description = description;
@@ -352,10 +253,7 @@
         Service = {
           ExecCondition = "${lib.getExe loftPlasma} check loft";
           ExecStart = exec;
-          # KWin's shortcuts take Meta, not niri's Right Alt Mod: holding Caps
-          # Lock / Esc renders as a private key that sends Meta
-          # (cli/loft/keys.py, docs/KWIN.md §4).
-          Environment = env ++ [ "LOFT_WM_KEY=meta" ];
+          Environment = env;
           Restart = "on-failure";
           RestartSec = 2;
         };
@@ -366,7 +264,8 @@
         "loft-plasma-shell.service"
         "loft-plasma-launcher.service"
       ]
-      ++ lib.optional cfg.keyboard.enable "loft-plasma-keys.service";
+      ++ lib.optional cfg.keyboard.enable "loft-plasma-keys.service"
+      ++ lib.optional cfg.sleepWatcher "loft-sleep.service";
       plasmaUnits = lib.concatStringsSep " " plasmaSessionUnits;
 
       qdbus = "${pkgs.kdePackages.qttools}/bin/qdbus";
@@ -409,20 +308,24 @@
       # Global Qt style (programs.loft.qt.global, cli/loft/qtglobal.py):
       # `start` applies it when the switch is on, `stop` puts the recorded
       # kdeglobals / Kvantum keys back. busctl sends KConfig's notifications.
-      qtGlobal = verb: "${pkgs.writeShellScript "loft-qt-global" ''
-        PATH=$PATH:${lib.makeBinPath [ pkgs.systemd ]}
-        ${lib.concatMapStrings (e: "export ${lib.escapeShellArg e}\n") env}
-        exec ${lib.getExe sp.loft} qt global "$1"
-      ''} ${verb}";
+      qtGlobal =
+        verb:
+        "${pkgs.writeShellScript "loft-qt-global" ''
+          PATH=$PATH:${lib.makeBinPath [ pkgs.systemd ]}
+          ${lib.concatMapStrings (e: "export ${lib.escapeShellArg e}\n") env}
+          exec ${lib.getExe sp.loft} qt global "$1"
+        ''} ${verb}";
       # Loft's idle settings in KDE's kscreenlockerrc / powerdevilrc
       # (cli/loft/kdeidle.py, docs/KWIN.md §4.20): the shell applies them
       # under KWin; `revert` gives KDE's own values back, `stop` too unless
       # the shell crashed.
-      kdeIdle = verb: "${pkgs.writeShellScript "loft-idle" ''
-        PATH=$PATH:${lib.makeBinPath [ pkgs.systemd ]}
-        ${lib.concatMapStrings (e: "export ${lib.escapeShellArg e}\n") env}
-        exec ${lib.getExe sp.loft} idle "$1"
-      ''} ${verb}";
+      kdeIdle =
+        verb:
+        "${pkgs.writeShellScript "loft-idle" ''
+          PATH=$PATH:${lib.makeBinPath [ pkgs.systemd ]}
+          ${lib.concatMapStrings (e: "export ${lib.escapeShellArg e}\n") env}
+          exec ${lib.getExe sp.loft} idle "$1"
+        ''} ${verb}";
       plasmaShortcuts = pkgs.writeShellScript "loft-plasma-shortcuts" ''
         set -u
         dir="''${XDG_RUNTIME_DIR:-/run/user/$(${pkgs.coreutils}/bin/id -u)}/loft/plasma-keys"
@@ -520,6 +423,17 @@
       # warning, until consumers move to programs.loft.
       imports = [
         (import ./spotify.nix { inherit self; })
+        (lib.mkRemovedOptionModule [
+          "programs"
+          "loft"
+          "niriPackage"
+        ] "Loft runs on KDE Plasma (KWin) only.")
+        (lib.mkRemovedOptionModule [
+          "programs"
+          "loft"
+          "keyboard"
+          "package"
+        ] "Loft runs on KDE Plasma (KWin) only: use programs.loft.keyboard.plasmaPackage.")
       ]
       ++
         map
@@ -558,35 +472,20 @@
           ];
 
       options.programs.loft = {
-        enable = lib.mkEnableOption "the Loft shell (Quickshell) and launcher on niri";
+        enable = lib.mkEnableOption "the Loft shell (Quickshell) and launcher in a KDE Plasma session";
 
-        niriPackage = lib.mkOption {
-          type = lib.types.package;
-          default = pkgs.niri;
-          defaultText = lib.literalExpression "pkgs.niri";
-          example = lib.literalExpression "inputs.loft.packages.\${pkgs.stdenv.hostPlatform.system}.niri-loft";
-          description = ''
-            The niri the session runs: set it to the same package as the
-            system's niri (`programs.niri.package`). With Loft's `niri-loft`
-            (niri + nix/niri/workspace-layers.patch), each workspace's
-            wallpaper slides with it on a switch and shows behind it in the
-            overview: ~/.config/loft/niri.kdl then includes the
-            `place-within-workspace` layer rule (which a stock niri would
-            reject) and the shell turns the feature on. Also used for
-            `niri msg` in the idle timeouts. On a NixOS host that imports
-            Loft's NixOS module, the default is the system's
-            `programs.niri.package` instead.
-          '';
-        };
-
-        plasma.enable = lib.mkEnableOption ''
-          Loft as the shell of a KDE Plasma session. The "Loft" login entry
-          (Loft's NixOS module, `programs.loft.plasma.enable`) starts Plasma
-          with KWin and the KDE services, and Loft's shell and launcher run
-          in place of plasmashell; the plain "Plasma" entry keeps plasmashell.
-          `loft-plasma use plasma|loft` switches a running session, and
-          Plasma's shell takes over if Loft's keeps crashing. On a NixOS host
-          with Loft's `programs.loft.plasma.enable`, this defaults to on'';
+        plasma.enable =
+          lib.mkEnableOption ''
+            Loft as the shell of a KDE Plasma session. The "Loft" login entry
+            (Loft's NixOS module, `programs.loft.plasma.enable`) starts Plasma
+            with KWin and the KDE services, and Loft's shell and launcher run
+            in place of plasmashell; the plain "Plasma" entry keeps plasmashell.
+            `loft-plasma use plasma|loft` switches a running session, and
+            Plasma's shell takes over if Loft's keeps crashing. The only session Loft
+            has, so on by default''
+          // {
+            default = true;
+          };
 
         plasma.kwinPackage = lib.mkOption {
           type = lib.types.nullOr lib.types.package;
@@ -661,8 +560,7 @@
             default = 300;
             description = ''
               Lock the session after this many idle seconds (null: never).
-              Always locks before sleep. Under niri, swayidle's timeout; in a
-              Plasma (Loft) session, where Settings → Lock & Sleep
+              Always locks before sleep. Where Settings → Lock & Sleep
               starts on the first run, when set (else KDE's own setting).
             '';
           };
@@ -671,9 +569,8 @@
             default = 600;
             description = ''
               Turn the monitors off after this many idle seconds (null:
-              never). Under niri, swayidle's timeout; in a Plasma (Loft)
-              session, where Settings → Lock & Sleep starts on the first
-              run, when set (else KDE's own setting).
+              never). Where Settings → Lock & Sleep starts on the first run,
+              when set (else KDE's own setting).
             '';
           };
         };
@@ -754,7 +651,7 @@
         qt = {
           enable = lib.mkEnableOption ''
             Qt / KDE apps (Dolphin) in the active theme's Golden Gate look:
-            the `qt` render unit's Kvantum theme "Loft" (glass window that niri
+            the `qt` render unit's Kvantum theme "Loft" (glass window that KWin
             blurs, opaque file view, rounded selection pills) and KDE color
             scheme "Loft". Scoped to the apps in `apps`: Kvantum gets them in
             ~/.config/Kvantum/kvantum.kvconfig [Applications] (the global
@@ -776,8 +673,7 @@
               `apps`: kdeglobals `[KDE] widgetStyle=kvantum` (`kvantum-dark`
               for a dark theme), `[General] ColorScheme=Loft` with the scheme's
               colour groups, and Kvantum's global `theme=Loft`. The previous
-              values are recorded and put back when the shell stops (Plasma or
-              niri), so plain Plasma keeps its look (docs/KWIN.md §4.14). The
+              values are recorded and put back when the shell stops, so plain Plasma keeps its look (docs/KWIN.md §4.14). The
               default for Settings → Appearance → "Theme all Qt apps", which
               wins once used (`loft qt global on|off`).
             '';
@@ -852,19 +748,23 @@
         };
 
         windowRules = lib.mkOption {
-          type = lib.types.attrsOf (lib.types.attrsOf (lib.types.oneOf [
-            lib.types.bool
-            lib.types.int
-            lib.types.float
-            lib.types.str
-          ]));
+          type = lib.types.attrsOf (
+            lib.types.attrsOf (
+              lib.types.oneOf [
+                lib.types.bool
+                lib.types.int
+                lib.types.float
+                lib.types.str
+              ]
+            )
+          );
           default = { };
           example = lib.literalExpression ''
             {
-              # app id → where its windows open, on niri and under KDE.
+              # app id → where its windows open.
               "org.kde.kwrite" = {
-                open-on-activity = "Coding";   # a KDE Activity, by name (KWin)
-                open-on-desktop = 2;           # KWin: desktop number or name; niri: a name = workspace
+                open-on-activity = "Coding";   # a KDE Activity, by name
+                open-on-desktop = 2;           # desktop number or name
                 open-on-output = "right";      # a display role (main, left, right, …) or a connector
                 open-fullscreen = true;
                 follow = false;                # stay where you are
@@ -881,11 +781,11 @@
           description = ''
             Per-app window rules shipped with the config, the same records as
             Settings → Window Rules and `loft windows rule` (fields:
-            crates/loft-niri/src/window_rules.rs, docs/KWIN.md §4.17). Written
-            to ~/.config/loft/window-rules.json; loft-niri renders them for
-            niri under the runtime rules, and under KDE loft-kwin applies
+            crates/loft-config/src/window_rules.rs, docs/KWIN.md §4.17). Written
+            to ~/.config/loft/window-rules.json; loft-kwin applies
             them as windows open (reloaded when the file changes). A field set
-            in Settings / the CLI wins over the same field here.
+            in Settings / the CLI wins over the same field here. `open-floating` and
+            `default-column-width` do nothing any more (KWin windows float).
           '';
         };
 
@@ -898,7 +798,7 @@
             scratch = "";
           };
           description = ''
-            Icons for named niri workspaces in the menu bar (without Spaces),
+            Icons for named workspaces in the menu bar (without Spaces),
             by workspace name (case-insensitive): a Nerd Font glyph or an
             emoji; "" = no icon (a dot). They replace the built-in guesses
             (src/services/wsicons.js); a choice made in Settings → Menu Bar →
@@ -909,13 +809,7 @@
         spaces = {
           enable = lib.mkEnableOption ''
             Spaces (docs/SPACES.md): functional desktops across every
-            display. Turns the `spaces` feature on, includes the generated
-            `overrides/spaces.kdl` (the spaces' workspaces, window rules and
-            the Mod+1…9 / Mod+Shift+1…9 / Mod+Ctrl+arrows binds) in
-            ~/.config/loft/niri.kdl, and renders it at login
-            (spawn-at-startup), which also opens the spaces whose `startup`
-            is `login`. Your niri config must then stop declaring those
-            workspaces and binding Mod+1…9 itself (SPACES.md §8.1)'';
+            display. Turns the `spaces` feature on'';
 
           documents = lib.mkOption {
             type = lib.types.attrsOf (lib.types.attrsOf lib.types.anything);
@@ -944,13 +838,6 @@
             the seed those changes go on top of. Needs read access to
             /dev/input and /dev/uinput: the user in the `input` and `uinput`
             groups, `hardware.uinput.enable` on NixOS'';
-
-          package = lib.mkOption {
-            type = lib.types.package;
-            default = pkgs.xremap.niri;
-            defaultText = lib.literalExpression "pkgs.xremap.niri";
-            description = "xremap, built with niri support (per-app remaps follow the focused niri window).";
-          };
 
           plasmaPackage = lib.mkOption {
             type = lib.types.package;
@@ -1004,7 +891,7 @@
               };
             };
             description = ''
-              Per-app rules by niri app id: `like` (join classes), `off`
+              Per-app rules by app id: `like` (join classes), `off`
               (groups off in this app), `remap` (the app's own remaps, which
               win over every group). Runtime `loft keys app` changes go on top.
             '';
@@ -1051,6 +938,8 @@
         home.packages = [
           sp.loft
           sp.loft-launcher
+          # `loft-config binds`: the desktop's shortcuts, in a terminal.
+          sp.loft-config
         ]
         ++ lib.optional cfg.phone.enable cfg.phone.package
         ++ lib.optionals cfg.plasma.enable [
@@ -1095,8 +984,11 @@
         xdg.configFile."loft/gtk-base-light.css" = lib.mkIf (cfg.gtk && cfg.gtkBase.light != null) {
           text = ''@import url("file://${cfg.gtkBase.light}");'';
         };
-        # programs.loft.windowRules: the seed loft-niri merges under the
-        # runtime window rules (and loft-kwin applies under KDE).
+        # The default shortcuts, calling this shell: Settings → Keyboard
+        # Shortcuts lists them (crates/loft-config/src/binds.rs).
+        xdg.configFile."loft/shortcuts.kdl".source = shellBinds;
+        # programs.loft.windowRules: the seed loft-config merges under the
+        # runtime window rules, for loft-kwin.
         xdg.configFile."loft/window-rules.json" = lib.mkIf (cfg.windowRules != { }) {
           text = builtins.toJSON cfg.windowRules;
         };
@@ -1132,94 +1024,11 @@
           )
         );
 
-        xdg.configFile."loft/niri.kdl".text = ''
-          // Generated by programs.loft — include it after your binds.
-          include "${shellBinds}"
-          include optional=true "${stateDir}/current/niri.kdl"
-        ''
-        # Spaces: after the theme, before the runtime overrides (as in
-        # loft-session); included once, since a workspace declared twice
-        # exists twice.
-        + lib.optionalString cfg.spaces.enable ''
-          include optional=true "${stateDir}/overrides/spaces.kdl"
-          spawn-at-startup "${spacesStartup}"
-        ''
-        + ''
-          include optional=true "${stateDir}/overrides/niri.kdl"
-        ''
-        + lib.optionalString workspaceLayers ''
-          include "${self}/niri/workspace-wallpapers.kdl"
-        ''
-        + lib.optionalString titleBar ''
-          include "${self}/niri/title-bar.kdl"
-          include optional=true "${stateDir}/current/niri-loft.kdl"
-        ''
-        # `loft-live` (nix/dev/loft-live.sh): a checkout's fragments over these
-        # while it runs the desktop; the file only exists then.
-        + ''
-          include optional=true "${stateDir}/dev/niri.kdl"
-        '';
-
-        xdg.configFile."loft/niri-early.kdl".text = ''
-          // Generated by programs.loft — include it FIRST in your niri
-          // config, so display changes from Loft Settings win over your own
-          // output blocks (niri uses the first block matching a monitor).
-          include optional=true "${stateDir}/overrides/niri.kdl"
-        '';
-
-        systemd.user.services.loft-shell =
-          lib.recursiveUpdate (service "Loft shell (Quickshell)" (lib.getExe sp.loft-shell))
-            {
-              # The GUI thread gets a core first when builds in this session fill
-              # them all (#16: it spends long spells waiting for one).
-              Service.CPUWeight = 1000;
-              # A crash ends the process and the unit restarts it with a clean
-              # cgroup. Quickshell's own crash restart re-executes in place, and
-              # the crashed image's helpers (nmcli / udisksctl monitors,
-              # watchers) live on next to the new ones, then as zombies.
-              Service.Environment = env ++ [
-                "QS_DISABLE_CRASH_HANDLER=1"
-                "LOFT_WM_KEY=ralt"
-              ];
-              # Stands down while `loft-live` runs a checkout's shell: a
-              # switch or a crash restart can't start this one underneath.
-              Unit.ConditionPathExists = "!%t/loft-live/active";
-              # First start: apply the configured theme if none is active yet.
-              Service.ExecStartPre = "${pkgs.writeShellScript "loft-first-theme" ''
-                [ -e "${stateDir}/current/theme.json" ] && exit 0
-                ${lib.concatMapStrings (e: "export ${e}\n") env}
-                ${lib.getExe sp.loft} theme apply ${lib.escapeShellArg cfg.theme} || true
-              ''}";
-              # Global Qt style under niri too (docs/KWIN.md §4.14): KDE apps
-              # read kdeglobals at start; put back when the shell stops.
-              Service.ExecStartPost = lib.optional cfg.qt.enable "-${qtGlobal "start"}";
-              Service.ExecStopPost = [ "-${qtGlobal "stop"}" ];
-            };
-
         # programs.loft.keyboard: the seed, and xremap on Loft's config. The
         # shell and `loft keys …` rewrite the config; --watch=config reloads it.
         xdg.configFile."loft/keyboard.json" = lib.mkIf cfg.keyboard.enable {
           text = builtins.toJSON keyboardSeed;
         };
-        systemd.user.services.loft-keys = lib.mkIf cfg.keyboard.enable (
-          lib.recursiveUpdate
-            (service "Loft keyboard layer (xremap)" "${lib.getExe cfg.keyboard.package} --mouse --watch=config,device ${keymapConfig}")
-            {
-              Service.ExecStartPre = [
-                "${findNiriSocket}"
-                "${keymapStart}"
-              ];
-            }
-        );
-
-        # niri can end without a stop job (a killed session, a crash), and
-        # PartOf only follows stop jobs: then the shell and xremap would live
-        # on into the next desktop. ExecStopPost runs however niri ended.
-        xdg.configFile."systemd/user/niri.service.d/50-loft.conf".text = ''
-          [Service]
-          ExecStopPost=-${pkgs.systemd}/bin/systemctl --user --no-block stop ${lib.concatStringsSep " " loftSessionUnits}
-        '';
-
         # programs.loft.idle, only what is set: where Settings → Lock & Sleep
         # starts on the first run (`loft idle import`, docs/KWIN.md §4.20).
         # null = never.
@@ -1228,28 +1037,6 @@
             name: _: options.programs.loft.idle.${name}.highestPrio < (lib.mkOptionDefault null).priority
           ) { inherit (cfg.idle) lockAfter screenOffAfter; }
         );
-
-        # Idle: lock through the shell (its WlSessionLock) and blank the screens.
-        # Only under niri (systemdTarget): a Plasma session has no niri.service,
-        # and its idle is PowerDevil's and kscreenlocker's.
-        services.swayidle = {
-          enable = true;
-          # Its lock and blanking go through Loft and niri.
-          systemdTarget = lib.mkDefault "niri.service";
-          timeouts =
-            lib.optional (cfg.idle.lockAfter != null) {
-              timeout = cfg.idle.lockAfter;
-              command = lockCmd;
-            }
-            ++ lib.optional (cfg.idle.screenOffAfter != null) {
-              timeout = cfg.idle.screenOffAfter;
-              command = "${lib.getExe cfg.niriPackage} msg action power-off-monitors";
-            };
-          events.before-sleep = lockCmd;
-          # logind's Lock signal (`loginctl lock-session`): how tetherd's away
-          # lock (Settings → Phone) and other session tools reach the shell.
-          events.lock = lockCmd;
-        };
 
         # The iPhone bridge (programs.loft.phone): upstream's tetherd.service,
         # with the store path. Not tied to the graphical session — tetherd runs
@@ -1278,25 +1065,11 @@
           Install.WantedBy = [ "default.target" ];
         };
 
-        # Spotlight must open instantly however long it sat idle: walker and
-        # elephant stay in RAM (no swap, and their memory — libraries, icons
-        # included — isn't reclaimed under pressure). Paging them back in
-        # from swap made the first open after a while take seconds.
-        systemd.user.services.loft-launcher =
-          lib.recursiveUpdate
-            (service "Loft launcher (walker + elephant)" "${lib.getExe sp.loft-launcher} service")
-            {
-              Service.MemorySwapMax = 0;
-              Service.MemoryMin = "512M";
-              # Stands down while `loft-live` runs a checkout's launcher.
-              Unit.ConditionPathExists = "!%t/loft-live/active";
-            };
-
         # Bluetooth off during sleep (crates/loft-sleep); idle until the
         # setting is switched on.
         systemd.user.services.loft-sleep = lib.mkIf cfg.sleepWatcher (
           lib.recursiveUpdate
-            (service "Loft sleep watcher (Bluetooth off during sleep)" "${lib.getExe sp.loft-sleep} watch")
+            (plasmaService "Loft sleep watcher (Bluetooth off during sleep)" "${lib.getExe sp.loft-sleep} watch")
             {
               Service.RestartSec = 5;
             }
@@ -1311,13 +1084,17 @@
             Service.CPUWeight = 1000;
             Service.Environment = env ++ [
               "QS_DISABLE_CRASH_HANDLER=1"
-              "LOFT_WM_KEY=meta"
               # loft-kwin's healer reloads Loft's shortcuts through it
               # (`heal`, docs/KWIN.md §4.18).
               "LOFT_PLASMA_SHORTCUTS=${plasmaShortcuts}"
             ];
-            # The same first-start theme as on niri.
-            Service.ExecStartPre = config.systemd.user.services.loft-shell.Service.ExecStartPre;
+            # First start: apply the configured theme if none is active yet.
+            Service.ExecStartPre = "${pkgs.writeShellScript "loft-first-theme" ''
+              [ -e "${stateDir}/current/theme.json" ] && exit 0
+              ${lib.concatMapStrings (e: "export ${e}\n") env}
+              ${lib.getExe sp.loft} theme apply ${lib.escapeShellArg cfg.theme} || true
+            ''}";
+            # Stands down while `loft-live` runs a checkout's shell.
             # While Loft runs: Loft's title bars and Loft's shortcuts; when it
             # stops or crashes, the previous decoration and the shortcuts it
             # took come back (docs/KWIN.md §5: no traces in Plasma). `-`: a
@@ -1375,22 +1152,23 @@
           };
         };
         # The keyboard layer in a Loft Plasma session: xremap with KDE
-        # support on the same config as loft-keys (which needs niri and so
-        # never runs here; Conflicts makes sure only one xremap does).
+        # support on Loft's config.
         systemd.user.services.loft-plasma-keys = lib.mkIf (cfg.plasma.enable && cfg.keyboard.enable) (
           lib.recursiveUpdate
             (plasmaService "Loft keyboard layer in Plasma (xremap, KDE)" "${lib.getExe cfg.keyboard.plasmaPackage} --mouse --watch=config,device ${keymapConfig}")
             {
-              Unit.Conflicts = [ "loft-keys.service" ];
               Service.Environment = env ++ [
                 "KDE_SESSION_VERSION=6"
-                "LOFT_WM_KEY=meta"
               ];
               Service.ExecStartPre = [ "${keymapStart}" ];
               # xremap's focus script ("xremap") outlives xremap in KWin.
               Service.ExecStopPost = "-${qdbus} org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript xremap";
             }
         );
+        # Spotlight must open instantly however long it sat idle: walker and
+        # elephant stay in RAM (no swap, and their memory — libraries, icons
+        # included — isn't reclaimed under pressure). Paging them back in
+        # from swap made the first open after a while take seconds.
         systemd.user.services.loft-plasma-launcher = lib.mkIf cfg.plasma.enable (
           lib.recursiveUpdate
             (plasmaService "Loft launcher in Plasma (walker + elephant)" "${lib.getExe sp.loft-launcher} service")
@@ -1409,20 +1187,22 @@
         };
 
         # plasmashell skips itself in a Loft session (and runs otherwise).
-        xdg.configFile."systemd/user/plasma-plasmashell.service.d/50-loft.conf" = lib.mkIf cfg.plasma.enable {
-          text = ''
-            [Service]
-            ExecCondition=${lib.getExe loftPlasma} check plasma
-            # Keys Loft took for its shortcuts and never gave back (the session
-            # ended without stopping Loft's shell): back to their owners.
-            ExecStartPre=-${releaseKwinShortcuts}
-            # The same for the global Qt style's kdeglobals / Kvantum keys,
-            # and for Loft's idle settings in kscreenlockerrc / powerdevilrc.
-            ExecStartPre=-${qtGlobal "stop"}
-            ExecStartPre=-${kdeIdle "revert"}
-          '';
-        };
-        # KWin's drop-in. ExecStopPost, as with niri: KWin can end without a
+        xdg.configFile."systemd/user/plasma-plasmashell.service.d/50-loft.conf" =
+          lib.mkIf cfg.plasma.enable
+            {
+              text = ''
+                [Service]
+                ExecCondition=${lib.getExe loftPlasma} check plasma
+                # Keys Loft took for its shortcuts and never gave back (the session
+                # ended without stopping Loft's shell): back to their owners.
+                ExecStartPre=-${releaseKwinShortcuts}
+                # The same for the global Qt style's kdeglobals / Kvantum keys,
+                # and for Loft's idle settings in kscreenlockerrc / powerdevilrc.
+                ExecStartPre=-${qtGlobal "stop"}
+                ExecStartPre=-${kdeIdle "revert"}
+              '';
+            };
+        # KWin's drop-in. ExecStopPost: KWin can end without a
         # stop job, and PartOf only follows stop jobs.
         # Lock screen (docs/KWIN.md §4.3): in a Loft session KWin starts with
         # PLASMA_DEFAULT_SHELL=dev.loft.desktop, so Plasma's locker draws Loft's
@@ -1430,33 +1210,35 @@
         # Only KWin's environment: plasmashell and the user manager don't see
         # it, and plain "Plasma" logins keep Breeze's lock screen. Both lines
         # are `-`: no file, or a failing check, just means the stock locker.
-        xdg.configFile."systemd/user/plasma-kwin_wayland.service.d/50-loft.conf" = lib.mkIf cfg.plasma.enable {
-          text = ''
-            [Service]
-            ExecStartPre=-${lib.getExe loftPlasma} lock-env
-            EnvironmentFile=-%t/loft/plasma-lock.env
-          ''
-          # Global Qt style (docs/KWIN.md §4.14): KWin reads its widget style
-          # once, at start, so a Loft login applies it before KWin starts (the
-          # shell's own start would come too late for KWin's menus). Plain
-          # "Plasma" logins put back what a session that ended without a stop
-          # job left.
-          + lib.optionalString cfg.qt.enable ''
-            ExecStartPre=-${pkgs.writeShellScript "loft-qt-global-kwin" ''
-              if ${lib.getExe loftPlasma} check loft; then exec ${qtGlobal "start"}; else exec ${qtGlobal "stop"}; fi
-            ''}
-          ''
-          + ''
-            ExecStopPost=-${pkgs.systemd}/bin/systemctl --user --no-block stop ${plasmaUnits}
-          ''
-          # programs.loft.plasma.kwinPackage: that KWin, with the stock unit's
-          # arguments (plasma-workspace's plasma-kwin_wayland.service:
-          # `kwin_wayland_wrapper --xwayland`). For every Plasma login.
-          + lib.optionalString (kwinPackage != null) ''
-            ExecStart=
-            ExecStart=${kwinLauncher} --xwayland
-          '';
-        };
+        xdg.configFile."systemd/user/plasma-kwin_wayland.service.d/50-loft.conf" =
+          lib.mkIf cfg.plasma.enable
+            {
+              text = ''
+                [Service]
+                ExecStartPre=-${lib.getExe loftPlasma} lock-env
+                EnvironmentFile=-%t/loft/plasma-lock.env
+              ''
+              # Global Qt style (docs/KWIN.md §4.14): KWin reads its widget style
+              # once, at start, so a Loft login applies it before KWin starts (the
+              # shell's own start would come too late for KWin's menus). Plain
+              # "Plasma" logins put back what a session that ended without a stop
+              # job left.
+              + lib.optionalString cfg.qt.enable ''
+                ExecStartPre=-${pkgs.writeShellScript "loft-qt-global-kwin" ''
+                  if ${lib.getExe loftPlasma} check loft; then exec ${qtGlobal "start"}; else exec ${qtGlobal "stop"}; fi
+                ''}
+              ''
+              + ''
+                ExecStopPost=-${pkgs.systemd}/bin/systemctl --user --no-block stop ${plasmaUnits}
+              ''
+              # programs.loft.plasma.kwinPackage: that KWin, with the stock unit's
+              # arguments (plasma-workspace's plasma-kwin_wayland.service:
+              # `kwin_wayland_wrapper --xwayland`). For every Plasma login.
+              + lib.optionalString (kwinPackage != null) ''
+                ExecStart=
+                ExecStart=${kwinLauncher} --xwayland
+              '';
+            };
 
         # programs.loft.spaces.documents → the library, once (never
         # overwritten: Settings → Spaces & Windows → Spaces edits them there).
@@ -1516,14 +1298,14 @@
             started=" "
             # The same for a plain xremap.service once Loft runs the keyboard
             # layer: two xremaps would remap every key twice.
-            for pair in studio-shell:loft-shell studio-launcher:loft-launcher${lib.optionalString cfg.keyboard.enable " xremap:loft-keys"}; do
+            for pair in studio-shell:loft-plasma-shell studio-launcher:loft-plasma-launcher${lib.optionalString cfg.keyboard.enable " xremap:loft-plasma-keys"}; do
               if ${pkgs.systemd}/bin/systemctl --user is-active --quiet "''${pair%%:*}.service"; then
                 run ${pkgs.systemd}/bin/systemctl --user stop "''${pair%%:*}.service" || true
                 run ${pkgs.systemd}/bin/systemctl --user start "''${pair#*:}.service" || true
                 started="$started''${pair#*:} "
               fi
             done
-            for unit in loft-shell loft-launcher loft-keys${lib.optionalString cfg.plasma.enable " loft-plasma-shell loft-plasma-launcher"}${
+            for unit in${lib.optionalString cfg.plasma.enable " loft-plasma-shell loft-plasma-launcher"}${
               lib.optionalString (cfg.plasma.enable && cfg.keyboard.enable) " loft-plasma-keys"
             }; do
               new="$( { ${pkgs.systemd}/bin/systemctl --user cat "$unit.service" 2>/dev/null || true; } | ${pkgs.coreutils}/bin/sha256sum | cut -d' ' -f1)"

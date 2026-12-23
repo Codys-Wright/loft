@@ -29,8 +29,7 @@ originals; a key someone else changed since Loft wrote it is recorded afresh.
 
 Lifecycle: the shell's unit runs `loft qt global start` after it starts
 (applies when the switch is on) and `loft qt global stop` after it stops
-(reverts), under Plasma (loft-plasma-shell) and niri (loft-shell). The switch
-itself is `loft qt global on|off` (<state>/qt-global, else qt.json's
+(reverts; loft-plasma-shell). The switch itself is `loft qt global on|off` (<state>/qt-global, else qt.json's
 "global"); it applies / reverts at once while the shell runs.
 """
 

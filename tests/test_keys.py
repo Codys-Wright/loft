@@ -38,9 +38,6 @@ class Scratch(unittest.TestCase):
         env = mock.patch.dict(os.environ, {"LOFT_KEYMAP_SEED": str(self.seed)})
         env.start()
         self.addCleanup(env.stop)
-        # niri unless a test says otherwise (the caller's desktop doesn't count).
-        for k in (keys.WM_KEY_ENV, "XDG_CURRENT_DESKTOP"):
-            os.environ.pop(k, None)
 
     def write_list(self, apps):
         f = keys.config_file(self.state)
@@ -89,7 +86,7 @@ class Defaults(Scratch):
         cfg = keys.render(keys.resolve(self.state))
         keys.check(cfg)
         names = [e["name"] for e in cfg["keymap"]]
-        self.assertEqual(names[0], "App and tab switching")
+        self.assertEqual(names[:2], [keys.WM_ENTRY_NAME, "App and tab switching"])
         self.assertNotIn("Symbols layer (Right Super held)", names, "off by default")
         # Class references are expanded.
         term = next(e for e in cfg["keymap"] if e["name"] == "Cmd shortcuts (terminal)")
@@ -136,8 +133,8 @@ class Layers(Scratch):
         keys.edit(self.state, mutate)
         km = self.config()["keymap"]
         # Per-app remaps first (xremap takes the first match), then every-app ones.
-        self.assertEqual(km[0], {"name": "com.foo.Bar (loft keys app)", "application": {"only": ["com.foo.Bar"]}, "remap": {"Super_L-k": "Ctrl-k"}})
-        self.assertEqual(km[1]["remap"], {"Super_L-F1": "F1"})
+        self.assertEqual(km[1], {"name": "com.foo.Bar (loft keys app)", "application": {"only": ["com.foo.Bar"]}, "remap": {"Super_L-k": "Ctrl-k"}})
+        self.assertEqual(km[2]["remap"], {"Super_L-F1": "F1"})
         self.assertIn("dev.cody.term", self.entry("Cmd shortcuts (terminal)")["application"]["only"])
         self.assertIn("dev.cody.term", self.entry("Cmd shortcuts (non-terminal)")["application"]["not"])
         self.assertIn("com.foo.Bar", self.entry("Text navigation and editing")["application"]["not"])
@@ -151,7 +148,7 @@ class Layers(Scratch):
         keys.edit(self.state, lambda l: l.update({"apps": {"steam": {"remap": {"F1": "F2"}}}}))
         self.write_list(["steam"])
         keys.write_xremap(self.state)
-        self.assertEqual(self.config()["keymap"][0]["application"], {"only": []})
+        self.assertEqual(self.config()["keymap"][1]["application"], {"only": []})
         self.assertIn("steam", self.entry("App and tab switching")["application"]["not"])
         self.assertTrue(all(not g["applies"] for g in keys.app_view(self.state, "steam")["groups"]))
 
@@ -170,31 +167,21 @@ class Layers(Scratch):
     def test_only_groups(self):
         cfg = keys.render(keys.resolve(self.state), only_groups=["dual-role"])
         self.assertEqual([e["name"] for e in cfg["modmap"]], ["Esc / Caps Lock: tap = Escape, hold = window-manager key"])
-        self.assertEqual(cfg["keymap"], [])
-
+        self.assertEqual([e["name"] for e in cfg["keymap"]], [keys.WM_ENTRY_NAME])
 
 
 class WmKey(Scratch):
-    """The window-manager key: Right Alt for niri, Meta (via a virtual
-    modifier) for Plasma (keys.py module docstring, docs/KWIN.md §4.5)."""
+    """The window-manager key: Meta, via a virtual modifier (keys.py module
+    docstring, docs/KWIN.md §4.5)."""
 
-    def render(self, wm, **kw):
-        cfg = keys.render(keys.resolve(self.state), wm=wm, **kw)
+    def render(self, **kw):
+        cfg = keys.render(keys.resolve(self.state), **kw)
         keys.check(cfg)
         return cfg
 
-    def test_niri_is_the_groups_as_written(self):
-        cfg = self.render(keys.WM_RALT)
-        self.assertEqual(cfg, keys.render(keys.resolve(self.state)), "ralt is the default")
-        self.assertEqual(cfg.get("virtual_modifiers", []), [])
-        self.assertEqual(cfg["modmap"][0]["remap"]["CapsLock"]["hold"], "Alt_R")
-        self.assertNotIn(keys.WM_ENTRY_NAME, [e["name"] for e in cfg["keymap"]])
-        parity = next(e for e in cfg["keymap"] if e["name"].startswith("macOS system shortcuts"))
-        self.assertEqual(parity["remap"]["Ctrl-Up"], "Ctrl-Alt_R-Up")
-
-    def test_plasma_holds_a_virtual_modifier_that_sends_meta(self):
+    def test_it_is_a_virtual_modifier_that_sends_meta(self):
         self.seed.write_text(json.dumps({"groups": {"right-ctrl-mod": True, "symbols": True}}))
-        cfg = self.render(keys.WM_META)
+        cfg = self.render()
         self.assertEqual(cfg["virtual_modifiers"], [keys.WM_VMOD])
         holds = {k: v["hold"] for e in cfg["modmap"] for k, v in e["remap"].items()}
         self.assertEqual(holds, {"Esc": "F24", "CapsLock": "F24", "Ctrl_R": "F24"})
@@ -211,63 +198,51 @@ class WmKey(Scratch):
         self.assertEqual(parity["remap"]["Ctrl-Super_L-q"], "Ctrl-Super_L-q")
         self.assertFalse(any("Alt_R" in json.dumps(e) for e in cfg["keymap"] + cfg["modmap"]))
         # ⌘ and Right ⌘ (symbols) are untouched.
-        plain = keys.render(keys.resolve(self.state))
+        written = {g["name"]: g for g in keys.defaults()["groups"]}
         for name in ("Cmd shortcuts (non-terminal)", "Symbols layer (Right Super held)", "Text navigation and editing"):
-            self.assertEqual(next(e for e in cfg["keymap"] if e["name"] == name), next(e for e in plain["keymap"] if e["name"] == name))
+            self.assertEqual(next(e for e in cfg["keymap"] if e["name"] == name)["remap"], written[name]["remap"])
 
     def test_right_cmd_is_plain_super_and_locks(self):
         """Right ⌘ is no macOS ⌘: no ⌘→Ctrl group maps it, and Right ⌘ L is
-        ⌃⌘Q (Loft's Lock Screen: niri's Super+Ctrl+Q, KWin's Meta+Ctrl+Q),
-        exactly, on both window-manager keys."""
-        for wm in (keys.WM_RALT, keys.WM_META):
-            cfg = self.render(wm)
-            entries = [e for e in cfg["keymap"] if any(k.startswith("Super_R-") for k in e["remap"])]
-            self.assertEqual([e["name"] for e in entries], ["Right ⌘ = the system's Super key (Right ⌘ L locks)"], wm)
-            self.assertEqual(entries[0]["remap"], {"Super_R-l": "Ctrl-Super_L-q"})
-            self.assertTrue(entries[0]["exact_match"])
+        ⌃⌘Q (Loft's Lock Screen, Meta+Ctrl+Q), exactly."""
+        cfg = self.render()
+        entries = [e for e in cfg["keymap"] if any(k.startswith("Super_R-") for k in e["remap"])]
+        self.assertEqual([e["name"] for e in entries], ["Right ⌘ = the system's Super key (Right ⌘ L locks)"])
+        self.assertEqual(entries[0]["remap"], {"Super_R-l": "Ctrl-Super_L-q"})
+        self.assertTrue(entries[0]["exact_match"])
         # The symbols layer, when on, comes first and keeps Right ⌘ L as its symbol.
         self.seed.write_text(json.dumps({"groups": {"symbols": True}}))
-        names = [e["name"] for e in self.render(keys.WM_META)["keymap"]]
+        names = [e["name"] for e in self.render()["keymap"]]
         self.assertLess(names.index("Symbols layer (Right Super held)"), names.index("Right ⌘ = the system's Super key (Right ⌘ L locks)"))
 
-    def test_plasma_without_a_hold_adds_nothing(self):
+    def test_without_a_hold_nothing_is_added(self):
         self.seed.write_text(json.dumps({"groups": {"dual-role": False}}))
-        cfg = self.render(keys.WM_META)
+        cfg = self.render()
         self.assertEqual(cfg.get("virtual_modifiers", []), [])
         self.assertNotIn(keys.WM_ENTRY_NAME, [e["name"] for e in cfg["keymap"]])
         # Just the dual-role keys (a nested session's xremap) bring the entry along.
-        cfg = self.render(keys.WM_META, only_groups=["dual-role"])
+        cfg = self.render(only_groups=["dual-role"])
         self.assertEqual([e["name"] for e in cfg["keymap"]], [keys.WM_ENTRY_NAME])
 
     def test_leave_alone_covers_the_wm_key(self):
         self.write_list(["steam"])
-        cfg = self.render(keys.WM_META, leave=["steam"])
+        cfg = self.render(leave=["steam"])
         self.assertIn("steam", cfg["keymap"][0]["application"]["not"])
 
-    def test_which_key(self):
-        self.assertEqual(keys.wm_key(self.state), keys.WM_RALT)
-        with mock.patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "KDE"}):
-            self.assertEqual(keys.wm_key(self.state), keys.WM_META)
-            # What the last write recorded beats the desktop…
-            keys.write_xremap(self.state, keys.WM_RALT)
-            self.assertEqual(keys.wm_key(self.state), keys.WM_RALT)
-        self.assertEqual(keys.wm_key_file(self.state).read_text(), "ralt\n")
-        # …the units' $LOFT_WM_KEY beats the record, and --wm-key beats both.
-        with mock.patch.dict(os.environ, {keys.WM_KEY_ENV: "meta"}):
-            self.assertEqual(keys.wm_key(self.state), keys.WM_META)
-            self.assertEqual(keys.wm_key(self.state, "ralt"), keys.WM_RALT)
-            r = keys.write_xremap(self.state)
-        self.assertEqual(r["wmKey"], keys.WM_META)
-        self.assertTrue(r["changed"])
+    def test_every_write_uses_it(self):
+        """…whatever an older Loft recorded for the session."""
+        old = keys.xremap_dir(self.state) / "wm-key"
+        old.parent.mkdir(parents=True)
+        old.write_text("ralt\n")
+        r = keys.write_xremap(self.state)
+        self.assertEqual(r["wmKey"], "meta")
+        self.assertFalse(old.exists())
         self.assertEqual(self.config()["keymap"][0]["name"], keys.WM_ENTRY_NAME)
-        # A runtime edit (Settings, a terminal) keeps the session's key.
         keys.edit(self.state, lambda l: l.update({"remap": {"Super_L-F1": "F1"}}))
         self.assertEqual(self.config()["virtual_modifiers"], [keys.WM_VMOD])
-        with mock.patch.dict(os.environ, {keys.WM_KEY_ENV: "hyper"}), self.assertRaises(SystemExit):
-            keys.wm_key(self.state)
 
     def test_virtual_modifiers_are_checked(self):
-        cfg = self.render(keys.WM_META)
+        cfg = self.render()
         cfg["keymap"][0]["remap"]["F23-a"] = "b"
         with self.assertRaises(SystemExit):
             keys.check(cfg)

@@ -14,7 +14,7 @@ import Quickshell.Io
 //   terminals  / gtk: absolute overrides (Advanced); null = follow `level`
 //
 // Stored in appearance.json (the user layer); the theme's material facet is
-// what they scale from. The window overrides (Advanced) are loft-niri's
+// what they scale from. The window overrides (Advanced) are loft-config's
 // `window-glass` (WindowRules.setGlass), the shell glass override the
 // Liquid Glass slider (Settings.appearance.glass).
 //

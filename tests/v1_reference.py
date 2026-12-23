@@ -88,7 +88,7 @@ def variables(norm: dict, fonts_set: bool) -> dict[str, str]:
             "launcher_glass": c.rgba(g["tint"], min(g["opacity"] * 1.6, 0.92)),
             "launcher_selection": c.rgba(p["text"], 0.12),
             # Glass sidebars in GTK apps (Nautilus): the theme's glass tint over
-            # the blur niri draws behind the window; opaque without blur. Dense
+            # the blur KWin draws behind the window; opaque without blur. Dense
             # enough that sidebar text stays readable over any wallpaper (a
             # light theme over a dark wallpaper needs the most).
             "gtk_sidebar_glass": (
@@ -109,22 +109,12 @@ def variables(norm: dict, fonts_set: bool) -> dict[str, str]:
             # Raised surfaces (popovers, menus, dialogs, cards): a step toward
             # the text side in dark themes, toward white in light ones.
             "gtk_raised": p["surface"] if dark else c.mix(p["bg"], "#ffffff", 0.6),
-            "niri_blur": "on" if g["blur"] else "off",
             "kitty_blur": "1" if g["blur"] else "0",
             "wallpaper_image": norm["wallpaper"]["image"],
         }
     )
 
     # Conditional snippets: computed here so templates need no logic.
-    v["niri_xray_rules"] = (
-        ""
-        if g["xray"]
-        else (
-            "\n// This theme turns xray off: blur what is really behind each surface.\n"
-            "window-rule {\n    background-effect {\n        xray false\n    }\n}\n"
-            "layer-rule {\n    background-effect {\n        xray false\n    }\n}\n"
-        )
-    )
     v.update({f"spice_{k.replace('-', '_')}": val for k, val in spicetify_scheme(p, dark).items()})
 
     f = norm["fonts"]

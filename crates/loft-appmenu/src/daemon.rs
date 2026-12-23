@@ -460,7 +460,7 @@ impl App {
     async fn resolve(&mut self) -> Option<Target> {
         let mut f = self.focus.clone()?;
 
-        // X11 window: niri gave us xwayland-satellite's pid; ask X instead.
+        // X11 window with the X server's own pid: ask X instead.
         if crate::x11::is_xwayland_bridge(f.pid) {
             let active = within(tokio::task::spawn_blocking(crate::x11::active_window))
                 .await

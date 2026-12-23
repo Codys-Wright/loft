@@ -486,7 +486,7 @@ def normalize_theme(t: dict, name: str, root: Path | None, default: dict | None)
 
     ansi = [color.hex6(c) for c in t["ansi"]] if "ansi" in t else derive_ansi(pal, dark)
 
-    # One corner radius for every window (niri and the shell's own windows);
+    # One corner radius for every window (apps' and the shell's own windows);
     # `radii.window` is the older spelling of shape.windowRadius.
     sh = t.get("shape", {})
     legacy_radius = t.get("radii", {}).get("window", 12)

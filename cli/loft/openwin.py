@@ -10,21 +10,15 @@ agent terminal is a ghostty / kitty / konsole):
 The command starts detached (`systemd-run --user --scope`, like the launcher,
 else in its own session) in this environment and directory. Then:
 
-- **KWin** (Loft's shell running in Plasma): loft-kwin is told to expect the
-  windows of that process tree (`loft-kwin expect`): every new window whose
-  process is the started one or descends from it, for `--ttl` seconds
-  (`--count` to stop earlier), goes to the Activity (the user's KDE
-  Activity, by name), the desktop (number or name), the display (a role:
-  main / left / right / … or a connector) and gets the size / full screen /
-  maximized. If the app hands its window to an instance that was already
-  running, a window of that older process whose app id matches `--app-id`
-  (default: ends in the command's name) counts too, for 10 s. Without
-  `--follow` you stay where you are.
-- **niri**: the same through niri's IPC (event stream, then `move-window-to-
-  monitor`, `move-window-to-workspace`, …), for the first `--count` window(s)
-  (default 1), waiting up to `--ttl`. `--desktop N` is the workspace index on
-  the target display (or a workspace name); `--activity`, `--position` and
-  `--keep-above` have no niri meaning and are reported as ignored.
+loft-kwin is told to expect the windows of that process tree (`loft-kwin
+expect`): every new window whose process is the started one or descends from it, for `--ttl` seconds
+(`--count` to stop earlier), goes to the Activity (the user's KDE
+Activity, by name), the desktop (number or name), the display (a role:
+main / left / right / … or a connector) and gets the size / full screen /
+maximized. If the app hands its window to an instance that was already
+running, a window of that older process whose app id matches `--app-id`
+(default: ends in the command's name) counts too, for 10 s. Without
+`--follow` you stay where you are.
 
 Exit 1 with the reason when there is no Loft session to place windows in;
 nothing is started then.
@@ -38,7 +32,6 @@ import re
 import shutil
 import subprocess
 import sys
-import time
 import uuid
 from pathlib import Path
 
@@ -125,20 +118,7 @@ def check_options(opts: dict) -> None:
         parse_position(opts["position"])
 
 
-# ── which session ──────────────────────────────────────────────────────────
-
-
-def session() -> str:
-    """As Compositor.qml: $LOFT_COMPOSITOR, else niri with $NIRI_SOCKET, else
-    kwin when XDG_CURRENT_DESKTOP has KDE."""
-    forced = os.environ.get("LOFT_COMPOSITOR", "")
-    if forced in ("niri", "kwin"):
-        return forced
-    if os.environ.get("NIRI_SOCKET"):
-        return "niri"
-    if "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":"):
-        return "kwin"
-    return ""
+# ── KWin ───────────────────────────────────────────────────────────────────
 
 
 def kwin_bin() -> str:
@@ -219,10 +199,8 @@ def spawn(argv: list[str], cwd: str | None = None) -> tuple[int, str]:
     return p.pid, unit
 
 
-# ── KWin ───────────────────────────────────────────────────────────────────
-
-
-def open_kwin(opts: dict) -> dict:
+def open_window(opts: dict) -> dict:
+    check_options(opts)
     state = kwin_state()
     check_kwin_targets(opts, state)
     # A dry run first: a monitor no display has, or an Activity that isn't
@@ -255,134 +233,6 @@ def open_kwin(opts: dict) -> dict:
     }
 
 
-# ── niri ───────────────────────────────────────────────────────────────────
-
-
-def _ppid(pid: int, proc: Path = Path("/proc")) -> int:
-    try:
-        text = (proc / str(pid) / "stat").read_text()
-        return int(text[text.rfind(")") + 1 :].split()[1])
-    except (OSError, ValueError, IndexError):
-        return 0
-
-
-def descends(pid: int, root: int, proc: Path = Path("/proc")) -> bool:
-    p = pid
-    for _ in range(64):
-        if p == root:
-            return True
-        if p <= 1:
-            return False
-        p = _ppid(p, proc)
-    return False
-
-
-def niri_actions(opts: dict, wid: int, output: str | None) -> list[list[str]]:
-    """The `niri msg action …` lines that place window `wid`."""
-    a: list[list[str]] = []
-    w = str(wid)
-    if output:
-        a.append(["move-window-to-monitor", "--id", w, output])
-    d = opts.get("desktop")
-    if d not in (None, ""):
-        a.append(["move-window-to-workspace", "--window-id", w, "--focus", "false", str(d)])
-    if opts.get("fullscreen"):
-        a.append(["fullscreen-window", "--id", w])
-    elif opts.get("maximized"):
-        a.append(["maximize-window-to-edges", "--id", w])
-    elif opts.get("size"):
-        s = parse_size(opts["size"])
-        for k, verb in (("w", "set-window-width"), ("h", "set-window-height")):
-            v = s[k]
-            a.append([verb, "--id", w, f"{round(v['share'] * 100)}%" if "share" in v else str(v["px"])])
-    if opts.get("follow"):
-        a.append(["focus-window", "--id", w])
-    return a
-
-
-def niri_output(monitor: str) -> str:
-    """A role → its connector (loft-niri's layout); a connector as is."""
-    r = _run(["loft-niri", "--json", "space", "list"], timeout=10)
-    try:
-        layout = json.loads(r.stdout).get("layout") or []
-    except ValueError:
-        layout = []
-    for d in layout:
-        if monitor.lower() in (str(d.get("name", "")).lower(), str(d.get("identity", "")).lower()):
-            return d["name"]
-    for d in layout:
-        if monitor in (d.get("roles") or []):
-            return d["name"]
-    if not layout:
-        return monitor
-    raise OpenError(f"no display is {monitor!r} now ({', '.join(d['name'] + ': ' + ' '.join(d.get('roles') or []) for d in layout)})")
-
-
-def open_niri(opts: dict) -> dict:
-    sock = os.environ.get("NIRI_SOCKET", "")
-    if not sock or not Path(sock).exists():
-        raise OpenError("niri isn't reachable (NIRI_SOCKET); nothing was started")
-    output = niri_output(opts["monitor"]) if opts.get("monitor") else None
-    ignored = [k for k in ("activity", "position", "keep_above") if opts.get(k)]
-    before = {w["id"] for w in json.loads(_run(["niri", "msg", "--json", "windows"]).stdout or "[]")}
-    stream = subprocess.Popen(["niri", "msg", "--json", "event-stream"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-    placed: list[int] = []
-    out = stream.stdout
-    assert out is not None
-    try:
-        pid, unit = spawn(opts["command"], opts.get("cwd"))
-        want = int(opts.get("count") or 1)
-        deadline = time.monotonic() + float(opts.get("ttl") or 30)
-        os.set_blocking(out.fileno(), False)
-        buf = ""
-        while time.monotonic() < deadline and len(placed) < want:
-            chunk = out.read() or ""
-            if not chunk:
-                time.sleep(0.05)
-                continue
-            buf += chunk
-            *lines, buf = buf.split("\n")
-            for line in lines:
-                try:
-                    ev = json.loads(line)
-                except ValueError:
-                    continue
-                wins = []
-                if "WindowOpenedOrChanged" in ev:
-                    wins = [ev["WindowOpenedOrChanged"]["window"]]
-                elif "WindowsChanged" in ev:
-                    wins = ev["WindowsChanged"]["windows"]
-                for w in wins:
-                    if w["id"] in before or w["id"] in placed or not w.get("pid") or not descends(w["pid"], pid):
-                        continue
-                    for act in niri_actions(opts, w["id"], output):
-                        _run(["niri", "msg", "action", *act])
-                    placed.append(w["id"])
-    finally:
-        stream.terminate()
-        stream.wait(timeout=2)
-    return {
-        "ok": True,
-        "backend": "niri",
-        "pid": pid,
-        "unit": unit,
-        "windows": placed,
-        "output": output,
-        "ignored": ignored,
-        "note": "" if placed else "no window of that process showed up in time",
-    }
-
-
-def open_window(opts: dict) -> dict:
-    check_options(opts)
-    s = session()
-    if s == "kwin":
-        return open_kwin(opts)
-    if s == "niri":
-        return open_niri(opts)
-    raise OpenError("no Loft session here (neither NIRI_SOCKET nor a KDE session); nothing was started")
-
-
 def describe(r: dict) -> str:
     where = []
     if r.get("activity"):
@@ -394,24 +244,19 @@ def describe(r: dict) -> str:
     if r.get("open"):
         where.append(r["open"])
     s = f"started pid {r['pid']}" + (f" in {r['unit']}.scope" if r.get("unit") else "")
-    if r["backend"] == "kwin":
-        s += f"; its windows for {r['ttl_s']:g} s go to " + (", ".join(where) or "where they open")
-        s += "" if r.get("follow") else " (you stay here)"
-    else:
-        s += f"; placed niri windows {r['windows']}" if r["windows"] else f"; {r['note']}"
-        if r.get("ignored"):
-            s += f" (niri has no {', '.join(r['ignored'])})"
+    s += f"; its windows for {r['ttl_s']:g} s go to " + (", ".join(where) or "where they open")
+    s += "" if r.get("follow") else " (you stay here)"
     return s
 
 
 def add_parser(top) -> None:
     p = top.add_parser(
         "open",
-        help="start a program and send its windows to an Activity / desktop / display (KWin; niri too)",
+        help="start a program and send its windows to an Activity / desktop / display",
         description=(__doc__ or "").split("\n\n", 1)[1],
         formatter_class=__import__("argparse").RawDescriptionHelpFormatter,
     )
-    p.add_argument("--activity", help="KDE Activity, by name (KWin)")
+    p.add_argument("--activity", help="KDE Activity, by name")
     p.add_argument("--desktop", help="virtual desktop: number (1 = first) or name")
     p.add_argument("--monitor", help="display: a role (main, left, right, portrait, display-2 …) or a connector")
     g = p.add_mutually_exclusive_group()
@@ -419,10 +264,10 @@ def add_parser(top) -> None:
     g.add_argument("--maximized", action="store_true")
     g.add_argument("--size", help="WxH in pixels, or W%%xH%% of the display")
     p.add_argument("--position", help="center (default with --size), left, right (half the display), or X,Y")
-    p.add_argument("--keep-above", action="store_true", help="keep it above other windows (KWin)")
+    p.add_argument("--keep-above", action="store_true", help="keep it above other windows")
     p.add_argument("--follow", action="store_true", help="switch to it when it opens (default: stay where you are)")
     p.add_argument("--app-id", help="regex for the fallback match when the app hands off to a running instance")
-    p.add_argument("--count", type=int, default=None, help="windows to place (KWin default: every one within --ttl; niri: 1)")
+    p.add_argument("--count", type=int, default=None, help="windows to place (default: every one within --ttl)")
     p.add_argument("--ttl", type=float, default=30, help="seconds to wait for its windows (default 30)")
     p.add_argument("--json", action="store_true")
     p.add_argument("command", nargs="*", help="the program and its arguments (after --)")

@@ -37,20 +37,12 @@ whole config (entry shapes, key names) before it is saved.
   loft keys leave-alone [--json]             the apps to leave alone
 
 The window-manager key (Caps Lock / Esc held, Right Ctrl held: the groups
-with `"wmKey": true`) depends on the session, `wm_key()`:
-
-  ralt  niri: the hold is Right Alt, which XKB lv3:ralt_switch makes
-        ISO_Level3_Shift, niri's Mod. The groups render as written.
-  meta  Plasma: KWin's (and Loft's kwinkeys) shortcuts take only Meta / Ctrl /
-        Alt / Shift, so the hold is F24 as an xremap virtual modifier, which
-        no app ever sees, and a generated first keymap entry (`wm_key_entry`)
-        sends WM key + X as Meta + X (Shift / Ctrl / Alt held stay held).
-        Right Alt added by a wmKey group's keymap becomes Meta (Super_L).
-
-`--wm-key` on xremap / render, then $LOFT_WM_KEY (the niri and Plasma units
-set it), then what the last `loft keys xremap` wrote (<state>/xremap/wm-key,
-so a `loft keys …` from a terminal matches the running xremap), then
-XDG_CURRENT_DESKTOP (KDE → meta), else ralt.
+with `"wmKey": true`) is written Alt_R in the groups and rendered as Meta:
+KWin's and Loft's (kwinkeys) shortcuts take only Meta / Ctrl / Alt / Shift, so
+the hold becomes F24 as an xremap virtual modifier, which no app ever sees, and
+a generated first keymap entry (`wm_key_entry`) sends WM key + X as Meta + X
+(Shift / Ctrl / Alt held stay held). Alt_R added by a wmKey group's keymap
+becomes Meta (Super_L).
 """
 
 from __future__ import annotations
@@ -67,23 +59,20 @@ SECTIONS = ("modmap", "keymap", "experimental_map")
 KEYMAP_DIR = Path(__file__).parent / "keymap"
 DEFAULTS = KEYMAP_DIR / "mac.json"
 # Group fields that are Loft's, not xremap's.
-META = ("id", "section", "on", "description", "wmKey", "plasmaRemap")
+META = ("id", "section", "on", "description", "wmKey")
 
 # The window-manager key (module docstring).
-WM_RALT = "ralt"
 WM_META = "meta"
-WM_KEYS = (WM_RALT, WM_META)
-WM_KEY_ENV = "LOFT_WM_KEY"
-# What the WM-key groups hold as written (niri's Mod via lv3:ralt_switch)…
+# What the WM-key groups hold as written…
 WM_HOLD = "Alt_R"
-# …and under Plasma: a key no keyboard here has, as an xremap virtual
+# …and as rendered: a key no keyboard here has, as an xremap virtual
 # modifier (never emitted; a WM key + X with no remap would reach the app as X,
 # hence every key in WM_PASS_KEYS)…
 WM_VMOD = "F24"
 # …which sends Meta. xremap ignores its own output device, so the ⌘ groups'
 # Super_L-… remaps don't take this Super_L.
 WM_META_KEY = "Super_L"
-WM_ENTRY_NAME = "Window-manager key → Meta (Plasma)"
+WM_ENTRY_NAME = "Window-manager key → Meta"
 # Every key WM key + key sends as Meta + key (evdev names).
 WM_PASS_KEYS = (
     [chr(c) for c in range(ord("a"), ord("z") + 1)]
@@ -96,7 +85,7 @@ WM_PASS_KEYS = (
 )
 
 MOD_RE = re.compile(r"^(shift|ctrl|control|c|alt|m|super|win|windows|meta)(_l|_r)?$", re.I)
-# niri app ids (some have spaces: "Code - OSS").
+# App ids (some have spaces: "Code - OSS").
 ID_APP = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+: -]{0,199}$")
 
 
@@ -166,39 +155,8 @@ def evdev_keys() -> set[str]:
 # ── The window-manager key ──────────────────────────────────────────────────
 
 
-def wm_key_file(state_dir: Path) -> Path:
-    return xremap_dir(state_dir) / "wm-key"
-
-
-def _wm(v: str | None, where: str) -> str | None:
-    if not v:
-        return None
-    v = v.strip().lower()
-    if v not in WM_KEYS:
-        raise KeysError(f"{where}: {v!r} isn't a window-manager key ({', '.join(WM_KEYS)})")
-    return v
-
-
-def wm_key(state_dir: Path | None = None, given: str | None = None) -> str:
-    """ralt (niri) or meta (Plasma): see the module docstring."""
-    if w := _wm(given, "--wm-key"):
-        return w
-    if w := _wm(os.environ.get(WM_KEY_ENV), WM_KEY_ENV):
-        return w
-    if state_dir is not None:
-        try:
-            recorded = wm_key_file(state_dir).read_text().strip().lower()
-        except OSError:
-            recorded = ""
-        if recorded in WM_KEYS:
-            return recorded
-    if "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":"):
-        return WM_META
-    return WM_RALT
-
-
 def wm_key_entry() -> dict:
-    """Plasma's WM key + X → Meta + X, the first keymap entry. Not exact: a
+    """WM key + X → Meta + X, the first keymap entry. Not exact: a
     held Shift / Ctrl / Alt stays held (WM key + Shift + ← → Meta + Shift + ←),
     and it comes before every other entry, so none of them takes a key the
     WM key is held for."""
@@ -226,18 +184,15 @@ def _vmod_hold(action):
     return action
 
 
-def for_wm_key(group: dict, wm: str) -> dict:
-    """`group` as it renders for `wm`: unchanged unless meta and a wmKey group.
-    Under meta a group's `plasmaRemap` (Plasma-only remaps: ⌃⇧←/→ → KWin's
-    Window One Desktop to the Left/Right) joins its remaps."""
-    if wm != WM_META or not group.get("wmKey"):
+def for_wm_key(group: dict) -> dict:
+    """`group` as it renders: a wmKey group's Alt_R as the window-manager key."""
+    if not group.get("wmKey"):
         return group
     out = copy.deepcopy(group)
     if out.get("section", "keymap") == "modmap":
         out["remap"] = {k: _vmod_hold(v) for k, v in out["remap"].items()}
     else:
         out["remap"] = {k: _meta_combo(v) for k, v in out["remap"].items()}
-    out["remap"].update(out.pop("plasmaRemap", None) or {})
     return out
 
 
@@ -394,8 +349,8 @@ def _expand(names, classes: dict, where: str) -> list[str]:
     return out
 
 
-def render(model: dict, only_groups: list[str] | None = None, leave: Sequence[str] = (), with_apps: bool = True, wm: str = WM_RALT) -> dict:
-    """The xremap config for `model` (resolve()), for window-manager key `wm`.
+def render(model: dict, only_groups: list[str] | None = None, leave: Sequence[str] = (), with_apps: bool = True) -> dict:
+    """The xremap config for `model` (resolve()).
 
     `only_groups`: just those groups (on or not), no app or everywhere remaps."""
     cfg: dict = {"virtual_modifiers": list(model["virtual_modifiers"]), "modmap": [], "keymap": []}
@@ -419,8 +374,8 @@ def render(model: dict, only_groups: list[str] | None = None, leave: Sequence[st
         section = g.get("section", "keymap")
         if section not in SECTIONS:
             raise KeysError(f"group {g['id']}: section must be one of {', '.join(SECTIONS)}")
-        g = for_wm_key(g, wm)
-        wm_hold = wm_hold or (wm == WM_META and section == "modmap" and bool(g.get("wmKey")))
+        g = for_wm_key(g)
+        wm_hold = wm_hold or (section == "modmap" and bool(g.get("wmKey")))
         entry = {"name": g.get("name", g["id"])}
         entry.update({k: copy.deepcopy(v) for k, v in g.items() if k not in META + ("name", "source", "onSource")})
         app = entry.get("application")
@@ -519,27 +474,24 @@ def xremap_following(state_dir: Path) -> bool:
     return False
 
 
-def write_xremap(state_dir: Path, wm: str | None = None) -> dict:
-    """Render and write <state>/xremap/config.json (only when it changed), for
-    the window-manager key `wm` (default wm_key()), and record that key.
+def write_xremap(state_dir: Path) -> dict:
+    """Render and write <state>/xremap/config.json (only when it changed).
 
-    Returns {"written": path, "changed": bool, "apps": leave-alone list, "groups": on ids, "wmKey": wm}."""
-    wm = wm_key(state_dir, wm)
+    Returns {"written": path, "changed": bool, "apps": leave-alone list, "groups": on ids, "wmKey": "meta"}."""
     model = resolve(state_dir)
     apps = leave_alone(state_dir)
-    cfg = render(model, leave=apps, wm=wm)
+    cfg = render(model, leave=apps)
     check(cfg)
     out = output_file(state_dir)
     text = _dump(cfg)
     changed = not out.exists() or out.read_text() != text
     if changed:
         _write_atomic(out, text)
-    rec = wm_key_file(state_dir)
-    if not rec.exists() or rec.read_text() != wm + "\n":
-        _write_atomic(rec, wm + "\n")
     # The old Nix-recorded base (before Loft owned the keymap) no longer applies.
-    (xremap_dir(state_dir) / "base").unlink(missing_ok=True)
-    return {"written": str(out), "changed": changed, "apps": apps, "groups": [g["id"] for g in model["groups"] if g.get("on", True)], "wmKey": wm}
+    # Nor does the session's window-manager key, from when it varied by session.
+    for old in ("base", "wm-key"):
+        (xremap_dir(state_dir) / old).unlink(missing_ok=True)
+    return {"written": str(out), "changed": changed, "apps": apps, "groups": [g["id"] for g in model["groups"] if g.get("on", True)], "wmKey": WM_META}
 
 
 def edit(state_dir: Path, mutate) -> dict:
@@ -550,7 +502,7 @@ def edit(state_dir: Path, mutate) -> dict:
     for k in ("groups", "apps", "remap"):
         if k in layer and not layer[k]:
             del layer[k]
-    check(render(resolve(state_dir, runtime=layer), leave=leave_alone(state_dir), wm=wm_key(state_dir)))
+    check(render(resolve(state_dir, runtime=layer), leave=leave_alone(state_dir)))
     _write_atomic(f, _dump(layer))
     return write_xremap(state_dir)
 
@@ -629,8 +581,7 @@ def _print_show(state_dir: Path) -> None:
             print(f"  {k} → {v}")
     apps = leave_alone(state_dir)
     print(f"\nLeft alone: {', '.join(apps) if apps else '(none)'}")
-    wm = wm_key(state_dir)
-    print(f"\nWindow-manager key: {'Meta (Plasma: Caps Lock / Esc held + key → Meta + key)' if wm == WM_META else 'Right Alt (niri Mod, lv3:ralt_switch)'}  [{wm}]")
+    print("\nWindow-manager key: Meta (Caps Lock / Esc held + key → Meta + key)")
     out = output_file(state_dir)
     print(f"\nxremap: {out} ({'xremap is reading it' if xremap_following(state_dir) else 'no xremap reads it'})")
 
@@ -662,9 +613,9 @@ def add_parser(top, state_dir_of) -> None:
         st = state_dir_of(ctx)
         if a.json:
             m = resolve(st)
-            # Groups as they render here (under Plasma the WM key sends Meta).
-            m["wmKey"] = wm_key(st)
-            m["groups"] = [for_wm_key(g, m["wmKey"]) for g in m["groups"]]
+            # Groups as they render here (the WM key as Meta).
+            m["wmKey"] = WM_META
+            m["groups"] = [for_wm_key(g) for g in m["groups"]]
             m["leaveAlone"] = leave_alone(st)
             m["xremap"] = {"config": str(output_file(st)), "following": xremap_following(st)}
             print(json.dumps(m, indent=2, ensure_ascii=False))
@@ -698,7 +649,7 @@ def add_parser(top, state_dir_of) -> None:
     s.set_defaults(fn=_group)
 
     s = sub.add_parser("app", help="one app's keyboard rule; no options = what reaches it")
-    s.add_argument("app", help="niri app id (niri msg windows)")
+    s.add_argument("app", help="the window's app id")
     s.add_argument("--like", action="append", default=[], metavar="CLASS", help="treat it as one of a class (terminals, browsers …)")
     s.add_argument("--unlike", action="append", default=[], metavar="CLASS")
     s.add_argument("--off", action="append", default=[], metavar="GROUP", help="a group's remaps off in this app")
@@ -787,28 +738,25 @@ def add_parser(top, state_dir_of) -> None:
 
     s.set_defaults(fn=_remap)
 
-    wm_help = "the window-manager key: ralt (niri) or meta (Plasma); default $LOFT_WM_KEY, then the last one written, then the desktop"
     s = sub.add_parser("xremap", help="write xremap's config (<state>/xremap/config.json)")
     s.add_argument("--base", help=argparse.SUPPRESS)
-    s.add_argument("--wm-key", choices=WM_KEYS, help=wm_help)
 
     def _xremap(ctx, a):
         if a.base:
             # Before Loft owned the keymap the consumer passed its own config;
             # failing makes that consumer's fallback use it as it is.
             raise KeysError("--base is gone: Loft owns the keymap now (programs.loft.keyboard; seed in ~/.config/loft/keyboard.json)")
-        done(ctx, write_xremap(state_dir_of(ctx), a.wm_key))
+        done(ctx, write_xremap(state_dir_of(ctx)))
 
     s.set_defaults(fn=_xremap)
 
     s = sub.add_parser("render", help="print an xremap config (to stdout)")
     s.add_argument("--group", action="append", metavar="ID", help="only these groups (on or off), no per-app remaps")
     s.add_argument("--out", help="write here instead (only when it changed)")
-    s.add_argument("--wm-key", choices=WM_KEYS, help=wm_help)
 
     def _render(ctx, a):
         st = state_dir_of(ctx)
-        cfg = render(resolve(st), only_groups=a.group, leave=leave_alone(st), wm=wm_key(st, a.wm_key))
+        cfg = render(resolve(st), only_groups=a.group, leave=leave_alone(st))
         check(cfg)
         if a.out:
             out = Path(a.out)

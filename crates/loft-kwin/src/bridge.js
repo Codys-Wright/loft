@@ -225,7 +225,7 @@ overviewTimer.start();
 
 // ── Where windows open (docs/KWIN.md §4.15, §4.17) ───────────────────────
 // Two sources, one placement (place()):
-//   - window rules: Loft's per-app rules (loft-niri `window-rules`, the Nix
+//   - window rules: Loft's per-app rules (loft-config `window-rules`, the Nix
 //     seed), sent by loft-kwin as `setWindowRules` with display roles already
 //     resolved to connectors. Matched when a window opens, and again when its
 //     title or app id first changes (apps that set them late), once a window;

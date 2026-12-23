@@ -85,9 +85,8 @@
 @define-color success_color #9ece6a;
 
 /* ── Golden Gate shape (docs/DESIGN-GOLDEN-GATE.md) ───────────────────────
- * One corner radius for every window (shape.windowRadius; niri clips to the
- * same radius), and traffic-light window buttons like the shell's own
- * windows: glassy red / yellow / green, glyphs on hover, grey when the window
+ * One corner radius for every window (shape.windowRadius), and traffic-light
+ * window buttons like the shell's own windows: glassy red / yellow / green, glyphs on hover, grey when the window
  * is in the background. GTK cannot move the buttons to the left; for that set
  * gtk-decoration-layout=close,minimize,maximize: (GTK 3/4 settings.ini). */
 window.csd,
@@ -146,7 +145,7 @@ windowcontrols > button:backdrop:not(:hover) > image {
   background-color: rgba(192, 202, 245, 0.22);
   background-image: none;
 }
-/* A button the compositor can't act on (niri has no minimize) is insensitive:
+/* A button the compositor can't act on (a window that can't be minimized) is insensitive:
  * grey, no glyph, like an unavailable light on macOS. */
 windowcontrols > button:disabled > image,
 windowcontrols:hover > button:disabled > image {
@@ -200,8 +199,8 @@ headerbar button.titlebutton:backdrop:not(:hover) {
  * anything) only raises this rule's specificity above it. */
 
 /* Windows are opaque. MacTahoe's blur build makes every .background 75%
- * translucent for a compositor that blurs every window; niri blurs only the
- * glass apps further down, so anywhere else the desktop would show through,
+ * translucent for a compositor that blurs every window; Loft blurs only
+ * the glass apps further down, so anywhere else the desktop would show through,
  * unblurred, behind text. */
 .background,
 .background:backdrop {
@@ -236,8 +235,8 @@ window.assistant .sidebar {
   background-color: @sidebar_bg_color;
 }
 
-/* Popovers, menus and dialogs: the raised surface, opaque (niri doesn't blur
- * popups, so a translucent menu would show the window under it). */
+/* Popovers, menus and dialogs: the raised surface, opaque (popups
+ * aren't blurred, so a translucent menu would show the window under it). */
 popover > arrow,
 popover > contents,
 popover.menu > arrow,
@@ -558,12 +557,12 @@ filechooser paned.horizontal > separator {
 
 /* ── Golden Gate glass sidebar: Nautilus (Files) and its file chooser ──────
  * The window is transparent, the sidebar a tint of the theme's glass over the
- * blur niri draws behind the window (the window rule in niri.kdl, by app id),
+ * blur KWin draws behind the window (Settings → Window Rules, by app id),
  * and the file view opaque. GTK CSS can't match an app id and libadwaita gives
  * windows no per-app class, so glass is opt-in per window class here plus the
- * same app in niri.kdl. The file chooser GTK apps get through the portal
+ * same app in the window rules. The file chooser GTK apps get through the portal
  * (xdg-desktop-portal-gnome hands it to Nautilus: .nautilus-file-chooser) is a
- * Nautilus window, so the same niri rule covers it. With the traffic
+ * Nautilus window, so the same rule covers it. With the traffic
  * lights on the left (gtk-decoration-layout=close,minimize,maximize:) they sit
  * in the sidebar like Finder's. */
 window.nautilus-window,

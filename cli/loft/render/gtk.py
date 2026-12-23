@@ -1,7 +1,7 @@
 """Unit `gtk`: gtk.css, imported by ~/.config/gtk-{3,4}.0/gtk.css.
 
   colors    libadwaita named colors, Loft's palette, color-scheme
-  material  glass sidebars (tint over niri's blur, opaque without blur; its alpha
+  material  glass sidebars (tint over the compositor's blur, opaque without blur; its alpha
             through the Transparency dial, render/look.py), specular
   shape     the window radius
 
@@ -55,7 +55,7 @@ def variables(i: dict) -> dict[str, str]:
             "traffic_glyph": "rgba(0, 0, 0, 0.55)",
             "specular": c.rgba("#ffffff", min(1.0, float(g["specular"]) * (0.35 if dark else 0.7))),
             # Glass sidebars in GTK apps (Nautilus): the theme's glass tint over
-            # the blur niri draws behind the window; opaque without blur. The
+            # the blur KWin draws behind the window; opaque without blur. The
             # alpha (look.gtk_glass_alpha) is dense enough that sidebar text
             # reads over any wallpaper at the theme's level, then the dial's.
             "gtk_sidebar_glass": (c.rgba(c.mix(tint, p["surface"], 0.5), alpha) if blur else p["surface"]),

@@ -6,7 +6,7 @@ use image::imageops::FilterType;
 use image::{Rgba, RgbaImage};
 
 use crate::font;
-use crate::niri::Rect;
+use crate::layout::Rect;
 
 pub struct Frame {
     pub img: RgbaImage,

@@ -1,8 +1,7 @@
 """Unit tests for `loft mcp` (cli/loft/mcp.py, mcptools.py) that need no
 desktop: JSON-RPC framing over a pipe, the schema validator, tool listing,
 error results, the Quickshell IPC allowlist and `ipc show` parsing, and the
-niri tools against a fake `niri` on PATH, the KWin paths against a fake
-`loft-kwin`. The live part (a real session) is
+window tools against a fake `loft-kwin` on PATH. The live part (a real session) is
 tests/mcp_session.py, run by hand against a loft-dev session.
 """
 
@@ -11,6 +10,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -21,34 +21,6 @@ from pathlib import Path
 from loft import mcp, mcptools
 
 CLI = Path(__file__).resolve().parents[1] / "cli" / "loft"
-
-WINDOWS = [
-    {"id": 2, "title": "foot", "app_id": "foot", "pid": 10, "workspace_id": 1, "is_focused": False, "is_floating": False, "is_urgent": False,
-     "layout": {"pos_in_scrolling_layout": [1, 1], "tile_size": [782.0, 870.0], "window_size": [782, 870], "tile_pos_in_workspace_view": None, "window_offset_in_tile": [0.0, 0.0]}},
-    {"id": 3, "title": "notes", "app_id": "dev.test.app", "pid": 11, "workspace_id": 1, "is_focused": True, "is_floating": True, "is_urgent": False,
-     "layout": {"pos_in_scrolling_layout": None, "tile_size": [400.0, 300.0], "window_size": [400, 300], "tile_pos_in_workspace_view": [100.0, 50.0], "window_offset_in_tile": [0.0, 0.0]}},
-]
-WORKSPACES = [
-    {"id": 1, "idx": 1, "name": "code", "output": "DP-1", "is_urgent": False, "is_active": True, "is_focused": True, "active_window_id": 3},
-    {"id": 4, "idx": 2, "name": None, "output": "DP-1", "is_urgent": False, "is_active": False, "is_focused": False, "active_window_id": None},
-]
-OUTPUTS = {"DP-1": {"name": "DP-1", "make": "Dell", "model": "U2720Q", "serial": "ABC", "modes": [{"width": 3840, "height": 2160, "refresh_rate": 60000, "is_preferred": True}],
-                    "current_mode": 0, "logical": {"x": 1000, "y": 0, "width": 1920, "height": 1080, "scale": 2.0, "transform": "Normal"}}}
-
-FAKE_NIRI = r"""#!/usr/bin/env python3
-import json, os, sys
-a = sys.argv[1:]
-with open(os.environ["FAKE_NIRI_LOG"], "a") as f:
-    f.write(json.dumps(a) + "\n")
-data = json.load(open(os.environ["FAKE_NIRI_DATA"]))
-if a[:2] == ["msg", "--json"]:
-    print(json.dumps(data[a[2]]))
-elif a[:2] == ["msg", "action"]:
-    pass
-else:
-    sys.exit(2)
-"""
-
 
 KWIN_STATE = {
     "windows": [
@@ -117,7 +89,7 @@ class Protocol(unittest.TestCase):
         self.assertEqual(init["serverInfo"]["name"], "loft")
         self.assertEqual(out[1]["result"], {})
         names = [t["name"] for t in out[2]["result"]["tools"]]
-        for want in ("list_windows", "screenshot_output", "shell_ipc_call", "loft_windows_rule", "loft_niri_set", "loft_keys_show", "loft_keys_app", "loft_keys_group"):
+        for want in ("list_windows", "screenshot_output", "shell_ipc_call", "loft_windows_rule", "loft_keys_show", "loft_keys_app", "loft_keys_group"):
             self.assertIn(want, names)
         self.assertEqual(len(names), len(set(names)))
         for t in out[2]["result"]["tools"]:
@@ -149,24 +121,23 @@ class Protocol(unittest.TestCase):
             ("focus_window", {"id": True}, "expected integer"),
             ("focus_window", {"id": 0}, "≥ 1"),
             ("focus_window", {"id": 3, "extra": 1}, "unknown field 'extra'"),
-            ("set_column_width", {"id": 3, "proportion": 2}, "≤ 1"),
+            ("screenshot_output", {"max_width": 9000}, "≤ 3840"),
             ("launch", {"command": []}, "at least 1"),
             ("toggle_overview", {"state": "maybe"}, "one of"),
             ("shell_ipc_call", {"target": "lock", "function": "lock"}, "not allowed"),
             ("shell_ipc_call", {"target": "systemmenu", "function": "shutdown"}, "not allowed"),
             ("shell_ipc_call", {"target": "x;rm", "function": "f"}, "does not match"),
-            ("loft_niri_set", {"key": "layout.gaps", "value": "8\nx"}, "does not match"),
         ]:
             r = call(self.server, name, args)["result"]
             self.assertTrue(r["isError"], (name, args))
             self.assertIn(needle, r["content"][0]["text"], (name, args))
 
     def test_missing_session_is_a_clear_error(self):
-        env = {k: v for k, v in os.environ.items() if k not in ("NIRI_SOCKET", "WAYLAND_DISPLAY", "LOFT_COMPOSITOR", "XDG_CURRENT_DESKTOP")}
+        env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "LOFT_KWIN_BIN")}
         with _env(env):
             r = call(self.server, "list_windows")["result"]
         self.assertTrue(r["isError"])
-        self.assertIn("NIRI_SOCKET is not set", r["content"][0]["text"])
+        self.assertIn("WAYLAND_DISPLAY is not set", r["content"][0]["text"])
 
     def test_results(self):
         r = mcp.tool_result({"a": 1})
@@ -180,7 +151,7 @@ class Protocol(unittest.TestCase):
 
     def test_stdio_subprocess(self):
         """The real entry point: stdout carries only protocol lines."""
-        env = {k: v for k, v in os.environ.items() if k not in ("NIRI_SOCKET", "WAYLAND_DISPLAY", "LOFT_COMPOSITOR", "XDG_CURRENT_DESKTOP")}
+        env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "LOFT_KWIN_BIN")}
         msgs = [
             {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
             {"jsonrpc": "2.0", "method": "notifications/initialized"},
@@ -192,7 +163,7 @@ class Protocol(unittest.TestCase):
         lines = [json.loads(line) for line in p.stdout.splitlines()]
         self.assertEqual([r["id"] for r in lines], [1, 2])
         self.assertTrue(lines[1]["result"]["isError"])
-        self.assertIn("warning: NIRI_SOCKET is not set", p.stderr)
+        self.assertIn("WAYLAND_DISPLAY is not set", p.stderr)
         self.assertIn("call list_outputs {} → error", p.stderr)
 
 
@@ -232,96 +203,15 @@ class Allowlist(unittest.TestCase):
             mcptools._ipc_arg("abc", "int", "x")
 
 
-class FakeNiri(unittest.TestCase):
-    """The niri tools against a fake `niri msg` (records argv, serves fixtures)."""
-
-    def setUp(self):
-        self.dir = Path(tempfile.mkdtemp(prefix="loft-mcp-"))
-        self.addCleanup(shutil.rmtree, self.dir)
-        bin_ = self.dir / "bin"
-        bin_.mkdir()
-        (bin_ / "niri").write_text(FAKE_NIRI.replace("/usr/bin/env python3", sys.executable))
-        (bin_ / "niri").chmod(0o755)
-        data = self.dir / "data.json"
-        data.write_text(json.dumps({"windows": WINDOWS, "workspaces": WORKSPACES, "outputs": OUTPUTS, "focused-output": OUTPUTS["DP-1"]}))
-        sock = self.dir / "niri.sock"
-        sock.touch()
-        self.log = self.dir / "log"
-        self.log.touch()
-        env = dict(os.environ, PATH=f"{bin_}:{os.environ.get('PATH', '')}", NIRI_SOCKET=str(sock), WAYLAND_DISPLAY="wayland-test",
-                   FAKE_NIRI_LOG=str(self.log), FAKE_NIRI_DATA=str(data))
-        ctx = _env(env)
-        ctx.__enter__()
-        self.addCleanup(ctx.__exit__, None, None, None)
-        self.server = mcp.Server(mcptools.tools())
-
-    def actions(self):
-        return [json.loads(line)[2:] for line in self.log.read_text().splitlines() if json.loads(line)[1] == "action"]
-
-    def ok(self, name, args=None):
-        r = call(self.server, name, args)["result"]
-        self.assertFalse(r["isError"], r["content"][0]["text"])
-        return json.loads(r["content"][0]["text"])
-
-    def test_list_windows(self):
-        wins = self.ok("list_windows")["windows"]
-        self.assertEqual([w["id"] for w in wins], [3, 2])  # floating (no column) first, then columns
-        tiled = next(w for w in wins if w["id"] == 2)
-        self.assertEqual(tiled["workspace"], {"id": 1, "idx": 1, "name": "code", "output": "DP-1"})
-        self.assertEqual((tiled["column"], tiled["row"], tiled["floating"]), (1, 1, False))
-        self.assertNotIn("rect", tiled)
-        floating = next(w for w in wins if w["id"] == 3)
-        self.assertEqual(floating["rect"], [1100.0, 50.0, 400, 300])  # output x + position in view
-        self.assertEqual(self.ok("list_windows", {"app_id": "foot"})["windows"][0]["id"], 2)
-        self.assertEqual(self.ok("focused_window")["window"]["id"], 3)
-
-    def test_workspaces_outputs(self):
-        ws = self.ok("list_workspaces")["workspaces"]
-        self.assertEqual([(w["idx"], w["windows"]) for w in ws], [(1, 2), (2, 0)])
-        (o,) = self.ok("list_outputs")["outputs"]
-        self.assertEqual((o["name"], o["identity"], o["focused"]), ("DP-1", "Dell U2720Q ABC", True))
-        self.assertEqual(o["mode"], {"width": 3840, "height": 2160, "refresh_hz": 60.0})
-
-    def test_actions(self):
-        self.ok("focus_window", {"id": 2})
-        self.ok("move_window_to_workspace", {"id": 2, "workspace": "code", "focus": True})
-        self.ok("move_window_to_workspace", {"id": 2, "workspace": 2})
-        self.ok("move_window_to_monitor", {"id": 3, "output": "Dell U2720Q ABC"})
-        self.ok("set_window_floating", {"id": 2, "floating": True})
-        self.ok("set_window_floating", {"id": 3, "floating": False})
-        self.ok("set_column_width", {"id": 2, "proportion": 0.5})
-        self.ok("toggle_overview", {"state": "open"})
-        self.ok("launch", {"command": ["foot", "-e", "sh", "-c", "echo hi; sleep 1"]})
-        self.assertEqual(
-            self.actions(),
-            [
-                ["focus-window", "--id", "2"],
-                ["move-window-to-workspace", "--window-id", "2", "--focus", "true", "code"],
-                ["move-window-to-workspace", "--window-id", "2", "--focus", "false", "2"],
-                ["move-window-to-monitor", "--id", "3", "DP-1"],
-                ["move-window-to-floating", "--id", "2"],
-                ["move-window-to-tiling", "--id", "3"],
-                ["focus-window", "--id", "2"],
-                ["set-column-width", "50%"],
-                ["open-overview"],
-                ["spawn", "--", "foot", "-e", "sh", "-c", "echo hi; sleep 1"],
-            ],
-        )
-
-    def test_unknown_targets_do_nothing(self):
-        for name, args, needle in [
-            ("focus_window", {"id": 99}, "no window with id 99"),
-            ("move_window_to_workspace", {"id": 2, "workspace": "nope"}, "no workspace named 'nope'"),
-            ("move_window_to_monitor", {"id": 2, "output": "HDMI-9"}, "no output 'HDMI-9'"),
-        ]:
-            r = call(self.server, name, args)["result"]
-            self.assertTrue(r["isError"])
-            self.assertIn(needle, r["content"][0]["text"])
-        self.assertEqual(self.actions(), [])
+class RuleFields(unittest.TestCase):
+    def test_they_are_loft_configs(self):
+        rs = (CLI.parents[1] / "crates" / "loft-config" / "src" / "window_rules.rs").read_text()
+        block = rs[rs.index("pub const RULE_FIELDS"):]
+        self.assertEqual(set(re.findall(r'"([a-z-]+)"', block[: block.index("];")])), mcptools.RULE_FIELDS)
 
 
 class FakeKWin(unittest.TestCase):
-    """The same tools in a KDE session, against a fake `loft-kwin` (records argv, serves a state)."""
+    """The window tools against a fake `loft-kwin` (records argv, serves a state)."""
 
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp(prefix="loft-mcp-"))
@@ -334,8 +224,8 @@ class FakeKWin(unittest.TestCase):
         self.data.write_text(json.dumps(KWIN_STATE))
         self.log = self.dir / "log"
         self.log.touch()
-        env = {k: v for k, v in os.environ.items() if k not in ("NIRI_SOCKET", "LOFT_COMPOSITOR", "LOFT_KWIN_BIN")}
-        env.update(PATH=f"{bin_}:{os.environ.get('PATH', '')}", XDG_CURRENT_DESKTOP="KDE", WAYLAND_DISPLAY="wayland-test",
+        env = {k: v for k, v in os.environ.items() if k not in ("LOFT_KWIN_BIN",)}
+        env.update(PATH=f"{bin_}:{os.environ.get('PATH', '')}", WAYLAND_DISPLAY="wayland-test",
                    FAKE_KWIN_LOG=str(self.log), FAKE_KWIN_DATA=str(self.data), FAKE_KWIN_PNG=TINY_PNG.hex())
         ctx = _env(env)
         ctx.__enter__()
@@ -349,11 +239,6 @@ class FakeKWin(unittest.TestCase):
         r = call(self.server, name, args)["result"]
         self.assertFalse(r["isError"], r["content"][0].get("text"))
         return r["content"]
-
-    def test_session(self):
-        self.assertEqual(mcptools.session(), "kwin")
-        os.environ["LOFT_COMPOSITOR"] = "niri"
-        self.assertEqual(mcptools.session(), "niri")
 
     def test_reading(self):
         (w,) = json.loads(self.ok("list_windows")[0]["text"])["windows"]
@@ -393,11 +278,16 @@ class FakeKWin(unittest.TestCase):
             ],
         )
 
-    def test_niri_only_tools_say_so(self):
-        for name, args in [("set_window_floating", {"id": 1, "floating": True}), ("maximize_column", {"id": 1}), ("set_column_width", {"id": 1, "proportion": 0.5})]:
+    def test_unknown_targets_do_nothing(self):
+        for name, args, needle in [
+            ("focus_window", {"id": 99}, "no window with id 99"),
+            ("move_window_to_workspace", {"id": 1, "workspace": "nope"}, "no workspace named 'nope'"),
+            ("move_window_to_workspace", {"id": 1, "workspace": 9}, "no workspace 9"),
+            ("move_window_to_monitor", {"id": 1, "output": "HDMI-9"}, "no output 'HDMI-9'"),
+        ]:
             r = call(self.server, name, args)["result"]
-            self.assertTrue(r["isError"], name)
-            self.assertIn("niri-only", r["content"][0]["text"])
+            self.assertTrue(r["isError"])
+            self.assertIn(needle, r["content"][0]["text"])
         self.assertEqual(self.sent(), [])
 
     def test_screenshots(self):
@@ -469,7 +359,7 @@ class KeysTools(unittest.TestCase):
         why = {g["id"]: g["why"] for g in v["groups"]}
         self.assertEqual(why["app-switching"], "off for this app")
         cfg = json.loads((self.state / "xremap" / "config.json").read_text())
-        self.assertEqual(cfg["keymap"][0]["application"], {"only": ["dev.cody.term"]})
+        self.assertEqual(cfg["keymap"][1]["application"], {"only": ["dev.cody.term"]})
         v = self.result("loft_keys_app", {"app_id": "dev.cody.term", "remap": {"Super_L-k": None}, "leave_alone": True})
         self.assertTrue(v["leaveAlone"])
         self.assertEqual(v["rule"]["remap"], {})

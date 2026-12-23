@@ -2,7 +2,7 @@
 //!
 //! Reads KScreen's view of the outputs (`kscreen-doctor -j` for modes and
 //! geometry, `kscreen-doctor -o` for what the JSON leaves out: enabled, VRR,
-//! HDR) and prints them in loft-niri's `outputs` shape, so the Displays page
+//! HDR) and prints them in the `outputs` shape, so the Displays page
 //! renders the same records under either compositor. `displays set` turns the
 //! page's staged changes into one atomic `kscreen-doctor output.…` call.
 //! KScreen applies and persists the result itself; Loft records nothing.
@@ -222,8 +222,8 @@ fn enabled(o: &KsOutput, t: Option<&TextInfo>) -> bool {
         .unwrap_or_else(|| o.connected && o.modes.iter().any(|m| m.id == o.current_mode_id))
 }
 
-/// One output as loft-niri's `outputs` record (crates/loft-niri/src/outputs.rs
-/// `info`), plus KScreen's extras: `primary`, `can_disable`, `vrr_policy`,
+/// One output as an `outputs` record (name, modes, logical, …), plus
+/// KScreen's extras: `primary`, `can_disable`, `vrr_policy`,
 /// `hdr_supported`, `hdr_enabled`, `kscreen_id`.
 pub fn info(o: &KsOutput, t: Option<&TextInfo>) -> Value {
     let on = enabled(o, t);
@@ -295,8 +295,7 @@ pub fn info(o: &KsOutput, t: Option<&TextInfo>) -> Value {
     })
 }
 
-/// Every output, left to right then top to bottom, disabled ones last
-/// (loft-niri's order).
+/// Every output, left to right then top to bottom, disabled ones last.
 pub fn list(outputs: &[KsOutput], text: &HashMap<String, TextInfo>) -> Value {
     let mut v: Vec<Value> = outputs.iter().map(|o| info(o, text.get(&o.name))).collect();
     v.sort_by_key(|r| match r["logical"].as_object() {
@@ -485,7 +484,7 @@ fn current() -> Result<Value> {
 }
 
 /// `loft-kwin displays [set JSON]`. Prints one JSON object; exits 0 either way
-/// so the shell reads `ok` / `error` (as with loft-niri).
+/// so the shell reads `ok` / `error` (as with loft-config).
 pub fn run(args: &[String]) -> Result<()> {
     let result = match args.first().map(String::as_str) {
         None | Some("list") => current().map(|outputs| json!({ "ok": true, "outputs": outputs })),
@@ -576,7 +575,7 @@ mod tests {
     }
 
     #[test]
-    fn records_have_loft_niri_shape() {
+    fn records_have_the_outputs_shape() {
         let l = list(&outs(), &parse_text(TEXT));
         let names: Vec<&str> = l
             .as_array()

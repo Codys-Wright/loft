@@ -1,6 +1,6 @@
 // Package main is elephant's "commands" provider for Loft's Spotlight:
 // system commands (Lock, Log Out, Restart, Shut Down, Sleep, Empty Trash, Do
-// Not Disturb, Keep Awake), Loft's panels and Settings pages, curated niri
+// Not Disturb, Keep Awake), Loft's panels and Settings pages, curated
 // window actions, Raycast-style script commands, and the "?" help.
 //
 // Dangerous commands ask first: Enter turns the query into "Shut Down?" with
@@ -159,7 +159,7 @@ var help = []struct{ prefix, title, sub, icon string }{
 	{"$", "Windows", "$firefox — switch to an open window (they're in plain results too)", "preferences-system-windows"},
 	{">", "Run a shell command", ">htop — Shift+Enter runs it in a terminal", "utilities-terminal"},
 	{"+", "Todo", "+buy milk — Enter saves", "checkbox-checked"},
-	{";", "Search sources", "; — every provider (niri actions, bluetooth, …)", "view-list-symbolic"},
+	{";", "Search sources", "; — every provider (bluetooth, …)", "view-list-symbolic"},
 	{"?", "This help", "Settings → Spotlight: quicklinks, default engine, script commands", "help-about"},
 }
 

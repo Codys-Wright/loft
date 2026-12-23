@@ -5,8 +5,7 @@ import Quickshell
 import Quickshell.Io
 
 // Loft's own keyboard shortcuts, window rules and spaces, through the Rust
-// helper `bin`. Every call to it goes through `bin`: the helper is being
-// renamed to `loft-config` (#91), which is then a change to that one line.
+// helper `bin`. Every call to it goes through `bin`.
 //
 //   binds   every shortcut, with source and shadowing, and `shortcuts`: the
 //           rows of Settings → Keyboard Shortcuts (the defaults with the
@@ -18,7 +17,7 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property string bin: "loft-niri"
+    readonly property string bin: "loft-config"
 
     property var bindsData: ({ binds: [], files: [], conflicts: [], errors: [] })
     // Shortcut rows: { id, combo, modifiers, trigger, default_combo, label,

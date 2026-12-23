@@ -171,11 +171,10 @@ class AutoStopTest(unittest.TestCase):
 
     def test_area_center_and_command(self):
         self.assertEqual(capture.area_center("10,20 161x241"), (90, 140))
-        env = {"LOFT_POINTER": "/x/loft-pointer", "WAYLAND_DISPLAY": "wayland-7", "XDG_RUNTIME_DIR": "/run/s", "NIRI_SOCKET": "/run/n.sock"}
+        env = {"LOFT_POINTER": "/x/loft-pointer", "WAYLAND_DISPLAY": "wayland-7", "XDG_RUNTIME_DIR": "/run/s"}
         with mock.patch.dict(os.environ, env, clear=True):
             cmd = capture.pointer_command((90, 140), (5.5, 6), 250)
         self.assertEqual(cmd[:6], ["/x/loft-pointer", "scroll", "--display", "/run/s/wayland-7", "--at", "90,140"])
-        self.assertIn("--niri-socket", cmd)
         self.assertEqual(cmd[-2:], ["--restore", "5.5,6"])
         with mock.patch.dict(os.environ, env, clear=True):
             self.assertEqual(capture.pointer_command((1, 2), None, 250, axis="x")[-2:], ["--axis", "horizontal"])

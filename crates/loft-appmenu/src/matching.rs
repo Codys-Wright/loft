@@ -1,6 +1,6 @@
 //! Window pid → the process whose menu to show.
 //!
-//! niri reports the pid of the window's Wayland client. Usually that is the
+//! KWin reports the pid of the window's Wayland client. Usually that is the
 //! process exporting the menu, but not always: launch wrappers, sandboxes
 //! (bwrap → child) and multi-process apps export from a child or parent.
 //! Candidates are tried in order: the pid itself, its descendants (breadth
@@ -121,7 +121,7 @@ pub fn candidates(table: &ProcTable, pid: u32, exclude: &[u32], protected: &[u32
 
 /// Several menubars in one process (one per main window): when there are as
 /// many menubars as windows, the focused window's position among the
-/// process's windows (by niri id = creation order) picks the menubar in
+/// process's windows (by id = creation order) picks the menubar in
 /// registration order; otherwise the newest one.
 pub fn pick<T>(menus: &[T], index: Option<usize>, count: Option<usize>) -> Option<&T> {
     match (index, count) {
@@ -134,7 +134,7 @@ pub fn pick<T>(menus: &[T], index: Option<usize>, count: Option<usize>) -> Optio
 mod tests {
     use super::*;
 
-    // 1 ─ 100 (niri) ─┬ 200 (foot) ── 210 (zsh) ── 220 (kate, own window)
+    // 1 ─ 100 (KWin) ─┬ 200 (foot) ── 210 (zsh) ── 220 (kate, own window)
     //                 ├ 300 (wrapper) ── 310 (app) ── 320 (helper)
     //                 └ 400 (quickshell) ── 410 (loft-appmenu)
     fn table() -> ProcTable {
@@ -168,7 +168,7 @@ mod tests {
         assert_eq!(protected, vec![400, 100]);
         // The wrapper's window: its child exports the menu.
         assert_eq!(candidates(&t, 300, &[], &protected), vec![300, 310, 320]);
-        // The app's window: itself, its helper, then up to the wrapper (niri is protected).
+        // The app's window: itself, its helper, then up to the wrapper (the compositor is protected).
         assert_eq!(candidates(&t, 310, &[], &protected), vec![310, 320, 300]);
     }
 

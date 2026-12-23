@@ -229,7 +229,7 @@ def reapply(ctx, state: dict, args=None) -> None:
 
 def cmd_preview(ctx, args) -> None:
     """Render a selection into a composition and point the shell (only) at it
-    (§6.3): `current`, niri, terminals and GTK stay as they are. `--stop`
+    (§6.3): `current`, terminals and GTK stay as they are. `--stop`
     returns the shell to `current`."""
     link = ctx.state_dir / "preview"
     if args.stop:

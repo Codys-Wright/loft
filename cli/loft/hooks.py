@@ -3,7 +3,7 @@
 A hook is named after the render unit whose files it reloads (`spotify`
 reloads unit `spotify`'s spicetify.ini); apply runs a hook only when that
 unit's digest changed (render/compose.py), so a wallpaper-only change
-doesn't signal terminals or reload niri.
+doesn't signal terminals.
 
 Every hook is best effort: a consumer that isn't running (or isn't
 installed) is skipped silently, since it reads `current` when it starts.
@@ -17,7 +17,7 @@ import signal
 import subprocess
 from pathlib import Path
 
-ALL = ("shell", "niri", "wallpapers", "kitty", "ghostty", "gtk", "qt", "spotify")
+ALL = ("shell", "wallpapers", "kitty", "ghostty", "gtk", "qt", "spotify")
 # Not a unit's reload hook: apply_resolved re-syncs the login screen when what
 # it shows changed (greeter.follow), if the machine opted in. Selected like one.
 EXTRA = ("greeter",)
@@ -26,7 +26,7 @@ EXTRA = ("greeter",)
 # them alone unless asked. Terminals are signalled only within the Wayland
 # session loft runs in (_same_session), so the session's own are reloaded
 # and the host's never are.
-DEV = ("shell", "niri", "wallpapers", "kitty", "ghostty")
+DEV = ("shell", "wallpapers", "kitty", "ghostty")
 
 
 def _run(argv: list[str]) -> bool:
@@ -115,7 +115,7 @@ def _shell_pids(proc: Path = Path("/proc")) -> list[int]:
 
 def _ipc(ctx, *call: str) -> bool:
     # By path first: right whenever loft runs inside the shell's environment
-    # (Settings, the launcher, niri binds). A terminal elsewhere (a Plasma
+    # (Settings, the launcher, its shortcuts). A terminal elsewhere (a Plasma
     # session, an app the shell didn't start) has the CLI's own default path,
     # which needn't be the source the shell runs from (a devSource, another
     # store copy): then address the running shell by its pid.
@@ -141,19 +141,6 @@ def wallpapers(ctx) -> None:
 def preview(ctx, composition: Path | None) -> None:
     """Point the shell (only) at a composition, or back at `current` (§6.3)."""
     _ipc(ctx, "theme", "preview", str(composition) if composition is not None else "")
-
-
-def niri(ctx) -> None:
-    # The window rules (translucent windows) come from theme.json `windows`
-    # through loft-niri: re-render them now so the windows change with the
-    # rest (the shell would also do it on the theme change, a beat later;
-    # unchanged rules are a no-op). It validates and reloads niri itself.
-    if shutil.which("loft-niri") and (ctx.state_dir / "overrides").is_dir():
-        _run(["loft-niri", "--state-dir", str(ctx.state_dir), "render"])
-    # niri polls included files by canonical path, so the new symlink target
-    # is picked up within ~500ms anyway; this just makes it immediate.
-    if os.environ.get("NIRI_SOCKET"):
-        _run(["niri", "msg", "action", "load-config-file"])
 
 
 def kitty(ctx) -> None:

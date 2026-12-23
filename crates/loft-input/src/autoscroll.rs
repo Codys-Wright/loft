@@ -31,7 +31,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use serde_json::{Value, json};
 
 use crate::backend::{Axis, Backend, Wayland};
-use crate::niri::{Niri, Rect, bounding};
+use crate::layout::{self, Rect, bounding};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -58,10 +58,7 @@ pub struct ScrollArgs {
     /// environment implicitly.
     #[arg(long)]
     pub display: String,
-    /// niri's IPC socket, for the output layout (default: $NIRI_SOCKET).
-    #[arg(long)]
-    pub niri_socket: Option<PathBuf>,
-    /// The bounding box of all outputs, X,Y,W,H (instead of asking niri).
+    /// The bounding box of all outputs, X,Y,W,H (instead of asking KScreen).
     #[arg(long)]
     pub bounds: Option<String>,
     /// Where to scroll: global logical X,Y (the capture area's centre).
@@ -372,14 +369,7 @@ pub fn main_with(cli: Cli) -> Result<()> {
     let socket = socket_path(&a.display);
     let bounds = match &a.bounds {
         Some(b) => Rect::parse(b)?,
-        None => {
-            let s = a
-                .niri_socket
-                .clone()
-                .or_else(|| std::env::var_os("NIRI_SOCKET").map(PathBuf::from))
-                .context("no --bounds, --niri-socket or $NIRI_SOCKET for the output layout")?;
-            bounding(&Niri::new(&s).outputs()?)
-        }
+        None => bounding(&layout::kscreen()?),
     };
     for (what, p) in [("--at", Some(plan.at)), ("--restore", plan.restore)] {
         if let Some((x, y)) = p
