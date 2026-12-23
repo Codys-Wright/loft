@@ -50,12 +50,13 @@ KWin nested in a headless host, always on the GPU (the first `/dev/dri/renderD*`
 `$HOME`; `loft-dev --stop NAME` stops all of it. Wait for `session.env` as above, then give the
 shell ~10 s to draw.
 
-- `loft-shot` works as usual (`--output WL-0`, `--region`, `--grid`); `--window` / `--layer` don't work yet.
+- `loft-shot` captures a display (`--output WL-0`) or a part of it (`--region`), with `--grid`; there is no
+  single-window or layer capture.
 - `loft-input click/type/drag/scroll` work. **`key` combos reach KWin itself**, so global
   shortcuts fire with `key` (`key super+w` → Overview). `bind COMPONENT/NAME` runs a
   kglobalaccel shortcut by name (`bind kwin/Overview`; `bind --list`).
 - `loft-input spawn kwrite` starts an app in the session. `info` lists outputs only.
-- KDE tools against the session: `env -u NIRI_SOCKET bash -c 'set -a; . "$XDG_RUNTIME_DIR/loft-dev-NAME/session.env"; set +a; qdbus org.kde.KWin …'`.
+- KDE tools against the session: `bash -c 'set -a; . "$XDG_RUNTIME_DIR/loft-dev-NAME/session.env"; set +a; qdbus org.kde.KWin …'`.
 - Plasma windows and popups can take a second or two to appear; screenshot again before
   concluding a click missed.
 
