@@ -11,15 +11,15 @@ Rectangle {
 
     implicitWidth: label.implicitWidth + 22
     implicitHeight: 24
-    radius: Theme.controlRadius
-    color: primary ? Theme.accent : Theme.withAlpha(Theme.text, hover.containsMouse ? 0.16 : 0.10)
+    radius: Theme.menuRowRadius
+    color: primary ? Theme.menuSelection : GlassBackdrop.veil(hover.containsMouse ? 0.16 : 0.10)
     opacity: enabled ? 1 : 0.45
 
     Text {
         id: label
         anchors.centerIn: parent
         text: btn.text
-        color: btn.primary ? Theme.bg : Theme.text
+        color: btn.primary ? Theme.menuOnSelection : Theme.menuText
         font.family: Theme.fontUi
         font.pixelSize: 12
         font.weight: Font.Medium

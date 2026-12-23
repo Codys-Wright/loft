@@ -27,7 +27,16 @@ PanelWindow {
     // About This Computer (the system menu).
     readonly property bool sysAbout: MenuState.mode === "sysabout"
 
-    visible: shown
+    // Fading out: still drawn, but clicks and keys go past it.
+    readonly property bool fading: MenuState.fading && MenuState.screen === screenName && !shown
+    visible: MenuState.screen === screenName && (MenuState.open || MenuState.fading)
+    mask: Region {
+        item: root.shown ? everything : null
+    }
+    Item {
+        id: everything
+        anchors.fill: parent
+    }
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "loft:menu"
     // Right-click (context) menus don't take the keyboard: the app keeps its
@@ -44,27 +53,33 @@ PanelWindow {
     margins.top: barHeight
     color: "transparent"
 
-    BackgroundEffect.blurRegion: blur
-    Region {
-        id: blur
-        item: Theme.blur && shown ? (root.menuMode ? (panels.count > 0 ? panels.itemAt(0) : null) : root.extraMode ? extraPanel : card) : null
-        radius: root.cardMode ? card.radius : root.extraMode ? extraPanel.radius : 12
+    // One opacity for whatever is open. It opens at full: the blur behind it
+    // can't fade along, and a menu should be there when it is asked for.
+    property real level: shown ? 1 : 0
+    Behavior on level {
+        enabled: !root.shown
+        NumberAnimation {
+            duration: Motion.menuFade
+            easing.type: Easing.InQuad
+        }
+    }
 
-        Region {
-            item: Theme.blur && shown && root.menuMode && panels.count > 1 ? panels.itemAt(1) : null
-            radius: 12
+    BackgroundEffect.blurRegion: blur
+    GlassBlur {
+        id: blur
+        glass: Theme.menuBlur && shown ? (root.menuMode ? (panels.count > 0 ? panels.itemAt(0) : null) : root.extraMode ? extraPanel : card) : null
+
+        GlassBlur {
+            glass: Theme.menuBlur && shown && root.menuMode && panels.count > 1 ? panels.itemAt(1) : null
         }
-        Region {
-            item: Theme.blur && shown && root.menuMode && panels.count > 2 ? panels.itemAt(2) : null
-            radius: 12
+        GlassBlur {
+            glass: Theme.menuBlur && shown && root.menuMode && panels.count > 2 ? panels.itemAt(2) : null
         }
-        Region {
-            item: Theme.blur && shown && root.menuMode && panels.count > 3 ? panels.itemAt(3) : null
-            radius: 12
+        GlassBlur {
+            glass: Theme.menuBlur && shown && root.menuMode && panels.count > 3 ? panels.itemAt(3) : null
         }
-        Region {
-            item: Theme.blur && shown && root.menuMode && panels.count > 4 ? panels.itemAt(4) : null
-            radius: 12
+        GlassBlur {
+            glass: Theme.menuBlur && shown && root.menuMode && panels.count > 4 ? panels.itemAt(4) : null
         }
     }
 
@@ -77,6 +92,7 @@ PanelWindow {
     FocusScope {
         anchors.fill: parent
         focus: root.shown
+        opacity: root.level
 
         Item {
             id: keys
@@ -94,11 +110,12 @@ PanelWindow {
             // ── A status item's panel (Wi-Fi, Sound, …) ─────────────────
             GlassSurface {
                 id: extraPanel
-                visible: root.shown && root.extraMode
+                visible: root.visible && root.extraMode
+                menu: true
+                // Rows and cards both sit on it.
+                cards: true
                 width: MenuState.extra === "wifi" || MenuState.extra === "nowPlaying" ? 320 : MenuState.extra === "clock" ? 290 : 300
-                height: host.implicitHeight + 12
-                radius: Theme.panelRadius - 6
-                strength: 1.9
+                height: host.implicitHeight + 2 * Theme.menuPadding
                 x: {
                     void root.titles.stamp;
                     const a = MenuState.anchor;
@@ -106,12 +123,6 @@ PanelWindow {
                     return Math.max(8, Math.min(ax - 6, root.width - width - 8));
                 }
                 y: 2
-                opacity: visible ? 1 : 0
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: 110
-                    }
-                }
 
                 // Swallow clicks on the panel.
                 MouseArea {
@@ -124,11 +135,11 @@ PanelWindow {
                         left: parent.left
                         right: parent.right
                         top: parent.top
-                        margins: 6
+                        margins: Theme.menuPadding
                     }
                     panel: root.extraMode ? MenuState.extra : ""
                     details: MenuState.details
-                    shown: extraPanel.visible
+                    shown: root.shown && root.extraMode
                     screenName: root.screenName
                     window: root
                     onDismiss: MenuState.close()
@@ -168,16 +179,19 @@ PanelWindow {
 
     Repeater {
         id: panels
-        model: root.shown && root.menuMode ? MenuState.depth : 0
+        model: root.visible && root.menuMode ? MenuState.depth : 0
 
         delegate: MenuPanel {
             id: panel
             required property int index
-            readonly property var parentPanel: index > 0 ? panels.itemAt(index - 1) : null
+            parentPanel: index > 0 ? panels.itemAt(index - 1) : null
 
             level: index
-            items: MenuState.open ? MenuState.itemsAt(index) : []
+            items: MenuState.open ? MenuState.itemsAt(index) : null
             highlighted: MenuState.path[index]
+            trailing: MenuState.path[index + 1] !== undefined && index < MenuState.depth - 1
+            maxHeight: root.height - 10
+            opacity: root.level
 
             // A context menu (the dock) opens away from its screen edge; a
             // title bar's ("pointer") down and right from the point, as macOS.
@@ -186,14 +200,13 @@ PanelWindow {
                 void root.titles.stamp; // re-evaluate after the titles move
                 if (!parentPanel && ctx) {
                     const want = ctx.edge === "left" ? ctx.x + 8 : ctx.edge === "right" ? ctx.x - width - 8 : ctx.edge === "pointer" ? ctx.x : ctx.x - width / 2;
-                    return Math.max(8, Math.min(want, root.width - width - 8));
+                    return Math.round(Math.max(8, Math.min(want, root.width - width - 8)));
                 }
                 if (!parentPanel)
-                    return Math.max(8, Math.min(root.titles.titleX(MenuState.current) - 6, root.width - width - 8));
-                const right = parentPanel.x + parentPanel.width - 4;
-                return right + width <= root.width - 8 ? right : Math.max(8, parentPanel.x - width + 4);
+                    return Math.round(Math.max(8, Math.min(root.titles.titleX(MenuState.current) - 6, root.width - width - 8)));
+                return besideX(parentPanel, root.width);
             }
-            y: parentPanel ? Math.max(2, Math.min(parentPanel.y + parentPanel.rowY(MenuState.path[index - 1]) - pad, root.height - height - 8)) : ctx ? Math.max(2, Math.min(ctx.edge === "bottom" ? ctx.y - root.barHeight - height - 8 : ctx.edge === "pointer" ? ctx.y - root.barHeight + 2 : ctx.y - root.barHeight - height / 2, root.height - height - 8)) : 2
+            y: Math.round(parentPanel ? Math.max(2, Math.min(parentPanel.y + parentPanel.rowY(MenuState.path[index - 1]) - pad, root.height - height - 8)) : ctx ? Math.max(2, Math.min(ctx.edge === "bottom" ? ctx.y - root.barHeight - height - 8 : ctx.edge === "pointer" ? ctx.y - root.barHeight + 2 : ctx.y - root.barHeight - height / 2, root.height - height - 8)) : 2)
 
             onHovered: item => MenuState.highlight(index, item, true)
             onClicked: item => {
@@ -213,13 +226,15 @@ PanelWindow {
 
     GlassSurface {
         id: card
-        visible: root.shown && root.cardMode
+        visible: root.visible && root.cardMode
+        opacity: root.level
+        menu: true
+        cards: true
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.max(20, (root.height - height) / 3)
+        y: Math.round(Math.max(20, (root.height - height) / 3))
         width: root.sysAbout ? 400 : 340
         height: cardCol.implicitHeight + 40
-        radius: 22
-        strength: 2
+        radius: Theme.menuRadius + 9
 
         MouseArea {
             anchors.fill: parent
@@ -246,7 +261,7 @@ PanelWindow {
                 Layout.alignment: Qt.AlignHCenter
                 text: root.sysAbout ? "\uf313" : MenuState.pendingAsk?.icon ?? "󰽰"
                 size: root.sysAbout ? 72 : 56
-                color: Theme.accent
+                color: Theme.menuText
             }
 
             Text {
@@ -261,7 +276,7 @@ PanelWindow {
                         return `Quit ${Apps.name(root.w?.app_id)}?`;
                     return root.w ? Apps.name(root.w.app_id) : "Loft";
                 }
-                color: Theme.text
+                color: Theme.menuText
                 font.family: Theme.fontUi
                 font.pixelSize: MenuState.pendingAsk?.later ? 15 : 17
                 font.weight: Font.DemiBold
@@ -289,7 +304,7 @@ PanelWindow {
                     return root.entry?.comment || root.entry?.genericName || root.w.title || "";
                 }
                 visible: text !== ""
-                color: Theme.subtext
+                color: Theme.menuSecondary
                 font.family: Theme.fontUi
                 font.pixelSize: 12
             }
@@ -313,7 +328,7 @@ PanelWindow {
                         Layout.column: 0
                         Layout.alignment: Qt.AlignRight | Qt.AlignTop
                         text: modelData[0]
-                        color: Theme.subtext
+                        color: Theme.menuSecondary
                         font.family: Theme.fontUi
                         font.pixelSize: 11
                     }
@@ -328,7 +343,7 @@ PanelWindow {
                         Layout.column: 1
                         Layout.fillWidth: true
                         text: modelData[1]
-                        color: Theme.text
+                        color: Theme.menuText
                         font.family: Theme.fontUi
                         font.pixelSize: 11
                         elide: Text.ElideMiddle

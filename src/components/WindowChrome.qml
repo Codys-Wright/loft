@@ -89,7 +89,11 @@ Item {
         id: frame
         anchors.fill: parent
         radius: root.radius
-        strength: 1.7
+        menu: true
+        cards: true
+        shadow: false
+        // The compositor's frame has the outline.
+        showBorder: !root.decorated && !root.fullscreen
         active: root.active
 
         // ── Sidebar: flush, full height ─────────────────────────────────
@@ -107,7 +111,7 @@ Item {
                 anchors.fill: parent
                 topLeftRadius: root.radius
                 bottomLeftRadius: root.radius
-                color: Theme.withAlpha(Theme.dark ? "#ffffff" : "#000000", 0.035)
+                color: Theme.css(Theme.neutral.pane ?? (Theme.dark ? "#4a4a4a42" : "#ffffff6b"))
             }
 
             Rectangle {
@@ -117,7 +121,7 @@ Item {
                     right: parent.right
                 }
                 width: 1
-                color: Theme.withAlpha(Theme.text, 0.09)
+                color: Theme.menuSeparator
             }
 
             MouseArea {
@@ -159,9 +163,9 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 28
                     radius: Theme.controlRadius
-                    color: Theme.withAlpha(Theme.text, search.activeFocus ? 0.1 : 0.065)
+                    color: GlassBackdrop.field
                     border.width: search.activeFocus ? 1 : 0
-                    border.color: Theme.withAlpha(Theme.accent, 0.7)
+                    border.color: Theme.withAlpha(Theme.menuSelection, 0.7)
 
                     Text {
                         id: glass
@@ -171,7 +175,7 @@ Item {
                             verticalCenter: parent.verticalCenter
                         }
                         text: "󰍉"
-                        color: Theme.subtext
+                        color: Theme.menuSecondary
                         font.family: Theme.fontIcons
                         font.pixelSize: 13
                     }
@@ -185,8 +189,8 @@ Item {
                             rightMargin: 8
                             verticalCenter: parent.verticalCenter
                         }
-                        color: Theme.text
-                        selectionColor: Theme.withAlpha(Theme.accent, 0.4)
+                        color: Theme.menuText
+                        selectionColor: Theme.withAlpha(Theme.menuSelection, 0.4)
                         font.family: Theme.fontUi
                         font.pixelSize: 13
                         clip: true
@@ -203,7 +207,7 @@ Item {
                         Text {
                             visible: search.text === ""
                             text: "Search"
-                            color: Theme.subtext
+                            color: Theme.menuSecondary
                             font: search.font
                         }
                     }
@@ -279,7 +283,7 @@ Item {
                         Layout.fillWidth: true
                         text: root.title
                         elide: Text.ElideRight
-                        color: Theme.text
+                        color: Theme.menuText
                         font.family: Theme.fontUi
                         font.pixelSize: 15
                         font.weight: Font.DemiBold

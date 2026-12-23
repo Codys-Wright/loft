@@ -25,7 +25,7 @@ Rectangle {
     Layout.fillWidth: true
     implicitHeight: detail !== "" ? 40 : 32
     radius: Theme.controlRadius
-    color: current ? (windowActive ? Theme.accent : Theme.withAlpha(Theme.text, 0.14)) : mouse.containsMouse ? Theme.withAlpha(Theme.text, 0.07) : "transparent"
+    color: current ? (windowActive ? Theme.menuSelection : GlassBackdrop.veil(0.12)) : mouse.containsMouse ? GlassBackdrop.veil(0.07) : "transparent"
 
     Behavior on color {
         ColorAnimation {
@@ -54,7 +54,7 @@ Rectangle {
                 Layout.fillWidth: true
                 text: item.label
                 elide: Text.ElideRight
-                color: item.current && item.windowActive ? Theme.readableOn(Theme.accent, "#ffffff") : item.dimmed ? Theme.subtext : Theme.text
+                color: item.current && item.windowActive ? Theme.menuOnSelection : item.dimmed ? Theme.menuSecondary : Theme.menuText
                 font.family: Theme.fontUi
                 font.pixelSize: 13
                 font.weight: item.current ? Font.Medium : Font.Normal
@@ -64,7 +64,7 @@ Rectangle {
                 visible: item.detail !== ""
                 text: item.detail
                 elide: Text.ElideRight
-                color: item.current && item.windowActive ? Theme.withAlpha(Theme.readableOn(Theme.accent, "#ffffff"), 0.8) : Theme.subtext
+                color: !item.current ? Theme.menuSecondary : item.windowActive ? Theme.menuOnSelection : Theme.menuText
                 font.family: Theme.fontUi
                 font.pixelSize: 11
             }

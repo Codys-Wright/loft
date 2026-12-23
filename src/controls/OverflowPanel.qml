@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Services.SystemTray
+import qs.bar
 import qs.components
 import qs.services
 
@@ -50,7 +51,11 @@ ColumnLayout {
                 modelData.activate();
             }
             onRightClicked: if (modelData.hasMenu && root.window)
-                modelData.display(root.window, trayRow.mapToItem(null, 0, 0).x, trayRow.mapToItem(null, 0, trayRow.height).y)
+                {
+                // The panel's window starts below the bar; the menu takes its place.
+                const p = trayRow.mapToItem(null, 0, 0);
+                TrayMenu.toggle(root.screenName, modelData, p.x, p.y + root.window.barHeight);
+            }
 
             TemplateIcon {
                 parent: trayRow
@@ -58,7 +63,7 @@ ColumnLayout {
                 y: 10
                 size: 16
                 source: trayRow.modelData.icon
-                color: Theme.text
+                color: Theme.menuText
                 template: !Controls.trayColor.includes(trayRow.modelData.id)
             }
         }

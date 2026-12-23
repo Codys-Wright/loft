@@ -28,35 +28,38 @@ PanelWindow {
     // brightness then shows here too (the island's job otherwise).
     readonly property bool shown: Hud.onScreen(modelData.name) && (Hud.inIsland ? FullscreenChrome.islandConcealedOn(modelData.name) : Hud.kind !== "brightness")
 
+    // Room for the glass's shadow.
+    readonly property int room: 48
+
     visible: shown || fade.running
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "loft:osd"
     exclusionMode: ExclusionMode.Ignore
     anchors.bottom: true
-    margins.bottom: 130
-    implicitWidth: message ? Math.min(560, Math.max(300, messageText.implicitWidth + 92)) : 300
-    implicitHeight: 56
+    margins.bottom: 130 - room
+    implicitWidth: (message ? Math.min(560, Math.max(300, messageText.implicitWidth + 92)) : 300) + 2 * room
+    implicitHeight: 56 + 2 * room
     color: "transparent"
     mask: Region {}
 
     BackgroundEffect.blurRegion: blur
-    Region {
+    GlassBlur {
         id: blur
-        item: Theme.blur && shown ? pill : null
-        radius: pill.radius
+        glass: Theme.menuBlur && root.shown ? pill : null
     }
 
     GlassSurface {
         id: pill
         anchors.fill: parent
+        anchors.margins: root.room
         radius: height / 2
-        strength: 1.5
+        menu: true
         opacity: root.shown ? 1 : 0
 
         Behavior on opacity {
             NumberAnimation {
                 id: fade
-                duration: 200
+                duration: Motion.menuFade
             }
         }
 
@@ -70,6 +73,7 @@ PanelWindow {
 
             Icon {
                 size: 20
+                color: Theme.menuText
                 text: root.message ? root.messageIcon : Hud.levelIcon
             }
 
@@ -79,7 +83,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 text: root.message
                 elide: Text.ElideRight
-                color: Theme.text
+                color: Theme.menuText
                 font.family: Theme.fontUi
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
@@ -90,13 +94,13 @@ PanelWindow {
                 Layout.fillWidth: true
                 height: 6
                 radius: 3
-                color: Theme.withAlpha(Theme.text, 0.18)
+                color: GlassBackdrop.veil(0.18)
 
                 Rectangle {
                     width: parent.width * Math.max(0, Math.min(1, root.volume))
                     height: parent.height
                     radius: 3
-                    color: root.muted ? Theme.subtext : Theme.text
+                    color: root.muted ? Theme.menuSecondary : Theme.menuText
 
                     Behavior on width {
                         NumberAnimation {
@@ -109,7 +113,7 @@ PanelWindow {
             Text {
                 visible: root.message === ""
                 text: root.muted ? "Muted" : `${Math.round(root.volume * 100)}`
-                color: Theme.text
+                color: Theme.menuText
                 font.family: Theme.fontUi
                 font.pixelSize: 13
                 font.weight: Font.DemiBold

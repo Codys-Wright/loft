@@ -67,7 +67,7 @@ ColumnLayout {
         Icon {
             text: !root.ready || root.sink.audio.muted ? "󰝟" : "󰕿"
             size: 14
-            color: Theme.subtext
+            color: Theme.menuSecondary
             MouseArea {
                 anchors.fill: parent
                 anchors.margins: -4
@@ -88,7 +88,7 @@ ColumnLayout {
         Icon {
             text: "󰕾"
             size: 14
-            color: Theme.subtext
+            color: Theme.menuSecondary
         }
     }
 
@@ -149,7 +149,7 @@ ColumnLayout {
 
         Text {
             text: "Level"
-            color: Theme.subtext
+            color: Theme.menuSecondary
             font.family: Theme.fontUi
             font.pixelSize: 11
         }
@@ -184,7 +184,7 @@ ColumnLayout {
 
         Text {
             text: "Rate"
-            color: Theme.subtext
+            color: Theme.menuSecondary
             font.family: Theme.fontUi
             font.pixelSize: 11
         }
@@ -195,7 +195,7 @@ ColumnLayout {
         }
         Text {
             text: "Buffer"
-            color: Theme.subtext
+            color: Theme.menuSecondary
             font.family: Theme.fontUi
             font.pixelSize: 11
         }

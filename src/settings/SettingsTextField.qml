@@ -24,9 +24,10 @@ Rectangle {
     implicitWidth: 200
     implicitHeight: 28
     radius: 8
-    color: Theme.withAlpha(Theme.text, 0.06)
-    border.width: 1
-    border.color: input.activeFocus ? Theme.accent : Theme.withAlpha(Theme.text, 0.12)
+    // Recessed: darker on dark glass, whiter on light, so text only gains.
+    color: Theme.withAlpha(Theme.neutral.field ?? Theme.neutral.window, Theme.dark ? 0.35 : 0.5)
+    border.width: input.activeFocus ? 2 : 1
+    border.color: input.activeFocus ? Theme.menuSelection : Theme.menuSeparator
 
     // Follow the stored value unless the user is typing.
     onTextChanged: if (!input.activeFocus)
@@ -42,8 +43,8 @@ Rectangle {
         }
         verticalAlignment: TextInput.AlignVCenter
         clip: true
-        color: Theme.text
-        selectionColor: Theme.withAlpha(Theme.accent, 0.5)
+        color: Theme.menuText
+        selectionColor: Theme.withAlpha(Theme.menuSelection, 0.5)
         font.family: Theme.fontUi
         font.pixelSize: 12
         selectByMouse: true
@@ -69,7 +70,7 @@ Rectangle {
         }
         visible: input.text === "" && !input.activeFocus
         text: field.placeholder
-        color: Theme.withAlpha(Theme.subtext, 0.7)
+        color: Theme.menuSecondary
         font.family: Theme.fontUi
         font.pixelSize: 12
     }

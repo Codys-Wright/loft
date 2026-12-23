@@ -53,6 +53,8 @@
 #                   Auto Scroll pacing / stop / restore logic (motion + wheel only, vertical
 #                   or horizontal)
 #   loft-input-clippy  the same clippy gate for it
+#   glass           the contrast arithmetic of the neutral glass (src/components/glass.js)
+#   shaders         each compiled shader in src/ (*.qsb) is what its source compiles to
 #   clipboard-urlclean  Clean URL's tracking-parameter stripping (src/services/urlclean.js)
 #   phone-protocol  the iPhone bridge's tetherd protocol (src/services/phone.js): a recorded
 #                   subscribed session (tests/fixtures/tether/session.jsonl) replayed through
@@ -222,6 +224,35 @@
 
         workspace-icons = check "workspace-icons" [ pkgs.nodejs-slim ] ''
           node ${../tests/wsicons.test.js} ${../src/services/wsicons.js}
+          touch $out
+        '';
+
+        menu-items = check "menu-items" [ pkgs.nodejs-slim ] ''
+          node ${../tests/menuitems.test.js} ${../src/components/menuitems.js}
+          touch $out
+        '';
+
+        glass = check "glass" [ pkgs.nodejs-slim ] ''
+          node ${../tests/glass.test.js} ${../src/components/glass.js}
+          touch $out
+        '';
+
+        # The shell also runs straight from a checkout, so the compiled shaders
+        # are committed; each must be what its source compiles to.
+        shaders = check "shaders" [ pkgs.kdePackages.qtshadertools ] ''
+          cd ${../src}
+          stale=0
+          for frag in $(find . -name '*.frag'); do
+            qsb --glsl "100 es,120,150" --hlsl 50 --msl 12 -o "$TMPDIR/built.qsb" "$frag" > /dev/null
+            if ! cmp "$TMPDIR/built.qsb" "$frag.qsb"; then
+              echo "src/$frag.qsb is stale: compile it as src/$frag says, with qtshadertools ${pkgs.kdePackages.qtshadertools.version}" >&2
+              stale=1
+            fi
+          done
+          for bin in $(find . -name '*.qsb'); do
+            [ -f "''${bin%.qsb}" ] || { echo "src/$bin has no source" >&2; stale=1; }
+          done
+          [ "$stale" = 0 ]
           touch $out
         '';
 

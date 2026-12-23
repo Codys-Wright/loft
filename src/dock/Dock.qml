@@ -266,9 +266,8 @@ PanelWindow {
         item: Theme.blur ? shelf : null
         radius: shelf.radius
 
-        Region {
-            item: Theme.blur && nameTag.visible ? nameTag : null
-            radius: nameTag.radius
+        GlassBlur {
+            glass: Theme.menuBlur && nameTag.visible ? nameTag : null
         }
     }
 
@@ -389,7 +388,7 @@ PanelWindow {
                                 anchors.centerIn: parent
                                 width: root.vertical ? root.iconSize * 0.8 : 1
                                 height: root.vertical ? 1 : root.iconSize * 0.8
-                                color: Theme.glassBorder
+                                color: Theme.menuSeparator
                             }
                         }
                     }
@@ -583,7 +582,7 @@ PanelWindow {
         height: 28
         width: labelText.implicitWidth + 24
         radius: height / 2
-        strength: 1.6
+        menu: true
         readonly property var c: root.hovered ? root.hovered.mapToItem(root.contentItem, root.hovered.width / 2, root.hovered.height / 2) : Qt.point(0, 0)
         readonly property real reach: root.iconSize * root.mag + 14
         x: root.edge === "bottom" ? Math.max(4, Math.min(root.width - width - 4, c.x - width / 2)) : root.edge === "left" ? shelf.x + shelf.width + root.iconSize * (root.mag - 1) + 12 : shelf.x - width - root.iconSize * (root.mag - 1) - 12
@@ -593,10 +592,9 @@ PanelWindow {
             id: labelText
             anchors.centerIn: parent
             text: root.hoveredLabel
-            color: Theme.text
+            color: Theme.menuText
             font.family: Theme.fontUi
             font.pixelSize: 13
-            font.weight: Font.Medium
         }
     }
 

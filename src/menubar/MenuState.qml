@@ -69,7 +69,11 @@ Singleton {
     property var fits: ({})
     readonly property var window: open ? target : AppMenu.activeWindow
 
-    onOpenChanged: AppMenu.frozen = open
+    onOpenChanged: {
+        AppMenu.frozen = open;
+        if (open)
+            fading = false;
+    }
 
     function fitOn(screenName) {
         const f = fits[screenName];
@@ -97,6 +101,7 @@ Singleton {
     function openTitle(screenName, index) {
         if (index === systemTitle ? !systemMenuOn : index < firstTitle || index >= titleCountOn(screenName))
             return;
+        settle();
         context = null;
         if (!open)
             target = AppMenu.activeWindow;
@@ -145,6 +150,7 @@ Singleton {
     function openExtra(screenName, id, anchorItem, withDetails) {
         if (open && mode === "menu")
             notifyClosed(current);
+        settle();
         context = null;
         if (!open)
             target = AppMenu.activeWindow;
@@ -256,7 +262,34 @@ Singleton {
         if (!open)
             return;
         notifyClosed(current);
+        // What was open stays put while the overlay fades it out. `fading` first:
+        // an overlay that unmaps for a moment comes back without its blur.
+        fading = !Motion.reduce;
         open = false;
+        if (fading)
+            fade.restart();
+        else
+            clear();
+    }
+
+    // Forget the closed menu: after its fade, or before another opens.
+    // (Stays true until the next one is open, for the same reason.)
+    property bool fading: false
+    Timer {
+        id: fade
+        interval: Motion.menuFade
+        onTriggered: {
+            root.fading = false;
+            root.clear();
+        }
+    }
+    function settle() {
+        if (!fade.running)
+            return;
+        fade.stop();
+        clear();
+    }
+    function clear() {
         current = -1;
         depth = 0;
         path = [];
@@ -280,6 +313,7 @@ Singleton {
     function openContext(screenName, x, y, edge, items, alt) {
         if (open)
             close();
+        settle();
         target = AppMenu.activeWindow;
         context = { items: items, x: x, y: y, edge: edge ?? "bottom" };
         screen = screenName;
@@ -302,6 +336,7 @@ Singleton {
     function ask(screenName, spec) {
         if (open)
             close();
+        settle();
         target = null;
         pendingAsk = spec;
         askLeft = spec.countdown ?? 0;
@@ -383,6 +418,9 @@ Singleton {
         depth = level + 1 + (expand && item.submenu ? 1 : 0);
         if (expand && item.submenu && item.id !== undefined && item.key === undefined)
             AppMenu.open(item.id);
+        // Items that load as they open (a tray menu's submenus).
+        else if (expand && item.submenu && item.opened)
+            item.opened();
     }
 
     function trigger(item) {
@@ -725,6 +763,7 @@ Singleton {
     }
 
     function showSystemAbout() {
+        settle();
         SystemInfo.refresh();
         target = null;
         screen = systemScreen();
@@ -855,6 +894,7 @@ Singleton {
     function quit(w) {
         const count = Compositor.windows.filter(x => x.pid && x.pid === w.pid).length;
         if (count > 1 && AppMenu.pref("confirmQuit")) {
+            settle();
             target = w;
             pendingQuit = { window: w, count: count };
             screen = Compositor.workspaces.find(x => x.id === w.workspace_id)?.output ?? screen;
@@ -885,6 +925,7 @@ Singleton {
         if (ws.length === 0)
             return;
         if (ws.length > 1 && AppMenu.pref("confirmQuit")) {
+            settle();
             target = ws[0];
             pendingQuit = { window: ws[0], count: ws.length, appId: appId };
             screen = Compositor.workspaces.find(x => x.id === ws[0].workspace_id)?.output ?? screen;
@@ -925,6 +966,7 @@ Singleton {
     // ── About ────────────────────────────────────────────────────────────
     function showAbout(w) {
         // trigger() closed the menu; reopen as the About card.
+        settle();
         target = w;
         screen = (w ? Compositor.workspaces.find(x => x.id === w.workspace_id)?.output : Compositor.focusedWorkspace?.output) ?? screen;
         mode = "about";
