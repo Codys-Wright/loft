@@ -74,7 +74,7 @@ start_session() {
 load_keys() {
   local d="$XDG_RUNTIME_DIR/loft-dev-$session" k
   k="$d/run/loft/plasma-keys"
-  sed "s|@IPC@|\"quickshell\" \"ipc\" \"--path\" \"$root/src\" \"call\"|g" "$root/niri/shell-binds.kdl.in" > "$d/shell-binds.kdl"
+  sed "s|@IPC@|\"quickshell\" \"ipc\" \"--path\" \"$root/src\" \"call\"|g" "$root/shortcuts/shell-binds.kdl.in" > "$d/shell-binds.kdl"
   in_session "$d/bin/loft" keys kwin render --binds "$d/shell-binds.kdl" --out "$k" --overrides /dev/null || return 1
   key_units "$k" & units_pid=$!
   in_session qdbus org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$k/loft-keys.js" loft-keys || return 1
@@ -164,7 +164,7 @@ keys() {
 }
 # app NAME                  open a terminal with app id NAME and wait for its focus
 app() {
-  "$input_bin" --session "$session" spawn "$(PATH="$shell_path" command -v foot)" --app-id="$1" --title="$1" sleep 600
+  "$input_bin" --session "$session" spawn "$foot" --app-id="$1" --title="$1" sleep 600
   wait_until 15 active "$1"
 }
 # active CLASS              that window has the focus

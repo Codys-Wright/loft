@@ -67,6 +67,10 @@ int main()
     CHECK(!o.glass() && o.themed());
 
     // An opaque window gets the opaque bar.
+    // The rendered file: solid bars for plugins from before the glass.
+    const Look both = parseLook(QStringLiteral("[Colors]\nTitleBarActive=#1f1f1f\nGlassActive=#101010ac\nTitleBarInactive=#1f1f1f\nGlassInactive=#101010b7\n"));
+    CHECK(both.titleBarActive == QColor(0x10, 0x10, 0x10, 0xac));
+    CHECK(both.titleBarInactive == QColor(0x10, 0x10, 0x10, 0xb7));
     const Look w = parseLook(QStringLiteral("[Colors]\nTitleBarActive=#101010ad\nTitleBarInactive=#101010b7\nTitleBarOpaque=#1f1f1f\n[Windows]\nOpaque=org.kde.elisa, org.kde.discover\n"));
     CHECK(w.glass() && !w.solid().glass());
     CHECK(w.solid().titleBarActive == QColor(0x1f, 0x1f, 0x1f) && w.solid().titleBarInactive == QColor(0x1f, 0x1f, 0x1f));

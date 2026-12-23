@@ -35,6 +35,9 @@ nix run "$root#dev" -- --list > /dev/null 2> "$out/build.log" ||
   { echo "e2e: could not build loft-dev:" >&2; tail -20 "$out/build.log" >&2; exit 1; }
 dev="$(nix eval --raw "$root#apps.$(uname -m)-linux.dev.program" 2>> "$out/build.log")"
 [ -x "$dev" ] || { echo "e2e: no loft-dev (see $out/build.log)" >&2; exit 1; }
+# The scenarios' windows (app in lib.sh): a terminal from the checkout's nixpkgs.
+foot="$(nix build --no-link --print-out-paths --inputs-from "$root" 'nixpkgs#foot^out' 2>> "$out/build.log")/bin/foot"
+[ -x "$foot" ] || { echo "e2e: no foot (see $out/build.log)" >&2; exit 1; }
 
 # shellcheck source=tests/e2e/lib.sh
 . "$here/lib.sh"

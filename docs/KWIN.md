@@ -851,7 +851,7 @@ leaves Meta+L to KDE).
 **⌘H / ⌘M under KWin.** Under niri, ⌘H / ⌘M go out on Right Super (`Super+H`
 "Hide App"), and niri tells Super from Mod. KWin doesn't: Super_L, Super_R and the WM
 key's Meta are all Meta, so `Super+H` would be Meta+H, which is now focus left. Under
-Plasma the parity group's `plasmaRemap` sends ⌘H / ⌘M as **Meta+Ctrl+Alt+H / M**
+Plasma the parity group sends ⌘H / ⌘M as **Meta+Ctrl+Alt+H / M**
 instead (parity.json `kdeKeys`), and kwinkeys registers Hide App / Minimize on those
 keys (`plasma_keys()`). The niri side is unchanged.
 
