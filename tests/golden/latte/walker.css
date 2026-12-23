@@ -21,9 +21,9 @@
 @define-color loft_selection rgba(76, 79, 105, 0.12);
 
 /* The neutral material, as in Loft's menus: safe for text over any wallpaper. */
-@define-color loft_menu_fill rgba(255, 255, 255, 0.729);
+@define-color loft_menu_fill rgba(255, 255, 255, 0.816);
 @define-color loft_menu_text #1a1a1a;
-@define-color loft_menu_secondary #3c3c3c;
+@define-color loft_menu_secondary #333333;
 @define-color loft_menu_selection #1e66f5;
 @define-color loft_menu_on_selection #ffffff;
 @define-color loft_menu_separator rgba(0, 0, 0, 0.11);

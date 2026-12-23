@@ -88,15 +88,13 @@ def roles(i: dict) -> dict[str, str]:
         "control": n["control"],
         "glass": look.window_fill(n, wa)[0],
         "glass_inactive": look.window_fill(n, wa)[1],
-        # Controls are a thin veil over the glass, not a block of color; on
-        # dark glass at most 0.14, or their text drops under look.READABLE
-        # over a white wallpaper with the slider at clear.
-        "button": c.with_alpha("#ffffff", 0.1 if dark else 0.82),
-        "button_hover": c.with_alpha("#ffffff", 0.12 if dark else 0.96),
-        "button_press": c.with_alpha("#ffffff", 0.14) if dark else c.with_alpha("#000000", 0.09),
-        "button_disabled": c.with_alpha("#ffffff", 0.05 if dark else 0.35),
-        "hover": c.with_alpha(ink, 0.07 if dark else 0.05),
-        "press": c.with_alpha(ink, 0.13 if dark else 0.09),
+        # Controls are a thin veil over the glass, not a block of color.
+        "button": look.veil(dark, 0.1) if dark else c.with_alpha("#ffffff", 0.82),
+        "button_hover": look.veil(dark, 0.13) if dark else c.with_alpha("#ffffff", 0.96),
+        "button_press": look.veil(dark, 0.17 if dark else 0.09),
+        "button_disabled": look.veil(dark, 0.05) if dark else c.with_alpha("#ffffff", 0.35),
+        "hover": look.veil(dark, 0.07 if dark else 0.05),
+        "press": look.veil(dark, 0.13 if dark else 0.09),
         "hairline": n["hairline"],
         "separator": n["separator"],
         # Controls' own outline: fainter than a menu's, they sit on glass.
@@ -107,13 +105,15 @@ def roles(i: dict) -> dict[str, str]:
         "default_edge": c.with_alpha("#ffffff", 0.12) if white else c.with_alpha(p["accent"], 0.9),
         "default_top": c.with_alpha("#ffffff", 0.4) if white else c.with_alpha(p["accent"], 0.9),
         "pane": n["pane"],  # a sidebar floating in the window
-        "group": c.with_alpha(ink, 0.05 if dark else 0.04),
+        # Holds secondary text, which has nothing to spare at the floor: a grey
+        # between the glass over black and over white moves both inward.
+        "group": c.with_alpha("#4a4a4a", 0.2) if dark else c.with_alpha("#b0b0b0", 0.13),
         "field": look.menu(n)["field"],
         "focus": c.with_alpha(p["accent"], 0.8),
         # Selected rows: solid, as in Finder; grey when the window is behind.
         "selection": n["selection"],
         "on_selection": n["onSelection"],
-        "selection_inactive": c.with_alpha(ink, 0.14 if dark else 0.1),
+        "selection_inactive": look.veil(dark, 0.14 if dark else 0.1),
         "on_accent": n["onSelection"],
         "scroll": c.with_alpha(ink, 0.34 if dark else 0.28),
         "scroll_hover": c.with_alpha(ink, 0.55 if dark else 0.48),

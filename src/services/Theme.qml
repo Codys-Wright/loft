@@ -140,11 +140,11 @@ Singleton {
     // Liquid Glass slider with look.py's formula. All of them already honour
     // Reduce transparency, Increase contrast and blur being off.
     readonly property var neutral: Object.assign({
-        "tint": dark ? "#181818" : "#ffffff",
+        "tint": dark ? "#101010" : "#ffffff",
         "window": dark ? "#1f1f1f" : "#f3f3f3",
         "raised": dark ? "#2b2b2b" : "#fbfbfb",
         "text": dark ? "#ffffff" : "#1a1a1a",
-        "secondary": dark ? "#dcdcdc" : "#3c3c3c",
+        "secondary": dark ? "#e8e8e8" : "#333333",
         "disabled": dark ? "#8a8a8a" : "#8f8f8f",
         "floor": 0.7,
         "separator": dark ? "#ffffff21" : "#0000001c",
@@ -171,7 +171,7 @@ Singleton {
     // Fill: never clearer than text and secondary text need for 4.5:1 over
     // any wallpaper (`floor`), so don't lower it or add opacity on top.
     readonly property bool menuBlur: blur
-    readonly property color menuFill: reduceTransparency ? Qt.color(neutral.raised) : withAlpha(neutral.tint, Math.max(neutral.floor + (0.97 - neutral.floor) * Math.pow(glass, 2), blur ? 0 : 0.94, increaseContrast ? 0.94 : 0))
+    readonly property color menuFill: reduceTransparency ? Qt.color(neutral.raised) : withAlpha(neutral.tint, Math.max(neutral.floor + (0.97 - neutral.floor) * Math.pow(glass, neutral.curve ?? 2), blur ? 0 : 0.94, increaseContrast ? 0.94 : 0))
     readonly property color menuHairline: css(neutral.hairline)
     // The hairline along the top edge, fading into menuHairline round the corners.
     readonly property color menuEdgeTop: css(neutral.edgeTop)

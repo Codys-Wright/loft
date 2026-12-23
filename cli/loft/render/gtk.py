@@ -61,9 +61,9 @@ def variables(i: dict) -> dict[str, str]:
             # A control's outline: the light along its top, a faint line round it.
             "n_edge_top": c.rgba("#ffffff", 0.2 if dark else 0.6),
             "n_edge": c.rgba(ink, 0.06),
-            "n_button": c.rgba(ink, 0.1 if dark else 0.06),
-            "n_button_hover": c.rgba(ink, 0.13 if dark else 0.09),
-            "n_button_press": c.rgba(ink, 0.16 if dark else 0.14),
+            "n_button": look.css(look.veil(dark, 0.1 if dark else 0.06)),
+            "n_button_hover": look.css(look.veil(dark, 0.13 if dark else 0.09)),
+            "n_button_press": look.css(look.veil(dark, 0.17 if dark else 0.14)),
             "n_scroll": c.rgba(ink, 0.34 if dark else 0.28),
             "n_scroll_hover": c.rgba(ink, 0.55 if dark else 0.48),
         }
@@ -87,8 +87,8 @@ def variables(i: dict) -> dict[str, str]:
             "gtk_pane": look.css(n["pane"]),
             "pane_margin": str(look.SIDEBAR["margin"]),
             "pane_radius": str(look.SIDEBAR["radius"]),
-            "gtk_sidebar_hover": c.rgba(ink, 0.07),
-            "gtk_sidebar_selected": c.rgba(ink, 0.13 if dark else 0.1),
+            "gtk_sidebar_hover": look.css(look.veil(dark, 0.07)),
+            "gtk_sidebar_selected": look.css(look.veil(dark, 0.13 if dark else 0.1)),
             "gtk_hairline": look.css(n["separator"]),
             # Selected files / items: solid, as in Finder.
             "gtk_selection": n["selection"],

@@ -174,11 +174,11 @@ class Render(unittest.TestCase):
         def a(opacity, dark, tr=None):
             return look.gtk_glass_alpha({"glass": {"opacity": opacity}}, dark, tr)
 
-        self.assertAlmostEqual(a(0.45, True), 0.747)
-        self.assertEqual(a(0.0, True), 0.69)  # the legible floor
+        self.assertAlmostEqual(a(0.45, True), 0.676)
+        self.assertEqual(a(0.0, True), 0.63)  # the legible floor
         self.assertEqual(a(1.0, True), 0.97)
-        self.assertEqual(a(0.45, True, {"level": 1.0}), 0.69)
-        self.assertEqual(a(0.45, True, {"level": 1.0, "gtk": 0.5}), 0.69)  # an override can't go under it
+        self.assertEqual(a(0.45, True, {"level": 1.0}), 0.63)
+        self.assertEqual(a(0.45, True, {"level": 1.0, "gtk": 0.5}), 0.63)  # an override can't go under it
         self.assertEqual(a(0.45, True, {"gtk": 0.9}), 0.9)
         self.assertEqual(qt._kde("#102030"), "16,32,48")
         self.assertEqual(qt._kde("#10203080"), "16,32,48,128")

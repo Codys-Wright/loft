@@ -53,12 +53,13 @@
       "control": "#ffffff",
       "field": "#ffffff",
       "text": "#1a1a1a",
-      "secondary": "#3c3c3c",
+      "secondary": "#333333",
       "quiet": "#6b6b6b",
       "disabled": "#8f8f8f",
       "accent": "#1e66f5",
-      "floor": 0.65,
-      "menuAlpha": 0.73,
+      "floor": 0.61,
+      "curve": 0.8,
+      "menuAlpha": 0.817,
       "separator": "#0000001c",
       "hairline": "#00000021",
       "edgeTop": "#00000021",
@@ -199,13 +200,13 @@
       "blur": 0.5,
       "blurOn": true,
       "terminals": 0.85,
-      "gtk": 0.73
+      "gtk": 0.817
     },
     "theme": {
       "glass": 0.5,
       "blur": 0.5,
       "terminals": 0.85,
-      "gtk": 0.73,
+      "gtk": 0.817,
       "windows": {
         "focused": 0.9,
         "unfocused": 0.8

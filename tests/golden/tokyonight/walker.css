@@ -16,14 +16,14 @@
 @define-color loft_warn #e0af68;
 
 /* The launcher is a more opaque glass sheet than the bar. */
-@define-color loft_glass rgba(24, 24, 24, 0.72);
+@define-color loft_glass rgba(16, 16, 16, 0.72);
 @define-color loft_glass_border rgba(255, 255, 255, 0.14);
 @define-color loft_selection rgba(192, 202, 245, 0.12);
 
 /* The neutral material, as in Loft's menus: safe for text over any wallpaper. */
-@define-color loft_menu_fill rgba(24, 24, 24, 0.745);
+@define-color loft_menu_fill rgba(16, 16, 16, 0.675);
 @define-color loft_menu_text #ffffff;
-@define-color loft_menu_secondary #dcdcdc;
+@define-color loft_menu_secondary #e8e8e8;
 @define-color loft_menu_selection #206cf7;
 @define-color loft_menu_on_selection #ffffff;
 @define-color loft_menu_separator rgba(255, 255, 255, 0.129);

@@ -120,14 +120,14 @@ def dial(theme_value: float, level: float | None, clear: float, curve: float = 1
 
 NEUTRAL = {
     True: {  # dark
-        "tint": "#181818",  # glass: menus, panels, window chrome
+        "tint": "#101010",  # glass: menus, panels, window chrome
         "window": "#1f1f1f",  # the same, opaque
         "view": "#191919",  # file lists, text views
         "raised": "#2b2b2b",  # cards, dialogs, opaque popovers
         "control": "#3d3d3d",
         "field": "#141414",
         "text": "#ffffff",
-        "secondary": "#dcdcdc",  # on glass; the brighter, the clearer the glass
+        "secondary": "#e8e8e8",  # on glass; the brighter, the clearer the glass
         "quiet": "#a3a3a3",  # secondary on an opaque view (column headers)
         "disabled": "#8a8a8a",
     },
@@ -139,7 +139,7 @@ NEUTRAL = {
         "control": "#ffffff",
         "field": "#ffffff",
         "text": "#1a1a1a",
-        "secondary": "#3c3c3c",
+        "secondary": "#333333",
         "quiet": "#6b6b6b",
         "disabled": "#8f8f8f",
     },
@@ -183,10 +183,16 @@ def slider(material: dict, tr: dict | None = None) -> float:
     return float(tr["glass"]) if "glass" in tr else dial_glass(float(material["glass"]["opacity"]), _level(tr))
 
 
-def glass_alpha(slider_: float, floor: float) -> float:
+# How the slider rises from `floor` to dense (rendered as `curve`). Dark glass
+# stays clear for most of it; light glass gains body early, or it goes grey
+# over dark windows.
+CURVE_GLASS = {True: 2.5, False: 0.8}
+
+
+def glass_alpha(slider_: float, floor: float, dark_: bool) -> float:
     """The fill of menus and windows. The slider covers the legible range:
     0 = `floor`, 1 = 0.97 (Theme.menuFill)."""
-    return floor + (0.97 - floor) * slider_**2
+    return floor + (0.97 - floor) * slider_ ** CURVE_GLASS[dark_]
 
 
 def surfaces(colors: dict, material: dict, tr: dict | None = None, a11y: dict | None = None) -> dict:
@@ -200,7 +206,7 @@ def surfaces(colors: dict, material: dict, tr: dict | None = None, a11y: dict | 
     solid = bool((a11y or {}).get("reduceTransparency")) or at >= 1
     ink = "#ffffff" if d else "#000000"
     floor = floor_alpha(n["tint"], n["text"], n["secondary"])
-    alpha = max(glass_alpha(at, floor), 0.0 if blurred else UNBLURRED, 0.94 if more else 0.0)
+    alpha = max(glass_alpha(at, floor, d), 0.0 if blurred else UNBLURRED, 0.94 if more else 0.0)
     accent = palette(colors)["accent"]
     fill, on = selection(accent)
     edge, spec = float(g.get("edgeDarken", 0.35 if d else 0.18)), float(g.get("specular", 0.5 if d else 0.75))
@@ -208,6 +214,7 @@ def surfaces(colors: dict, material: dict, tr: dict | None = None, a11y: dict | 
         **n,
         "accent": accent,
         "floor": floor,
+        "curve": CURVE_GLASS[d],
         "menuAlpha": 1.0 if solid else round(alpha, 3),
         "separator": c.with_alpha(ink, 0.4 if more else 0.13 if d else 0.11),
         # One hairline, light on dark glass and dark on light glass.
@@ -310,7 +317,7 @@ def gtk_glass_alpha(material: dict, dark_: bool, tr: dict | None = None) -> floa
     clearer than its text can stand, whatever is behind."""
     n, tr = NEUTRAL[dark_], tr or {}
     floor = floor_alpha(n["tint"], n["text"], n["secondary"])
-    a = float(tr["gtk"]) if "gtk" in tr else glass_alpha(slider(material, tr), floor)
+    a = float(tr["gtk"]) if "gtk" in tr else glass_alpha(slider(material, tr), floor, dark_)
     return round(max(floor, a), 3)
 
 
@@ -439,6 +446,14 @@ def menu(sf: dict) -> dict[str, str]:
         "shadow": sf["shadows"][0]["color"],
         "shadow_contact": sf["shadows"][1]["color"],
     }
+
+
+def veil(dark_: bool, strength: float) -> str:
+    """A control's fill on glass: `strength` of black on light glass. On dark
+    glass a mid grey, twice as dense: over dark backdrops it lightens as much
+    as white at `strength`, but it can't push glass that is already bright (a
+    white wallpaper, slider at clear) past what white text can stand on."""
+    return c.with_alpha("#8a8a8a", 2 * strength) if dark_ else c.with_alpha("#000000", strength)
 
 
 def css(col: str) -> str:

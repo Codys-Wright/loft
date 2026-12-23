@@ -70,6 +70,10 @@ class Glass(unittest.TestCase):
                 pane = over(r["pane"], window)  # a sidebar
                 for t in (r["text"], r["subtext"]):
                     self.readable(t, pane, (case, "pane", wall))
+                for t in (r["text"], r["subtext"]):  # labels in a group box
+                    self.readable(t, over(r["group"], window), (case, "group", wall))
+                for strength in (0.07, 0.1, 0.13, 0.17 if case[0] == "dark" else 0.14):  # gtk.css, in Nautilus's sidebar
+                    self.readable(r["text"], over(look.veil(case[0] == "dark", strength), pane), (case, "gtk", strength, wall))
                 for veil in ("hover", "press", "selection_inactive"):
                     self.readable(r["text"], over(r[veil], pane), (case, veil, "pane", wall))
             self.readable(m["hover_fg"], m["hover"], (case, "selection"))
@@ -78,7 +82,7 @@ class Glass(unittest.TestCase):
         for case, colors, material, tr, a11y in cases():
             sf = look.surfaces(colors, material, tr, a11y)
             for k, v in sf.items():
-                if k not in ("accent", "selection", "onSelection", "floor", "menuAlpha", "shadows"):
+                if k not in ("accent", "selection", "onSelection", "floor", "curve", "menuAlpha", "shadows"):
                     self.assertTrue(grey(v), (case, k, v))
 
     def test_slider_moves_the_glass(self):
@@ -122,9 +126,9 @@ class Glass(unittest.TestCase):
         # Theme.menuFill is look.glass_alpha in QML; both must move together.
         qml = (ROOT / "src" / "services" / "Theme.qml").read_text()
         line = re.search(r"property color menuFill:.*", qml).group()
-        self.assertIn("neutral.floor + (0.97 - neutral.floor) * Math.pow(glass, 2)", line)
+        self.assertIn("neutral.floor + (0.97 - neutral.floor) * Math.pow(glass, neutral.curve ?? 2)", line)
         self.assertIn(f"blur ? 0 : {look.UNBLURRED}", line)
-        self.assertAlmostEqual(look.glass_alpha(1.0, 0.8), 0.97)
+        self.assertAlmostEqual(look.glass_alpha(1.0, 0.8, True), 0.97)
 
     def test_the_liquid_glass_theme(self):
         for ref, polarity in (("liquid-glass", "dark"), ("liquid-glass@light", "light")):

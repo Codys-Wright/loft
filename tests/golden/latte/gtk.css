@@ -71,9 +71,9 @@
 @define-color theme_selected_bg_color #1e66f5;
 @define-color theme_selected_fg_color #ffffff;
 @define-color theme_unfocused_bg_color #f3f3f3;
-@define-color theme_unfocused_fg_color #3c3c3c;
+@define-color theme_unfocused_fg_color #333333;
 @define-color theme_unfocused_base_color #ffffff;
-@define-color theme_unfocused_text_color #3c3c3c;
+@define-color theme_unfocused_text_color #333333;
 @define-color theme_unfocused_selected_bg_color #d1d1d1;
 @define-color theme_unfocused_selected_fg_color #1a1a1a;
 @define-color insensitive_bg_color #ffffff;
@@ -552,11 +552,11 @@ window .sidebar-pane .navigation-sidebar {
   color: @sidebar_fg_color;
 }
 .sidebar-pane .navigation-sidebar > row:hover {
-  background-color: rgba(0, 0, 0, 0.07);
+  background-color: rgba(0, 0, 0, 0.071);
 }
 .sidebar-pane .navigation-sidebar:not(.view) > row:selected,
 .sidebar-pane .navigation-sidebar:not(.view) > row:selected:focus-visible:focus-within {
-  background-color: rgba(0, 0, 0, 0.1);
+  background-color: rgba(0, 0, 0, 0.102);
   color: @sidebar_fg_color;
 }
 .sidebar-pane .navigation-sidebar:not(.view) > row:selected:hover {
@@ -593,7 +593,7 @@ window.nautilus-window.background:backdrop,
 window.nautilus-file-chooser,
 window.nautilus-file-chooser.background,
 window.nautilus-file-chooser.background:backdrop {
-  background-color: rgba(255, 255, 255, 0.73);
+  background-color: rgba(255, 255, 255, 0.817);
 }
 window.nautilus-window .sidebar-pane:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e),
 window.nautilus-file-chooser .sidebar-pane:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e) {
@@ -648,7 +648,7 @@ window.nautilus-file-chooser .sidebar-pane .navigation-sidebar > row {
 /* MacTahoe colors the selected place with its blue (text on glass). */
 window.nautilus-window .sidebar-pane placessidebar .navigation-sidebar:not(.view) > row:selected,
 window.nautilus-file-chooser .sidebar-pane placessidebar .navigation-sidebar:not(.view) > row:selected {
-  background-color: rgba(0, 0, 0, 0.1);
+  background-color: rgba(0, 0, 0, 0.102);
   color: @sidebar_fg_color;
 }
 
@@ -671,7 +671,7 @@ window.nautilus-window .nautilus-list-view listview.view > row.activatable:selec
 window.nautilus-window .nautilus-grid-view child.activatable:selected:backdrop,
 window.nautilus-file-chooser .nautilus-list-view listview.view > row.activatable:selected:backdrop,
 window.nautilus-file-chooser .nautilus-grid-view child.activatable:selected:backdrop {
-  background-color: rgba(0, 0, 0, 0.1);
+  background-color: rgba(0, 0, 0, 0.102);
 }
 window.nautilus-window .nautilus-grid-view child.activatable:selected,
 window.nautilus-file-chooser .nautilus-grid-view child.activatable:selected {
@@ -685,14 +685,14 @@ window.nautilus-file-chooser .nautilus-grid-view child.activatable:selected {
 button:not(.flat):not(.suggested-action):not(.destructive-action):not(.titlebutton):not(:checked):not(.link):not(.loft-a) {
   border-color: transparent;
   background-image: none;
-  background-color: rgba(0, 0, 0, 0.06);
+  background-color: rgba(0, 0, 0, 0.059);
   box-shadow: inset 0 1px rgba(255, 255, 255, 0.6), inset 0 0 0 1px rgba(0, 0, 0, 0.06);
 }
 button:not(.flat):not(.suggested-action):not(.destructive-action):not(.titlebutton):not(:checked):not(.link):hover:not(.loft-a) {
   background-color: rgba(0, 0, 0, 0.09);
 }
 button:not(.flat):not(.suggested-action):not(.destructive-action):not(.titlebutton):not(:checked):not(.link):active:not(.loft-a) {
-  background-color: rgba(0, 0, 0, 0.14);
+  background-color: rgba(0, 0, 0, 0.141);
 }
 windowcontrols > button:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e):not(.loft-f):not(.loft-g):not(.loft-h) {
   background-color: transparent;
@@ -755,7 +755,7 @@ columnview > listview > row:selected:not(.loft-a) {
   color: #ffffff;
 }
 columnview > listview > row:selected:backdrop:not(.loft-a) {
-  background-color: rgba(0, 0, 0, 0.1);
+  background-color: rgba(0, 0, 0, 0.102);
   color: #1a1a1a;
 }
 button:not(.suggested-action):not(.destructive-action):not(.titlebutton):not(:checked):not(.link):not(:disabled):not(.loft-a) {
@@ -782,7 +782,7 @@ button:checked:not(.flat) {
   text-shadow: none;
 }
 .path-bar button:checked:not(.flat):not(.loft-a) {
-  background-color: rgba(0, 0, 0, 0.14);
+  background-color: rgba(0, 0, 0, 0.141);
   color: #1a1a1a;
 }
 button.suggested-action:not(.flat),
@@ -803,7 +803,7 @@ radio:indeterminate {
 entry:not(.flat) {
   border-color: transparent;
   background-image: none;
-  background-color: rgba(0, 0, 0, 0.06);
+  background-color: rgba(0, 0, 0, 0.059);
   color: #1a1a1a;
 }
 entry:disabled {
@@ -888,10 +888,10 @@ menu > menuitem:disabled label,
   color: #8f8f8f;
 }
 menu > menuitem arrow {
-  color: #3c3c3c;
+  color: #333333;
 }
 menuitem accelerator {
-  color: #3c3c3c;
+  color: #333333;
 }
 menu > separator,
 .menu > separator,
@@ -903,7 +903,7 @@ menu > separator,
 }
 menu > arrow {
   background-color: #fbfbfb;
-  color: #3c3c3c;
+  color: #333333;
 }
 
 /* Popovers. GTK 4 draws the panel on `contents`; the popover node is only a
@@ -962,7 +962,7 @@ popover.menu modelbutton:disabled:not(.loft-a) {
   color: #8f8f8f;
 }
 popover.menu accelerator {
-  color: #3c3c3c;
+  color: #333333;
 }
 popover.menu separator:not(.loft-a),
 popover.menu.background separator:not(.loft-a) {

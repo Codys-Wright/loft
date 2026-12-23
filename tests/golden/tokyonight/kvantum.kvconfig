@@ -104,7 +104,7 @@ tooltip.base.color=#2b2b2b
 text.color=#ffffff
 inactive.text.color=#ffffff
 window.text.color=#ffffff
-inactive.window.text.color=#dcdcdc
+inactive.window.text.color=#e8e8e8
 button.text.color=#ffffff
 disabled.text.color=#8a8a8a
 tooltip.text.color=#ffffff
@@ -113,7 +113,7 @@ inactive.highlight.text.color=#ffffff
 link.color=#7aa2f7
 link.visited.color=#bb9af7
 progress.indicator.text.color=#ffffff
-placeholder.text.color=#dcdcdc
+placeholder.text.color=#e8e8e8
 
 [Hacks]
 transparent_dolphin_view=false
@@ -177,7 +177,7 @@ text.normal.color=#ffffff
 text.focus.color=#ffffff
 text.press.color=#ffffff
 text.toggle.color=#ffffff
-text.normal.inactive.color=#dcdcdc
+text.normal.inactive.color=#e8e8e8
 
 [ToolbarButton]
 inherits=PanelButtonTool
@@ -200,7 +200,7 @@ interior=false
 inherits=PanelButtonCommand
 frame=false
 interior=false
-text.normal.color=#dcdcdc
+text.normal.color=#e8e8e8
 text.focus.color=#ffffff
 text.bold=true
 
@@ -274,7 +274,7 @@ inherits=PanelButtonCommand
 frame.element=tab
 interior.element=tab
 indicator.element=arrow
-text.normal.color=#dcdcdc
+text.normal.color=#e8e8e8
 text.focus.color=#ffffff
 text.toggle.color=#ffffff
 text.margin.left=12
@@ -458,7 +458,7 @@ interior=false
 inherits=PanelButtonCommand
 frame=false
 interior=false
-text.normal.color=#dcdcdc
+text.normal.color=#e8e8e8
 text.focus.color=#ffffff
 
 [ComboBox]

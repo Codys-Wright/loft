@@ -42,7 +42,7 @@ palette stays in terminals, wallpapers and editors. `cli/loft/render/look.py`
 
 | Shell (`Theme.`) | theme.json | What |
 |---|---|---|
-| `menuFill` | `glass.neutral.tint`, `floor`, `menuAlpha` | the fill. Alpha: the Liquid Glass slider covers the legible range, 0 = `floor`, 1 = 0.97, squared so most of it is clear; opaque `raised` under Reduce transparency; ≥ 0.94 without blur or with Increase contrast |
+| `menuFill` | `glass.neutral.tint`, `floor`, `menuAlpha` | the fill. Alpha: the Liquid Glass slider covers the legible range, 0 = `floor`, 1 = 0.97, raised to `curve` (dark 2.5: clear for most of it; light 0.8: gains body early, or it goes grey over dark windows); opaque `raised` under Reduce transparency; ≥ 0.94 without blur or with Increase contrast |
 | `menuBlur` | `glass.blur` | ask the compositor for blur |
 | `menuHairline` | `hairline` | the one outline, 1 px: light on dark glass, dark on light glass |
 | `menuEdgeTop` | `edgeTop` | the same line along the top, where the light falls: bright on dark glass |
