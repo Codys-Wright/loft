@@ -1,15 +1,11 @@
 """The tools `loft mcp` serves (protocol: mcp.py).
 
-- niri: read windows / workspaces / outputs; focus, move, float, fullscreen,
-  maximize, column width, workspaces, overview, spawn — `niri msg` against
-  $NIRI_SOCKET.
-- KWin (a Plasma session, no $NIRI_SOCKET): the same tools through the shell's
-  loft-kwin daemon (`loft-kwin state` / `loft-kwin send`, docs/KWIN.md §4.9);
-  the niri-only ones (tiling, columns) answer with an error that says so.
-- screenshots: an output (grim -o) or a window (grim -g for a visible
-  floating window, else niri's own render), PNG, downscaled to `max_width`;
-  under KWin `loft-kwin shot` (KWin's ScreenShot2).
-- loft: window rules, themes, appearance, niri settings — the `loft` CLI in a
+- windows: read windows / workspaces / outputs; focus, move, full screen,
+  maximize, workspaces, overview, launch — through the shell's loft-kwin
+  daemon (`loft-kwin state` / `loft-kwin send`, docs/KWIN.md §4.9).
+- screenshots: an output or a window (`loft-kwin shot`, KWin's ScreenShot2),
+  PNG, downscaled to `max_width`.
+- loft: window rules, themes, appearance, keyboard — the `loft` CLI in a
   subprocess (the same Python, the same --dev targeting).
 - shell: Quickshell IPC to the running Loft shell, limited to SHELL_ALLOW.
 
@@ -28,18 +24,16 @@ import struct
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 from .mcp import Image, Tool, ToolError
 
 INSTRUCTIONS = (
-    "Controls Cody's Loft desktop (niri scrolling compositor + Quickshell shell; or KDE's KWin, where "
-    "windows all float and the column/tiling tools answer with an error). Window and "
+    "Controls Cody's Loft desktop (KDE Plasma's KWin with a Quickshell shell; windows all float). Window and "
     "workspace ids come from list_windows / list_workspaces; ids are stable while a window lives. "
     "Prefer these structured tools over pixel coordinates. Screenshots are PNGs scaled to "
     "max_width; the accompanying JSON gives the logical region they cover. Toggle actions "
-    "(fullscreen_window, maximize_*) flip state: read list_windows first. When an app's keyboard "
+    "(fullscreen_window, maximize_window) flip state: read list_windows first. When an app's keyboard "
     "shortcuts misbehave, loft_keys_app with its app_id explains which remaps reach it, then fixes that app only."
 )
 
@@ -109,42 +103,16 @@ OUTPUT = r"^[A-Za-z0-9][A-Za-z0-9 ._+:-]{0,127}$"
 # ── environment and subprocesses ────────────────────────────────────────────
 
 
-def session() -> str:
-    """The compositor: "niri" or "kwin" (as Compositor.qml decides: $LOFT_COMPOSITOR,
-    else niri with $NIRI_SOCKET, else kwin when XDG_CURRENT_DESKTOP has KDE)."""
-    forced = os.environ.get("LOFT_COMPOSITOR", "")
-    if forced in ("niri", "kwin"):
-        return forced
-    if os.environ.get("NIRI_SOCKET"):
-        return "niri"
-    if "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":"):
-        return "kwin"
-    return "niri"
-
-
-def kwin() -> bool:
-    return session() == "kwin"
-
-
 def kwin_bin() -> str:
     return os.environ.get("LOFT_KWIN_BIN") or "loft-kwin"
 
 
 def env_problems() -> list[str]:
     out = []
-    if kwin():
-        if not shutil.which(kwin_bin()):
-            out.append(f"{kwin_bin()} is not on PATH (Loft's KWin backend; set LOFT_KWIN_BIN)")
-        if not os.environ.get("WAYLAND_DISPLAY"):
-            out.append("WAYLAND_DISPLAY is not set (start the server from the desktop session's environment)")
-        return out
-    sock = os.environ.get("NIRI_SOCKET")
-    if not sock:
-        out.append("NIRI_SOCKET is not set (start the server from the desktop session's environment)")
-    elif not Path(sock).exists():
-        out.append(f"NIRI_SOCKET={sock} does not exist (niri not running, or a stale environment)")
+    if not shutil.which(kwin_bin()):
+        out.append(f"{kwin_bin()} is not on PATH (it comes with Loft; set LOFT_KWIN_BIN)")
     if not os.environ.get("WAYLAND_DISPLAY"):
-        out.append("WAYLAND_DISPLAY is not set (screenshots and the shell need the session's display)")
+        out.append("WAYLAND_DISPLAY is not set (start the server from the desktop session's environment)")
     return out
 
 
@@ -175,24 +143,11 @@ def run(argv: list[str], timeout: float = 15, input: bytes | None = None) -> byt
     return r.stdout
 
 
-def niri_json(what: str):
-    _need_session()
-    try:
-        return json.loads(run(["niri", "msg", "--json", what]))
-    except ValueError as e:
-        raise ToolError(f"niri msg {what}: bad JSON ({e})") from None
-
-
-def niri_action(*args: str) -> None:
-    _need_session()
-    run(["niri", "msg", "action", *args])
-
-
 # ── KWin: the shell's loft-kwin daemon ──────────────────────────────────────
 
 
 def kwin_state() -> dict:
-    """The shell's KWin state (niri-shaped windows / workspaces, outputs, overview_open)."""
+    """The shell's KWin state (windows, workspaces, outputs, overview_open)."""
     _need_session()
     try:
         return json.loads(run([kwin_bin(), "state"], timeout=5))
@@ -212,44 +167,28 @@ def _kwin_window_cmd(cmd: str, wid: int, **extra) -> dict:
     return w
 
 
-def _niri_only(what: str, instead: str = "") -> ToolError:
-    return ToolError(f"{what} is niri-only (KWin has no scrolling columns or tiling: its windows all float)" + (f"; {instead}" if instead else ""))
-
-
 def _kwin_focused_output(state: dict) -> str | None:
     ws = next((w for w in state.get("workspaces", []) if w.get("is_focused")), None)
     return ws.get("output") if ws else None
 
 
-# ── niri: reading ───────────────────────────────────────────────────────────
+# ── reading ────────────────────────────────────────────────────────────────
 
 
 def _outputs() -> dict[str, dict]:
-    if kwin():
-        # niri's shape, as far as KWin knows it (no modes; scale unknown).
-        out = {}
-        for o in kwin_state().get("outputs", []):
-            x, y, w, h = o.get("geometry") or [0, 0, 0, 0]
-            out[o["name"]] = {"name": o["name"], "identity": o.get("identity"), "logical": {"x": x, "y": y, "width": w, "height": h}}
-        return out
-    return niri_json("outputs")
+    out = {}
+    for o in kwin_state().get("outputs", []):
+        x, y, w, h = o.get("geometry") or [0, 0, 0, 0]
+        out[o["name"]] = {"name": o["name"], "identity": o.get("identity") or o["name"], "logical": {"x": x, "y": y, "width": w, "height": h, "scale": o.get("scale")}}
+    return out
 
 
 def _workspaces() -> list[dict]:
-    if kwin():
-        return kwin_state().get("workspaces", [])
-    return niri_json("workspaces")
+    return kwin_state().get("workspaces", [])
 
 
 def _windows() -> list[dict]:
-    if kwin():
-        return kwin_state().get("windows", [])
-    return niri_json("windows")
-
-
-def _identity(o: dict) -> str:
-    """niri's "Make Model Serial" (loft-kwin already gives it)."""
-    return o.get("identity") or " ".join(str(o.get(k) or "Unknown") for k in ("make", "model", "serial"))
+    return kwin_state().get("windows", [])
 
 
 def _window(wid: int) -> dict:
@@ -264,7 +203,7 @@ def _output_name(name: str) -> str:
     if name in outs:
         return name
     for o in outs.values():  # "Make Model Serial" identity also works
-        if name == _identity(o):
+        if name == o["identity"]:
             return o["name"]
     raise ToolError(f"no output {name!r}; outputs: {', '.join(sorted(outs))}")
 
@@ -286,18 +225,6 @@ def _kwin_workspace(ref) -> dict:
     raise ToolError(f"no workspace named {ref!r}; named workspaces: {', '.join(names) or 'none'}")
 
 
-def _workspace_ref(ref) -> str:
-    """A workspace index (int, on the focused output) or name → niri's reference."""
-    if isinstance(ref, int):
-        if not 1 <= ref <= 255:
-            raise ToolError("workspace index must be 1–255")
-        return str(ref)
-    names = [w.get("name") for w in _workspaces() if w.get("name")]
-    if ref not in names:
-        raise ToolError(f"no workspace named {ref!r}; named workspaces: {', '.join(names) or 'none'}")
-    return ref
-
-
 def _ws_brief(ws: dict | None) -> dict | None:
     if ws is None:
         return None
@@ -315,15 +242,12 @@ def _window_info(w: dict, workspaces: dict[int, dict], outputs: dict[str, dict])
         "workspace": _ws_brief(ws),
         "output": ws.get("output") if ws else None,
         "focused": bool(w.get("is_focused")),
-        "floating": bool(w.get("is_floating")),
         "urgent": bool(w.get("is_urgent")),
         "size": layout.get("window_size"),
-        "column": (layout.get("pos_in_scrolling_layout") or [None])[0],
-        "row": (layout.get("pos_in_scrolling_layout") or [None, None])[1],
     }
     rect = _window_rect(w, ws, outputs)
     if rect:
-        out["rect"] = rect  # global logical px; niri gives positions for floating windows only
+        out["rect"] = rect  # global logical px
     return out
 
 
@@ -343,7 +267,7 @@ def list_windows(a: dict) -> dict:
     wins = [_window_info(w, workspaces, outputs) for w in _windows()]
     if a.get("app_id"):
         wins = [w for w in wins if w["app_id"] == a["app_id"]]
-    wins.sort(key=lambda w: ((w["workspace"] or {}).get("output") or "", (w["workspace"] or {}).get("idx") or 0, w["column"] or 0, w["row"] or 0))
+    wins.sort(key=lambda w: ((w["workspace"] or {}).get("output") or "", (w["workspace"] or {}).get("idx") or 0, w["id"]))
     return {"windows": wins}
 
 
@@ -377,31 +301,13 @@ def list_workspaces(a: dict) -> dict:
 
 
 def list_outputs(a: dict) -> dict:
-    out = []
-    focused = None
-    try:
-        focused = _kwin_focused_output(kwin_state()) if kwin() else (niri_json("focused-output") or {}).get("name")
-    except ToolError:
-        pass
-    for o in _outputs().values():
-        mode = None
-        if o.get("current_mode") is not None and o.get("modes"):
-            m = o["modes"][o["current_mode"]]
-            mode = {"width": m["width"], "height": m["height"], "refresh_hz": round(m["refresh_rate"] / 1000, 2)}
-        out.append(
-            {
-                "name": o.get("name"),
-                "identity": _identity(o),
-                "mode": mode,
-                "logical": o.get("logical"),  # x, y, width, height (logical px), scale, transform; null = off
-                "focused": o.get("name") == focused,
-            }
-        )
-    out.sort(key=lambda o: ((o["logical"] or {}).get("x", 1 << 30), o["name"]))
+    focused = _kwin_focused_output(kwin_state())
+    out = [dict(o, focused=o["name"] == focused) for o in _outputs().values()]
+    out.sort(key=lambda o: (o["logical"]["x"], o["name"]))
     return {"outputs": out}
 
 
-# ── niri: acting ────────────────────────────────────────────────────────────
+# ── acting ──────────────────────────────────────────────────────────────────
 
 
 def _ok(**info) -> dict:
@@ -409,141 +315,70 @@ def _ok(**info) -> dict:
 
 
 def focus_window(a: dict) -> dict:
-    if kwin():
-        _kwin_window_cmd("focusWindow", a["id"])
-        return _ok(focused=a["id"])
-    _window(a["id"])
-    niri_action("focus-window", "--id", str(a["id"]))
+    _kwin_window_cmd("focusWindow", a["id"])
     return _ok(focused=a["id"])
 
 
 def close_window(a: dict) -> dict:
-    if kwin():
-        w = _kwin_window_cmd("closeWindow", a["id"])
-        return _ok(closed=a["id"], app_id=w.get("app_id"), note="asked the app to close; it may show a save dialog")
-    w = _window(a["id"])
-    niri_action("close-window", "--id", str(a["id"]))
+    w = _kwin_window_cmd("closeWindow", a["id"])
     return _ok(closed=a["id"], app_id=w.get("app_id"), note="asked the app to close; it may show a save dialog")
 
 
 def move_window_to_workspace(a: dict) -> dict:
-    if kwin():
-        w = _window(a["id"])
-        ws = _kwin_workspace(a["workspace"])
-        kwin_send({"cmd": "moveToDesktop", "window": w["kwin_uuid"], "desktop": ws["kwin_desktop"], "focus": bool(a.get("focus"))})
-        return _ok(window=a["id"], workspace=a["workspace"])
-    _window(a["id"])
-    ref = _workspace_ref(a["workspace"])
-    niri_action("move-window-to-workspace", "--window-id", str(a["id"]), "--focus", "true" if a.get("focus") else "false", ref)
+    w = _window(a["id"])
+    ws = _kwin_workspace(a["workspace"])
+    kwin_send({"cmd": "moveToDesktop", "window": w["kwin_uuid"], "desktop": ws["kwin_desktop"], "focus": bool(a.get("focus"))})
     return _ok(window=a["id"], workspace=a["workspace"])
 
 
 def move_window_to_monitor(a: dict) -> dict:
-    if kwin():
-        w = _window(a["id"])
-        out = _output_name(a["output"])
-        kwin_send({"cmd": "moveToOutput", "window": w["kwin_uuid"], "output": out})
-        return _ok(window=a["id"], output=out)
-    _window(a["id"])
+    w = _window(a["id"])
     out = _output_name(a["output"])
-    niri_action("move-window-to-monitor", "--id", str(a["id"]), out)
+    kwin_send({"cmd": "moveToOutput", "window": w["kwin_uuid"], "output": out})
     return _ok(window=a["id"], output=out)
 
 
-def set_window_floating(a: dict) -> dict:
-    if kwin():
-        raise _niri_only("set_window_floating")
-    _window(a["id"])
-    niri_action("move-window-to-floating" if a["floating"] else "move-window-to-tiling", "--id", str(a["id"]))
-    return _ok(window=a["id"], floating=a["floating"])
-
-
 def fullscreen_window(a: dict) -> dict:
-    if kwin():
-        _kwin_window_cmd("toggleFullscreen", a["id"])
-        return _ok(window=a["id"], toggled="fullscreen")
-    _window(a["id"])
-    niri_action("fullscreen-window", "--id", str(a["id"]))
+    _kwin_window_cmd("toggleFullscreen", a["id"])
     return _ok(window=a["id"], toggled="fullscreen")
 
 
 def maximize_window(a: dict) -> dict:
-    if kwin():
-        _kwin_window_cmd("toggleMaximize", a["id"])
-        return _ok(window=a["id"], toggled="maximized")
-    _window(a["id"])
-    niri_action("maximize-window-to-edges", "--id", str(a["id"]))
-    return _ok(window=a["id"], toggled="maximized-to-edges")
-
-
-def maximize_column(a: dict) -> dict:
-    if kwin():
-        raise _niri_only("maximize_column", "maximize_window maximizes a window")
-    _window(a["id"])
-    niri_action("focus-window", "--id", str(a["id"]))
-    niri_action("maximize-column")
-    return _ok(window=a["id"], toggled="maximized column", focused=a["id"])
-
-
-def set_column_width(a: dict) -> dict:
-    if kwin():
-        raise _niri_only("set_column_width", "shell_ipc_call arrange apply sizes a window")
-    _window(a["id"])
-    pct = round(a["proportion"] * 100, 2)
-    niri_action("focus-window", "--id", str(a["id"]))
-    niri_action("set-column-width", f"{pct:g}%")
-    return _ok(window=a["id"], width=f"{pct:g}%", focused=a["id"])
+    _kwin_window_cmd("toggleMaximize", a["id"])
+    return _ok(window=a["id"], toggled="maximized")
 
 
 def center_window(a: dict) -> dict:
-    if kwin():
-        _kwin_window_cmd("center", a["id"])
-        return _ok(window=a["id"])
-    _window(a["id"])
-    niri_action("center-window", "--id", str(a["id"]))
+    _kwin_window_cmd("center", a["id"])
     return _ok(window=a["id"])
 
 
 def focus_workspace(a: dict) -> dict:
-    if kwin():
-        kwin_send({"cmd": "focusDesktop", "desktop": _kwin_workspace(a["workspace"])["kwin_desktop"]})
-        return _ok(workspace=a["workspace"])
-    ref = _workspace_ref(a["workspace"])
-    niri_action("focus-workspace", ref)
+    kwin_send({"cmd": "focusDesktop", "desktop": _kwin_workspace(a["workspace"])["kwin_desktop"]})
     return _ok(workspace=a["workspace"])
 
 
 def focus_output(a: dict) -> dict:
-    if kwin():
-        out = _output_name(a["output"])
-        kwin_send({"cmd": "focusOutput", "output": out})
-        return _ok(output=out, note="focuses the topmost window there (none: nothing changes)")
     out = _output_name(a["output"])
-    niri_action("focus-monitor", out)
-    return _ok(output=out)
+    kwin_send({"cmd": "focusOutput", "output": out})
+    return _ok(output=out, note="focuses the topmost window there (none: nothing changes)")
 
 
 def toggle_overview(a: dict) -> dict:
     state = a.get("state", "toggle")
-    if kwin():
-        # KWin's Overview only toggles: open/close check its state first.
-        is_open = bool(kwin_state().get("overview_open"))
-        if state == "toggle" or (state == "open") != is_open:
-            kwin_send({"cmd": "toggleOverview"})
-        return _ok(overview=state, was_open=is_open)
-    niri_action({"toggle": "toggle-overview", "open": "open-overview", "close": "close-overview"}[state])
-    return _ok(overview=state)
+    # KWin's Overview only toggles: open/close check its state first.
+    is_open = bool(kwin_state().get("overview_open"))
+    if state == "toggle" or (state == "open") != is_open:
+        kwin_send({"cmd": "toggleOverview"})
+    return _ok(overview=state, was_open=is_open)
 
 
 def launch(a: dict) -> dict:
     cmd = a["command"]
     if any("\0" in c for c in cmd):
         raise ToolError("command: NUL bytes are not allowed")
-    if kwin():
-        _spawn(cmd)
-        return _ok(spawned=cmd, note="started in the session; use list_windows to find its window")
-    niri_action("spawn", "--", *cmd)
-    return _ok(spawned=cmd, note="started by niri in the session; use list_windows to find its window")
+    _spawn(cmd)
+    return _ok(spawned=cmd, note="started in the session; use list_windows to find its window")
 
 
 def _spawn(cmd: list[str]) -> None:
@@ -587,10 +422,7 @@ def open_placed(a: dict) -> dict:
 
 
 def spotlight_open(a: dict) -> dict:
-    if kwin():
-        _spawn(["loft-launcher", "open"])
-        return _ok(opened="spotlight")
-    niri_action("spawn", "--", "loft-launcher", "open")
+    _spawn(["loft-launcher", "open"])
     return _ok(opened="spotlight")
 
 
@@ -620,96 +452,24 @@ def _kwin_shot(*target: str) -> bytes:
 
 
 def screenshot_output(a: dict) -> Image:
-    _need_session()
-    if kwin():
-        outs = _outputs()
-        name = _output_name(a["output"]) if a.get("output") else _kwin_focused_output(kwin_state())
-        lo = (outs.get(name) or {}).get("logical")
-        if not lo:
-            raise ToolError(f"no output {name!r}")
-        png = _shrink(_kwin_shot("screen", name), a.get("max_width", 1920))
-        w, h = png_size(png)
-        return Image(png, {"output": name, "region": [lo["x"], lo["y"], lo["width"], lo["height"]], "width": w, "height": h, "px_per_logical": round(w / max(lo["width"], 1), 4)})
     outs = _outputs()
-    name = _output_name(a["output"]) if a.get("output") else (niri_json("focused-output") or {}).get("name")
+    name = _output_name(a["output"]) if a.get("output") else _kwin_focused_output(kwin_state())
     lo = (outs.get(name) or {}).get("logical")
     if not lo:
-        raise ToolError(f"output {name!r} is off")
-    max_w = a.get("max_width", 1920)
-    scale = min(lo.get("scale", 1.0), max_w / lo["width"])
-    png = run(["grim", "-t", "png", "-o", name, "-s", f"{scale:.4f}", "-"], timeout=30)
-    png = _shrink(png, max_w)  # grim rounds; never exceed what was asked
+        raise ToolError(f"no output {name!r}")
+    png = _shrink(_kwin_shot("screen", name), a.get("max_width", 1920))
     w, h = png_size(png)
-    return Image(png, {"output": name, "region": [lo["x"], lo["y"], lo["width"], lo["height"]], "width": w, "height": h, "px_per_logical": round(w / lo["width"], 4)})
+    return Image(png, {"output": name, "region": [lo["x"], lo["y"], lo["width"], lo["height"]], "width": w, "height": h, "px_per_logical": round(w / max(lo["width"], 1), 4)})
 
 
 def screenshot_window(a: dict) -> Image:
-    _need_session()
+    # KWin renders the window alone (title bar included), on screen or not.
     w = _window(a["id"])
-    max_w = a.get("max_width", 1920)
-    if kwin():
-        # KWin renders the window alone (title bar included), on screen or not.
-        png = _shrink(_kwin_shot("window", w["kwin_uuid"]), max_w)
-        pw, ph = png_size(png)
-        workspaces = {x["id"]: x for x in _workspaces()}
-        rect = _window_rect(w, workspaces.get(w.get("workspace_id")), _outputs())
-        return Image(png, {"window": w["id"], "method": "kwin-screenshot2", "region": rect, "width": pw, "height": ph, "note": "includes the title bar; region is the window's frame"})
-    outputs = _outputs()
-    workspaces = {x["id"]: x for x in _workspaces()}
-    ws = workspaces.get(w.get("workspace_id"))
-    rect = _window_rect(w, ws, outputs)
-    if rect and ws and ws.get("is_active"):
-        # A visible floating window: grim the rectangle (what is on screen).
-        x, y, rw, rh = (int(round(v)) for v in rect)
-        scale = min(((outputs.get(ws["output"]) or {}).get("logical") or {}).get("scale", 1.0), max_w / max(rw, 1))
-        png = _shrink(run(["grim", "-t", "png", "-g", f"{x},{y} {rw}x{rh}", "-s", f"{scale:.4f}", "-"], timeout=30), max_w)
-        pw, ph = png_size(png)
-        return Image(png, {"window": w["id"], "method": "grim", "region": [x, y, rw, rh], "width": pw, "height": ph})
-    # Tiled (niri reports no position) or off-screen: niri renders the window
-    # alone. That also copies it to the clipboard, so put text back after.
-    saved = _clipboard_text()
-    with tempfile.TemporaryDirectory(prefix="loft-mcp-") as d:
-        path = Path(d) / "window.png"
-        niri_action("screenshot-window", "--id", str(w["id"]), "--write-to-disk", "true", "--path", str(path))
-        png = _wait_png(path)
-    _clipboard_restore(saved)
-    png = _shrink(png, max_w)
+    png = _shrink(_kwin_shot("window", w["kwin_uuid"]), a.get("max_width", 1920))
     pw, ph = png_size(png)
-    return Image(png, {"window": w["id"], "method": "niri-render", "region": None, "width": pw, "height": ph, "note": "window-local image (tiled windows have no screen position)"})
-
-
-def _wait_png(path: Path, timeout: float = 5) -> bytes:
-    end = time.monotonic() + timeout
-    while time.monotonic() < end:
-        try:
-            data = path.read_bytes()
-            if data.endswith(b"IEND\xaeB`\x82"):
-                return data
-        except OSError:
-            pass
-        time.sleep(0.05)
-    raise ToolError("niri did not write the window screenshot")
-
-
-def _clipboard_text() -> bytes | None:
-    if not shutil.which("wl-paste"):
-        return None
-    try:
-        types = run(["wl-paste", "--list-types"], timeout=2).decode(errors="replace").split()
-        if "text/plain;charset=utf-8" in types:
-            return run(["wl-paste", "--no-newline", "--type", "text/plain;charset=utf-8"], timeout=2)
-    except ToolError:
-        pass
-    return None
-
-
-def _clipboard_restore(text: bytes | None) -> None:
-    if text is None or not shutil.which("wl-copy"):
-        return
-    try:  # wl-copy stays in the background serving the selection: never give it our stdout
-        subprocess.run(["wl-copy"], input=text, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
-    except (OSError, subprocess.TimeoutExpired):
-        pass
+    workspaces = {x["id"]: x for x in _workspaces()}
+    rect = _window_rect(w, workspaces.get(w.get("workspace_id")), _outputs())
+    return Image(png, {"window": w["id"], "method": "kwin-screenshot2", "region": rect, "width": pw, "height": ph, "note": "includes the title bar; region is the window's frame"})
 
 
 # ── loft CLI ────────────────────────────────────────────────────────────────
@@ -741,19 +501,28 @@ class LoftCli:
             return {"output": out}
 
 
+# crates/loft-config/src/window_rules.rs RULE_FIELDS (tests/test_mcp.py compares).
 RULE_FIELDS = {
     "open-on-workspace",
     "open-on-output",
-    "open-floating",
+    "open-on-activity",
+    "open-on-desktop",
     "open-maximized",
     "open-fullscreen",
-    "default-column-width",
+    "open-size",
+    "open-position",
+    "keep-above",
+    "follow",
     "glass",
     "opacity",
     "opacity-unfocused",
     "blur",
     "square-corners",
     "block-out-from",
+    "match-app-id",
+    "match-title",
+    "exclude-app-id",
+    "exclude-title",
 }
 
 APPEARANCE_KEYS = ("transparency", "blur", "terminals", "gtk")
@@ -805,17 +574,6 @@ def loft_tools(loft: LoftCli) -> list[Tool]:
         loft("appearance", "set", *pairs)
         return loft.json("appearance", "status", "--json")
 
-    def niri_show(a):
-        return loft.json("niri", "show", "--json")
-
-    def niri_keys(a):
-        return loft.json("niri", "keys", "--json")
-
-    def niri_set(a):
-        if "\n" in a["value"] or "\r" in a["value"]:
-            raise ToolError("value: one line only")
-        return {"key": a["key"], "value": a["value"], "output": loft("niri", "set", "--render", a["key"], a["value"])}
-
     def keys_show(a):
         return loft.json("keys", "show", "--json")
 
@@ -843,16 +601,16 @@ def loft_tools(loft: LoftCli) -> list[Tool]:
 
     level = {"type": ["number", "string"], "minimum": 0, "maximum": 1, "pattern": r"^(theme|(0(\.\d+)?|1(\.0+)?)|\d{1,3}%)$"}
     return [
-        Tool("loft_windows_list", "Loft's window settings: glass (translucency) on/off, apps kept opaque, and every per-app window rule.", _obj({}), windows_list, read_only=True),
+        Tool("loft_windows_list", "Loft's window settings: glass (translucency) on/off, apps kept opaque, and every per-app window rule. KWin applies the placement fields; glass and opacity are only saved.", _obj({}), windows_list, read_only=True),
         Tool(
             "loft_windows_rule",
-            "Show or edit Loft's per-app niri window rule for one exact app id (applies when windows open). "
-            "fields: open-on-workspace (name), open-on-output, open-floating/open-maximized/open-fullscreen (bool), "
-            "default-column-width (0-1), glass (opaque|custom|native), opacity, opacity-unfocused, blur (bool), "
-            "square-corners, block-out-from (screencast|screen-capture); where it opens (also under KDE): "
-            "open-on-activity (KDE Activity name), open-on-desktop (number or name), open-on-output (also a role: main/left/right/…), "
+            "Show or edit Loft's per-app window rule for one exact app id (applies when windows open). "
+            "fields: open-on-activity (KDE Activity name), open-on-desktop (number or name), open-on-output (also a role: main/left/right/…), "
+            "open-on-workspace (a desktop by name, older rules), open-maximized/open-fullscreen (bool), "
             "open-size (WxH or W%xH%), open-position (center|left|right|X,Y), keep-above, follow (bool), "
-            "match-title / exclude-title / match-app-id (regex); null/\"\" drops a field. No fields = show.",
+            "match-app-id / match-title / exclude-app-id / exclude-title (regex). "
+            "Saved but not applied on KWin yet: glass (opaque|custom|native), opacity, opacity-unfocused, blur (bool), "
+            "square-corners, block-out-from (screencast|screen-capture). null/\"\" drops a field. No fields = show.",
             _obj(
                 {
                     "app_id": {"type": "string", "pattern": APP_ID},
@@ -865,7 +623,7 @@ def loft_tools(loft: LoftCli) -> list[Tool]:
         Tool("loft_theme_list", "List installed Loft themes (name, light/dark) and the current one.", _obj({}), theme_list, read_only=True),
         Tool(
             "loft_theme_apply",
-            "Apply a Loft theme by name (re-themes the shell, niri, terminals, GTK …).",
+            "Apply a Loft theme by name (re-themes the shell, terminals, GTK …).",
             _obj({"name": {"type": "string", "pattern": r"^[A-Za-z0-9][A-Za-z0-9._@:-]{0,99}$"}, "mode": {"enum": ["light", "dark", "auto"]}}, ["name"]),
             theme_apply,
         ),
@@ -886,7 +644,7 @@ def loft_tools(loft: LoftCli) -> list[Tool]:
         ),
         Tool(
             "loft_keys_app",
-            "Fix how the keyboard behaves in one app (exact niri app id). With no other fields: show which remap groups reach it and why. "
+            "Fix how the keyboard behaves in one app (exact app id). With no other fields: show which remap groups reach it and why. "
             "like/unlike: join or leave app classes (e.g. a terminal Loft doesn't know → like [\"terminals\"]); off/on: turn groups off "
             "or back on in this app only; remap: the app's own remaps {\"Super_L-k\": \"Ctrl-k\"} (xremap key names; a list = a sequence; "
             "null drops one), which win over every group; leave_alone: no Loft remaps or window shortcuts at all in it; reset: drop its "
@@ -912,14 +670,6 @@ def loft_tools(loft: LoftCli) -> list[Tool]:
             "Turn one of Loft's remap groups on or off everywhere (ids from loft_keys_show, e.g. symbols, text-editing); default = back to the configured default.",
             _obj({"id": {"type": "string", "pattern": r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"}, "state": {"enum": ["on", "off", "default"]}}, ["id", "state"]),
             keys_group,
-        ),
-        Tool("loft_niri_show", "Every niri setting Loft manages (layout, input, animations …): effective value and where it comes from.", _obj({}), niri_show, read_only=True),
-        Tool("loft_niri_keys", "The niri setting keys loft_niri_set accepts, with their types.", _obj({}), niri_keys, read_only=True),
-        Tool(
-            "loft_niri_set",
-            "Set one Loft-managed niri setting (e.g. layout.gaps 8), then validate and reload niri.",
-            _obj({"key": {"type": "string", "pattern": r"^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$"}, "value": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": r"^[^\n]*$"}}, ["key", "value"]),
-            niri_set,
         ),
     ]
 
@@ -1047,30 +797,26 @@ MAXW = {"type": "integer", "minimum": 256, "maximum": 3840, "description": "max 
 def tools(dev: bool = False) -> list[Tool]:
     T = Tool
     return [
-        T("list_windows", "List open windows: id, app_id, title, workspace, output, focused, floating, size, column/row, rect (floating only).", _obj({"app_id": {"type": "string", "pattern": APP_ID}}), list_windows, read_only=True),
+        T("list_windows", "List open windows: id, app_id, title, workspace, output, focused, size, rect.", _obj({"app_id": {"type": "string", "pattern": APP_ID}}), list_windows, read_only=True),
         T("focused_window", "The focused window (same fields as list_windows), or null.", _obj({}), focused_window, read_only=True),
         T("list_workspaces", "List workspaces per output: id, idx, name, active, focused, window count.", _obj({}), list_workspaces, read_only=True),
-        T("list_outputs", "List displays: connector name, identity, mode, logical position/size/scale, focused.", _obj({}), list_outputs, read_only=True),
+        T("list_outputs", "List displays: connector name, identity, logical position/size/scale, focused.", _obj({}), list_outputs, read_only=True),
         T("focus_window", "Focus a window by id (switches to its workspace/output).", _obj({"id": WID}, ["id"]), focus_window),
         T("close_window", "Ask a window to close (like clicking its close button; the app may prompt).", _obj({"id": WID}, ["id"]), close_window),
         T("move_window_to_workspace", "Move a window to a workspace (index or name); focus=true follows it.", _obj({"id": WID, "workspace": WS, "focus": {"type": "boolean"}}, ["id", "workspace"]), move_window_to_workspace),
         T("move_window_to_monitor", "Move a window to another display.", _obj({"id": WID, "output": OUT}, ["id", "output"]), move_window_to_monitor),
-        T("set_window_floating", "Make a window floating (true) or tiled (false). niri only.", _obj({"id": WID, "floating": {"type": "boolean"}}, ["id", "floating"]), set_window_floating),
         T("fullscreen_window", "Toggle fullscreen for a window.", _obj({"id": WID}, ["id"]), fullscreen_window),
-        T("maximize_window", "Toggle maximize-to-edges for a window (fills the output, keeps bar space off).", _obj({"id": WID}, ["id"]), maximize_window),
-        T("maximize_column", "Focus a window and toggle maximizing its column (full output width). niri only.", _obj({"id": WID}, ["id"]), maximize_column),
-        T("set_column_width", "Focus a window and set its column width as a proportion of the output (0.1-1). niri only.", _obj({"id": WID, "proportion": {"type": "number", "minimum": 0.1, "maximum": 1}}, ["id", "proportion"]), set_column_width),
-        T("center_window", "Center a window on its output (scrolls the view to it).", _obj({"id": WID}, ["id"]), center_window),
+        T("maximize_window", "Toggle maximized for a window.", _obj({"id": WID}, ["id"]), maximize_window),
+        T("center_window", "Center a window on its output.", _obj({"id": WID}, ["id"]), center_window),
         T("focus_workspace", "Switch to a workspace by index (on the focused output) or name.", _obj({"workspace": WS}, ["workspace"]), focus_workspace),
         T("focus_output", "Move focus to a display.", _obj({"output": OUT}, ["output"]), focus_output),
-        T("toggle_overview", "Open, close or toggle the overview (niri's: all workspaces zoomed out; KWin's Overview effect).", _obj({"state": {"enum": ["toggle", "open", "close"]}}), toggle_overview),
+        T("toggle_overview", "Open, close or toggle the overview (KWin's Overview effect).", _obj({"state": {"enum": ["toggle", "open", "close"]}}), toggle_overview),
         T("launch", "Start a program in the desktop session: command as argv list, e.g. [\"foot\", \"-e\", \"htop\"].", _obj({"command": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"type": "string", "minLength": 1, "maxLength": 4096}}}, ["command"]), launch),
         T(
             "open",
             "Start a program and send its windows (the whole process tree's, for ttl seconds) to a KDE Activity (by name), "
             "a desktop (number or name), a display (role: main/left/right/… or connector), full screen / maximized / a size; "
-            "the user stays where they are unless follow. For agent terminals and dev sessions whose app id is shared. "
-            "Under niri: desktop = workspace index or name on that display; activity, position, keep_above are ignored.",
+            "the user stays where they are unless follow. For agent terminals and dev sessions whose app id is shared.",
             _obj(
                 {
                     "command": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"type": "string", "minLength": 1, "maxLength": 4096}},
@@ -1093,7 +839,7 @@ def tools(dev: bool = False) -> list[Tool]:
         ),
         T("spotlight_open", "Open Loft's Spotlight launcher on the focused display.", _obj({}), spotlight_open),
         T("screenshot_output", "Screenshot a display (default: the focused one) as a PNG, scaled to max_width.", _obj({"output": OUT, "max_width": MAXW}), screenshot_output, read_only=True),
-        T("screenshot_window", "Screenshot one window as a PNG, scaled to max_width (tiled/off-screen windows are rendered by niri; KWin renders any window, title bar included).", _obj({"id": WID, "max_width": MAXW}, ["id"]), screenshot_window, read_only=True),
+        T("screenshot_window", "Screenshot one window as a PNG, scaled to max_width (any window, on screen or not, title bar included).", _obj({"id": WID, "max_width": MAXW}, ["id"]), screenshot_window, read_only=True),
         *loft_tools(LoftCli(dev)),
         T("shell_ipc_list", "List the Loft shell's IPC targets and functions that shell_ipc_call may use, with signatures.", _obj({}), shell_ipc_list, read_only=True),
         T(

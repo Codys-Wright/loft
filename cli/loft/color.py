@@ -32,7 +32,7 @@ def hex6(c: str) -> str:
 
 
 def with_alpha(c: str, a: float) -> str:
-    """#rrggbbaa with the given alpha (CSS / niri order, not Qt's #aarrggbb)."""
+    """#rrggbbaa with the given alpha (CSS order, not Qt's #aarrggbb)."""
     return hex6(c) + "%02x" % _byte(a)
 
 

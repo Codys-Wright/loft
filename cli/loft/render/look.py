@@ -48,11 +48,6 @@ def shadow(shape: dict) -> str:
     return (s["color"] if s.get("color") else c.with_alpha("#000000", s["opacity"])).lower()
 
 
-def shadow_inactive(shape: dict) -> str:
-    sh = shadow(shape)
-    return c.with_alpha(sh, c.parse(sh)[3] * shape["shadow"]["inactive"])
-
-
 # ── The Transparency and Blur dials ─────────────────────────────────────────
 #
 # appearance.json `transparency` (resolve.dials; Resolved.transparency, empty
@@ -65,7 +60,7 @@ def shadow_inactive(shape: dict) -> str:
 # it toward that consumer's clearest allowed value (CLEAR). The clear half is
 # shaped per consumer, by what the alpha covers:
 #
-#   windows    niri's window opacity fades the WHOLE window, text included,
+#   windows    the window opacity fades the WHOLE window, text included,
 #              so it gets a floor (0.55 focused, 0.4 the rest) and an
 #              ease-in curve (u^1.6): most of the slider's clear half only
 #              thins the window a little, and the last stretch is where the
@@ -77,15 +72,15 @@ def shadow_inactive(shape: dict) -> str:
 #   terminals  background-opacity only touches the background: the text is
 #              drawn opaque on top, so it can go much clearer (0.3), linearly.
 #   gtk        the glass sidebar tint (Nautilus): its labels sit on it, over
-#              niri's blur, so 0.3 with a gentle curve (u^1.25).
+#              the compositor's blur, so 0.3 with a gentle curve (u^1.25).
 #   shell      the shell's own glass (Theme.qml) applies the same level to
 #              glass.opacity itself, with its own legibility floor
 #              (Theme.legibleAlpha + text shadows), so it may reach clear.
 #
 # `blur` (0 Clear … 1 Frosted) replaces the theme's blur radius: 0 turns
-# niri's blur off everywhere (windows stay translucent, just unblurred).
+# the blur off everywhere (windows stay translucent, just unblurred).
 # `terminals` / `gtk` are absolute overrides (Settings → Appearance →
-# Advanced); the window overrides are loft-niri's own (`window-glass`).
+# Advanced); the window overrides are loft-config's own (`window-glass`).
 
 LEVEL_THEME = 0.5
 CLEAR = {"focused": 0.55, "unfocused": 0.4, "terminals": 0.3, "gtk": 0.3}
@@ -124,10 +119,10 @@ def terminal_opacity(material: dict, tr: dict | None = None) -> float:
 
 
 def windows(material: dict, tr: dict | None = None) -> dict:
-    """theme.json `windows`: app windows' translucency, read by loft-niri
-    (crates/loft-niri/src/window_rules.rs), which writes the niri rules. No
+    """theme.json `windows`: app windows' translucency, read by loft-config
+    (crates/loft-config/src/window_rules.rs) for loft-kwin's rules. No
     translucent windows without blur (glassless themes, Reduce Transparency).
-    The master level scales the opacities; loft-niri's own `window-glass`
+    The master level scales the opacities; loft-config's own `window-glass`
     values (Advanced, Window Rules) still win over these."""
     w, on = material["windows"], bool(material["blur"]["enabled"])
     lv = _level(tr)
@@ -138,8 +133,7 @@ def windows(material: dict, tr: dict | None = None) -> dict:
     }
 
 
-# Theme blur strength ↔ niri's passes/offset. niri samples `passes` times,
-# each `offset` further out (it clamps passes to 1..31, offset to 0..100); the
+# Theme blur strength ↔ a blur's passes/offset (how themes write it); the
 # product default (passes 3, offset 4) sits at 0.5, the dial's top (passes 4,
 # offset 7) is a heavy frost, its bottom (1, ~1) barely softens.
 def blur_strength(passes: int, offset: float) -> float:
@@ -148,8 +142,8 @@ def blur_strength(passes: int, offset: float) -> float:
 
 
 def blur(material: dict, tr: dict | None = None) -> dict:
-    """niri's global blur: {on, strength, passes, offset, noise, saturation}.
-    `on` false = niri's `off` (also for blur windows ask for); strength 0 is
+    """the blur behind windows: {on, strength, passes, offset, noise, saturation}.
+    `on` false = none at all; strength 0 is
     the Blur dial's Clear. Noise and saturation fade toward neutral as the
     dial goes below the theme's own strength (a light blur with a heavy
     grain looks dirty)."""

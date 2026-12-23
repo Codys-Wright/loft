@@ -2,10 +2,8 @@
 # Linked to ~/.config/Kvantum/Loft/Loft.kvconfig by the `qt` hook and used
 # by the apps ~/.config/loft/qt.json lists (kvantum.kvconfig [Applications]),
 # or by every Qt app in global mode (qtglobal.py).
-# Glass: windows are translucent (the `window` element). niri blurs behind
-# them by window rule (templates/render/niri.kdl); under KWin, Kvantum asks
-# for KWin's blur itself (`blurring`, KWindowEffects: a no-op on niri, which
-# has no org_kde_kwin_blur). Menus are the shell's glass (look.menu), which
+# Glass: windows are translucent (the `window` element). Kvantum asks for
+# KWin's blur behind them itself (`blurring`, KWindowEffects). Menus are the shell's glass (look.menu), which
 # Kvantum asks KWin to blur too (`popup_blurring`); dense enough unblurred.
 # Their shadow (`menu_shadow_depth`) also makes the menu translucent, so its
 # corners are round. Tooltips stay opaque.

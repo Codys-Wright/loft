@@ -1,14 +1,14 @@
-"""Loft's keyboard shortcuts in a Plasma session (docs/KWIN.md §4, §5): the niri
-binds in niri/shell-binds.kdl.in, plus the user's changes from Settings →
-Keyboard Shortcuts (<state>/overrides/niri.json, loft-niri's shortcuts.rs),
-turned into a KWin script that registers one kglobalaccel shortcut per action.
+"""Loft's keyboard shortcuts in a Plasma session (docs/KWIN.md §4, §5): the
+binds in shortcuts/shell-binds.kdl.in, plus the user's changes from Settings →
+Keyboard Shortcuts (<state>/overrides/desktop.json, loft-config's
+shortcuts.rs), turned into a KWin script that registers one kglobalaccel shortcut per action.
 
 KWin scripts can't run processes, so a shortcut's callback asks the user's
 systemd to start `loft-plasma-key@<id>:<n>.service` (StartUnit over D-Bus, a
 fresh instance per press so quick repeats aren't merged into one job). That
 template unit runs `<out>/actions/<id>`, a shell script with the bind's
-command. Actions niri does itself (toggle-overview, fullscreen-window,
-close-window) become KWin calls inside the script. Spotlight's keys
+command. Window actions (toggle-overview, fullscreen-window,
+close-window, …; WINDOW_ACTIONS) become KWin calls inside the script. Spotlight's keys
 (`loft-launcher MODE`) skip the unit: loft-kwin's `dev.loft.Launcher` hands
 walker's service the command line, with the unit as the fallback
 (docs/KWIN.md §4.22).
@@ -18,27 +18,22 @@ loft-plasma-shell unit loads it after start and, on stop, unloads it and
 unregisters every name in <out>/names from kglobalaccel, so kglobalshortcutsrc
 keeps nothing of Loft's.
 
-  loft keys kwin render --binds RENDERED.kdl --out DIR [--overrides niri.json]
+  loft keys kwin render --binds RENDERED.kdl --out DIR [--overrides desktop.json]
   loft keys kwin claim --names DIR/names     take Loft's keys off other shortcuts
   loft keys kwin release                     give them back
 
 KWin repeats a held global shortcut (after the keyboard's repeat delay, at
-its repeat rate) and runs the callback each time, where niri runs a bind
-once with `repeat=false` and at most once per `cooldown-ms`. The script
-keeps both: a `repeat=false` bind skips triggers that follow the last one
+its repeat rate) and runs the callback each time. The script keeps a bind's
+`repeat=false` and `cooldown-ms`: a `repeat=false` bind skips triggers that follow the last one
 within REPEAT_GAP_MS (a repeat), a cooldown bind skips those within its
 cooldown. The shell gets the press and release itself from loft-kwin
 (docs/KWIN.md §4.13) for the keys that need them (⌘Q held).
 
-Mod and Super are both Meta here: the KWin session has no ISO_Level3_Shift
-window-manager key (niri/base.kdl `mod-key`). The keyboard layer makes the
-WM key (Caps Lock / Esc / Right Ctrl held) send Meta in Plasma instead
-(keys.py, LOFT_WM_KEY=meta), so the same physical keys reach these shortcuts.
-niri's window binds from base.kdl (Mod+H/J/K/L and arrows focus, Mod+Shift+H/J/K/L
-move, Mod+F maximize, Mod+Shift+F fullscreen, Mod+C center, Mod+W preset width)
-are added as KWin calls in the script (WINDOW_BINDS). KWin can't tell Left or Right
-Super from that Meta, so binds that niri keeps apart by Super vs. Mod take their
-parity.json `kdeKeys` here: ⌘H / ⌘M hide on Meta+Ctrl+Alt+H / M, not Meta+H.
+Mod and Super are both Meta here. The keyboard layer makes the window-manager
+key (Caps Lock / Esc / Right Ctrl held) send Meta (keys.py), so it reaches
+these shortcuts, and KWin can't tell Left or Right Super from it: a bind that
+would clash with a window-manager one takes its parity.json `kdeKeys`, so
+⌘H / ⌘M hide on Meta+Ctrl+Alt+H / M, not Meta+H (focus left).
 """
 
 from __future__ import annotations
@@ -71,7 +66,7 @@ KWIN_WINDOW_OPS = "Window Operations Menu"
 WINDOW_MENU_ID = "window-menu"
 WINDOW_MENU_KEYS = "Alt+F3"
 
-# niri modifier → Qt. Qt's portable text orders them Meta, Ctrl, Alt, Shift.
+# Bind modifier → Qt. Qt's portable text orders them Meta, Ctrl, Alt, Shift.
 QT_MODS = {
     "mod": "Meta",
     "super": "Meta",
@@ -85,7 +80,7 @@ QT_MODS = {
 }
 QT_MOD_ORDER = ["Meta", "Ctrl", "Alt", "Shift"]
 
-# xkb keysym names (as niri takes them, case-insensitive) → QKeySequence
+# xkb keysym names (case-insensitive) → QKeySequence
 # portable text. Qt's xkb table (qxkbcommon.cpp) maps XF86LaunchA to
 # Key_LaunchA, whose name is "Launch (A)".
 QT_KEYS = {
@@ -139,7 +134,7 @@ QT_KEYS = {
 # Shift + a key that types another symbol: KWin matches the shifted symbol
 # without Shift (checked with KWin 6.8: Mod+Shift+5 fires `Meta+%`, never
 # `Meta+Shift+5`; Mod+Shift+Period fires `Meta+>`). Letters keep Shift. This
-# is the US layout, as niri's keysyms in shell-binds assume.
+# is the US layout, as the keysyms in shell-binds assume.
 QT_SHIFTED = {
     "1": "!", "2": "@", "3": "#", "4": "$", "5": "%", "6": "^", "7": "&", "8": "*", "9": "(", "0": ")",
     ".": ">", ",": "<", "/": "?", ";": ":", "'": '"', "`": "~", "-": "_", "=": "+", "[": "{", "]": "}",
@@ -158,7 +153,7 @@ class Bind:
     args: list = field(default_factory=list)
     title: str | None = None
     origin: str = "shell-binds"
-    # niri's `repeat=false` and `cooldown-ms=N`.
+    # `repeat=false` and `cooldown-ms=N`.
     repeat: bool = True
     cooldown_ms: int = 0
     # The KWin key when it isn't qt_keys(combo) (parity.json `kdeKeys`).
@@ -221,7 +216,7 @@ _BIND_LINE = re.compile(r"^\s*(?P<combo>[A-Za-z0-9_+]+)(?P<props>[^{]*)\{(?P<bod
 
 
 def parse_binds(text: str) -> list[Bind]:
-    """The binds in the top-level `binds { }` section (not recent-windows)."""
+    """The binds in the top-level `binds { }` section."""
     binds: list[Bind] = []
     inside = False
     for n, raw in enumerate(text.splitlines(), 1):
@@ -264,11 +259,11 @@ def parse_binds(text: str) -> list[Bind]:
     return binds
 
 
-# ── Runtime changes (loft-niri's overrides) ─────────────────────────────
+# ── Runtime changes (loft-config's overrides) ─────────────────────────────
 
 
 def _norm(combo: str) -> str:
-    """Order- and case-insensitive key for matching niri combos."""
+    """Order- and case-insensitive key for matching combos."""
     *mods, key = combo.split("+")
     return "+".join(sorted(m.lower() for m in mods) + [key.lower()])
 
@@ -276,13 +271,16 @@ def _norm(combo: str) -> str:
 def apply_overrides(binds: list[Bind], overrides: dict) -> list[Bind]:
     """Settings → Keyboard Shortcuts on top: a `disabled` key loses its bind, an
     action record (custom, or a moved default) replaces or adds one, `off`
-    records are skipped. Records for keys Loft doesn't bind (niri's own binds
-    in base.kdl) only matter when they carry an action."""
+    records are skipped. Records for keys Loft doesn't bind only matter when
+    they carry an action. A moved default runs the default's command as it is
+    now: the record holds the one from the day it was moved, with the store
+    path of that Loft."""
     recs = overrides.get("binds") if isinstance(overrides, dict) else None
     if not isinstance(recs, dict):
         return list(binds)
     out = {_norm(b.combo): b for b in binds}
     order = [_norm(b.combo) for b in binds]
+    defaults = dict(out)
     for combo, r in recs.items():
         if not isinstance(r, dict):
             continue
@@ -294,6 +292,9 @@ def apply_overrides(binds: list[Bind], overrides: dict) -> list[Bind]:
             continue
         args = r.get("args")
         args = args if isinstance(args, list) else []
+        origin = defaults.get(_norm(r["moved_from"])) if isinstance(r.get("moved_from"), str) else None
+        if origin and origin.action == r["action"] and _same_command(origin.args, args):
+            args = origin.args
         title = r.get("title")
         title = title if isinstance(title, str) else None
         props = r.get("props") if isinstance(r.get("props"), dict) else {}
@@ -344,6 +345,21 @@ def _ipc_args(args: list) -> list[str] | None:
     return None
 
 
+def _same_command(a: list, b: list) -> bool:
+    """Whether two spawn commands are the same but for where Loft is
+    installed: the same IPC call, quit guard or program with its arguments."""
+    if a == b:
+        return True
+    if not a or not b:
+        return False
+    if "loft-quit" in a or "loft-quit" in b:
+        return "loft-quit" in a and "loft-quit" in b
+    ia, ib = _ipc_args(a), _ipc_args(b)
+    if ia is not None or ib is not None:
+        return ia == ib
+    return Path(str(a[0])).name == Path(str(b[0])).name and a[1:] == b[1:]
+
+
 def _base_id(b: Bind) -> str:
     if b.action == "spawn":
         ipc = _ipc_args(b.args)
@@ -361,7 +377,7 @@ def _base_id(b: Bind) -> str:
     return _slug(b.action)
 
 
-# niri's `close-window` fallback in the quit guard, as KWin's.
+# The quit guard's fallback in shortcuts saved while Loft still ran on niri.
 _NIRI_CLOSE = "niri msg action close-window"
 _KWIN_CLOSE_SH = f"qdbus org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut {shlex.quote(KWIN_CLOSE)}"
 
@@ -409,7 +425,7 @@ def translate(binds: list[Bind]) -> tuple[list[Action], list[str]]:
         else:
             js = _kwin_js(b.action)
             if js is None:
-                skipped.append(f"{b.combo}: niri action `{b.action}` has no KWin counterpart")
+                skipped.append(f"{b.combo}: KWin has no `{b.action}`")
                 continue
             kind, command = "kwin", None
         base = _base_id(b)
@@ -435,7 +451,7 @@ def _js_str(s: str) -> str:
 
 # The window keys that move and size the active window (WINDOW_ACTIONS):
 # Mod+C centers it in its output's work area, Mod+W gives it the next of
-# niri's preset widths (LOFT_PRESETS). A resize lands when the client acks
+# the preset widths (LOFT_PRESETS). A resize lands when the client acks
 # it, so a quick second press reads the size it asked for (loftFrame), as
 # loft-kwin's bridge does. Mod+W keeps the window's height and place on the
 # vertical axis. A window flush with the left or right edge of the work area
@@ -481,7 +497,7 @@ function loftPresetWidth() {
     var widths = LOFT_PRESETS.map(function (p) {
         return Math.round(Math.min(a.width, typeof p === "number" ? a.width * p : p.fixed));
     });
-    // The next preset wider than the window, else the first (niri cycles).
+    // The next preset wider than the window, else the first.
     var next = widths.filter(function (x) { return x > f.width + 2; }).sort(function (p, q) { return p - q; })[0];
     if (next === undefined) next = Math.min.apply(null, widths);
     // Flush with one side of the work area (quick-tiled there, or widened
@@ -497,11 +513,11 @@ function loftPresetWidth() {
 def render_js(actions: list[Action], presets: list | None = None) -> str:
     lines = [
         "// Loft's shortcuts in a Plasma session. Generated by `loft keys kwin`",
-        "// (cli/loft/kwinkeys.py) from niri/shell-binds.kdl.in and Settings →",
+        "// (cli/loft/kwinkeys.py) from shortcuts/shell-binds.kdl.in and Settings →",
         "// Keyboard Shortcuts; loaded by loft-plasma-shell.service while Loft runs.",
         "// KWin scripts can't run processes: the user's systemd runs the command",
         f"// (`{UNIT_PREFIX}<id>:<n>.service`, a new instance per press).",
-        "// niri's preset-column-widths (Mod+W): a proportion, or {fixed: px}.",
+        "// The preset widths (Mod+W): a proportion, or {fixed: px}.",
         f"var LOFT_PRESETS = {json.dumps(presets or DEFAULT_PRESETS)};",
         *_WINDOW_JS.splitlines(),
     ]
@@ -517,7 +533,7 @@ def render_js(actions: list[Action], presets: list | None = None) -> str:
         '    callDBus("org.kde.kglobalaccel", "/component/kwin",',
         '        "org.kde.kglobalaccel.Component", "invokeShortcut", name);',
         "}",
-        "// KWin runs a callback again on every key repeat. niri's repeat=false:",
+        "// KWin runs a callback again on every key repeat. A bind's repeat=false:",
         f"// a trigger within {REPEAT_GAP_MS} ms of the last one is a repeat. cooldown-ms: at",
         "// most one run per cooldown.",
         "var loftLast = {};",
@@ -630,8 +646,7 @@ YIELD_PREFIXES = ("loft-spaces-movewindow-",)
 
 
 def space_binds(binds: list[Bind]) -> list[Bind]:
-    """Spaces under KWin (docs/KWIN.md §4.2): niri gets Mod+1…9 / Mod+Shift+1…9
-    from loft-niri's spaces.kdl, which KWin never sees. Here Mod+1…9 (switch)
+    """Spaces (docs/KWIN.md §4.2): Mod+1…9 (switch)
     stay KDE's own "Switch to activity" shortcuts; only Mod+Shift+1…9, 0 go to
     the shell (`spaces moveWindow N`: the Space whose KDE key is Meta+N), with
     the IPC command of shell-binds' own `spaces` binds. Each yields to a KDE
@@ -664,21 +679,16 @@ def window_menu_action(taken: set[str]) -> Action | None:
                   js="loftWindowMenu();", combo="Alt+F3")
 
 
-# niri's window binds (niri/base.kdl: Mod+H/J/K/L and Mod+arrows focus,
-# Mod+Shift+H/J/K/L move, Mod+F/Shift+F/C/W), so the WM key (Caps held →
-# Meta) does the same under KWin (docs/KWIN.md §4.5). KWin has no columns:
-# focus is its "Switch to Window to the Left/Below/Above/Right" (directional,
-# across outputs; nothing past the last window, where niri's J/K go on to the
-# next workspace), and move is its quick tile to that half (a second press at
-# an output's edge moves the window to the next output, as KWin's quick tile
-# does; niri's move-column stops at the edge, its J/K go on to the next
-# workspace). maximize-column is KWin's maximize toggle, fullscreen-window its
-# fullscreen toggle; center-column and switch-preset-column-width move and
-# size the active window in its output's work area (loftCenter /
-# loftPresetWidth in the script). Mod+V (toggle-window-floating) has no
-# meaning here: every KWin window floats. Values are the JS call (workspace
-# scripting slots are KWin 6.8's WorkspaceWrapper). tests/test_kwinkeys.py
-# checks this list against base.kdl.
+# The window actions of shell-binds and of people's saved shortcuts, by their
+# names there (they date from niri, so they speak of columns), as KWin does
+# them (docs/KWIN.md §4.5): the JS call and the title. Focus is KWin's "Switch
+# to Window to the Left/Below/Above/Right" (directional, across outputs), and
+# move is its quick tile to that half (a second press at an output's edge moves
+# the window to the next output). maximize-column is KWin's maximize toggle,
+# fullscreen-window its fullscreen toggle; center-column and
+# switch-preset-column-width move and size the active window in its output's
+# work area (loftCenter / loftPresetWidth in the script). The workspace slots
+# are KWin 6.8's WorkspaceWrapper.
 WINDOW_ACTIONS = {
     "focus-column-left": ("workspace.slotSwitchWindowLeft()", "Focus Window Left"),
     "focus-column-right": ("workspace.slotSwitchWindowRight()", "Focus Window Right"),
@@ -693,36 +703,16 @@ WINDOW_ACTIONS = {
     "center-column": ("loftCenter()", "Center Window"),
     "switch-preset-column-width": ("loftPresetWidth()", "Next Preset Width"),
 }
-# base.kdl's window binds that stay unbound under KWin.
-WINDOW_UNBOUND = {"toggle-window-floating"}
-WINDOW_BINDS = [
-    ("Mod+H", "focus-column-left"),
-    ("Mod+L", "focus-column-right"),
-    ("Mod+J", "focus-window-or-workspace-down"),
-    ("Mod+K", "focus-window-or-workspace-up"),
-    ("Mod+Left", "focus-column-left"),
-    ("Mod+Right", "focus-column-right"),
-    ("Mod+Down", "focus-window-or-workspace-down"),
-    ("Mod+Up", "focus-window-or-workspace-up"),
-    ("Mod+Shift+H", "move-column-left"),
-    ("Mod+Shift+L", "move-column-right"),
-    ("Mod+Shift+J", "move-window-down-or-to-workspace-down"),
-    ("Mod+Shift+K", "move-window-up-or-to-workspace-up"),
-    ("Mod+W", "switch-preset-column-width"),
-    ("Mod+F", "maximize-column"),
-    ("Mod+Shift+F", "fullscreen-window"),
-    ("Mod+C", "center-column"),
-]
 
-# niri's preset-column-widths (base.kdl; Settings → Windows can change them,
-# <state>/overrides/niri.json `layout.preset-column-widths`): a number is a
+# The widths Mod+W steps through (Settings → Windows can change them,
+# <state>/overrides/desktop.json `layout.preset-column-widths`): a number is a
 # proportion of the work area's width, {"fixed": N} N logical pixels.
 DEFAULT_PRESETS: list = [0.33333, 0.5, 0.66667]
 
 
 def presets_of(overrides: dict | None) -> list:
     """The preset widths Mod+W cycles through: the user's (overrides), else
-    base.kdl's. Each a proportion (float) or {"fixed": px}; bad entries are
+    the defaults. Each a proportion (float) or {"fixed": px}; bad entries are
     dropped."""
     layout = overrides.get("layout") if isinstance(overrides, dict) else None
     raw = layout.get("preset-column-widths") if isinstance(layout, dict) else None
@@ -735,15 +725,11 @@ def presets_of(overrides: dict | None) -> list:
     return out or list(DEFAULT_PRESETS)
 
 
-def window_binds() -> list[Bind]:
-    return [Bind(combo=c, action=a, origin="base") for c, a in WINDOW_BINDS]
-
-
 def plasma_keys() -> dict[str, str]:
-    """{normalized niri combo: KWin key} for binds that take another key under
-    Plasma (parity.json `kdeKeys`): ⌘H / ⌘M hide, which niri binds as Super+H /
-    Super+M — under KWin that is Meta+H, the WM key's focus left, so the
-    keyboard layer sends them as Meta+Ctrl+Alt+H / M instead."""
+    """{normalized combo: KWin key} for binds that take another key than their
+    combo's (parity.json `kdeKeys`): ⌘H / ⌘M hide are Super+H / Super+M, which
+    would be Meta+H, the window-manager key's focus left, so the keyboard
+    layer sends them as Meta+Ctrl+Alt+H / M instead."""
     from . import parity
 
     return {_norm(c): k for c, k in parity.kde_keys(parity.load()).items()}
@@ -757,7 +743,7 @@ def build(binds_text: str, overrides: dict | None = None) -> tuple[list[Action],
     for b in binds:
         b.keys = moved.get(_norm(b.combo))
     # After shell-binds, before the user's changes: a moved or disabled key wins.
-    binds = binds + space_binds(binds) + window_binds()
+    binds = binds + space_binds(binds)
     if overrides:
         binds = apply_overrides(binds, overrides)
     actions, skipped = translate(binds)
@@ -948,6 +934,15 @@ def release(bus, record: Path) -> list[dict]:
     return done
 
 
+def overrides_file(state_dir: Path) -> Path:
+    """Where Settings → Keyboard Shortcuts saves (loft-config). Until
+    loft-config first runs, that is still the file from Loft's niri days,
+    which it migrates (crates/loft-config/src/state.rs)."""
+    new = state_dir / "overrides" / "desktop.json"
+    old = new.with_name("niri.json")
+    return old if old.exists() and not new.exists() else new
+
+
 def add_parser(sub, state_dir_of) -> None:
     k = sub.add_parser("kwin", help="Loft's shortcuts in a Plasma session: the KWin script, and the keys it takes (docs/KWIN.md)")
     ksub = k.add_subparsers(dest="kwin_cmd", required=True)
@@ -958,10 +953,10 @@ def add_parser(sub, state_dir_of) -> None:
     s = ksub.add_parser("render", help="write loft-keys.js, actions/, names into a directory")
     s.add_argument("--binds", required=True, help="the rendered shell-binds KDL (IPC command filled in)")
     s.add_argument("--out", required=True)
-    s.add_argument("--overrides", help="loft-niri's overrides (default <state>/overrides/niri.json)")
+    s.add_argument("--overrides", help="loft-config's overrides (default <state>/overrides/desktop.json)")
 
     def _render(ctx, a):
-        ov_path = Path(a.overrides) if a.overrides else Path(state_dir_of(ctx)) / "overrides" / "niri.json"
+        ov_path = Path(a.overrides) if a.overrides else overrides_file(Path(state_dir_of(ctx)))
         overrides = {}
         if ov_path.exists():
             try:

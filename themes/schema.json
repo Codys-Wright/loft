@@ -48,7 +48,7 @@
         },
         "workspaces": {
           "type": "object",
-          "description": "workspace → image: a niri workspace name, or <role>#<idx> (e.g. main#2: the main display's second workspace)",
+          "description": "workspace → image: a workspace name, or <role>#<idx> (e.g. main#2: the main display's second workspace)",
           "additionalProperties": { "type": "string", "minLength": 1 }
         }
       }
@@ -109,7 +109,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "blur": { "type": "boolean", "default": true, "description": "Compositor blur behind glass; false turns niri blur off entirely" },
+            "blur": { "type": "boolean", "default": true, "description": "Compositor blur behind glass; false turns it off" },
             "xray": { "type": "boolean", "default": true, "description": "Blur the wallpaper only (cheap) instead of what is really behind" },
             "tint": { "$ref": "#/$defs/color", "description": "Glass fill color (default: palette.bg)" },
             "opacity": { "$ref": "#/$defs/unit", "description": "Glass fill opacity (default 0.45 dark / 0.5 light)" },
@@ -149,11 +149,11 @@
           }
         },
         "shape": {
-          "description": "Corner radii (px). One radius for every window: niri windows and the shell's own.",
+          "description": "Corner radii (px). One radius for every window: app windows and the shell's own.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "windowRadius": { "type": "number", "minimum": 0, "default": 12, "description": "Every window (niri window rule + the shell's windows). Default: radii.window, else 12" },
+            "windowRadius": { "type": "number", "minimum": 0, "default": 12, "description": "Every window (apps' and the shell's). Default: radii.window, else 12" },
             "panelRadius": { "type": "number", "minimum": 0, "default": 18, "description": "Shell panels, popovers and cards" },
             "controlRadius": { "type": "number", "minimum": 0, "default": 8, "description": "Buttons, fields, list rows" }
           }

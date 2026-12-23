@@ -3,8 +3,7 @@
   kde.colors         a KDE color scheme ("Loft"): the palette for KColorScheme
                      and the app palette (Dolphin's view is KColorScheme::View)
   kvantum.kvconfig   a Kvantum theme ("Loft"): translucent windows (the glass
-  kvantum.svg        niri blurs by rule; under KWin Kvantum asks for KWin's
-                     blur, `blurring`), opaque views,
+  kvantum.svg        asks for KWin's blur, `blurring`), opaque views,
                      rounded selection pills, flat toolbar buttons, the
                      palette's accent; every element Kvantum draws for Dolphin
                      is generated here, so nothing falls back to Kvantum's

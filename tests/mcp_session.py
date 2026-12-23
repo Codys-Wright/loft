@@ -9,9 +9,9 @@ part). Usage, from a checkout:
     python3 tests/mcp_session.py loftmcp -- $(nix build --no-link --print-out-paths .#loft)/bin/loft
     nix run .#dev -- --stop loftmcp
 
-The server runs as `LOFT_SESSION=NAME <loft> --dev mcp`, so every niri / grim /
-quickshell call goes to the session (checked: the server's outputs must be the
-session's, and session.env's NIRI_SOCKET must name it). Screenshots land in
+The server runs as `LOFT_SESSION=NAME <loft> --dev mcp`, so every loft-kwin
+/ quickshell call goes to the session (checked: the server's outputs must be the
+session's, and session.env's runtime dir must name it). Screenshots land in
 /tmp/loft-mcp-NAME-*.png.
 """
 
@@ -32,8 +32,8 @@ def main() -> int:
     loft = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [sys.executable, "-B", str(Path(__file__).resolve().parents[1] / "cli" / "loft")]
     env_file = Path(f"/run/user/{os.getuid()}/loft-dev-{name}/session.env")
     session = dict(line.split("=", 1) for line in env_file.read_text().splitlines() if "=" in line)
-    assert f"loft-dev-{name}" in session["NIRI_SOCKET"], session["NIRI_SOCKET"]
-    env = dict(os.environ, LOFT_SESSION=name, **{k: session[k] for k in ("NIRI_SOCKET", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")})
+    assert f"loft-dev-{name}" in session["XDG_RUNTIME_DIR"], session["XDG_RUNTIME_DIR"]
+    env = dict(os.environ, LOFT_SESSION=name, **{k: session[k] for k in ("WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")})
     env.pop("DISPLAY", None)
 
     p = subprocess.Popen([*loft, "--dev", "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env, text=True)
@@ -70,7 +70,7 @@ def main() -> int:
 
     outs = data(tool("list_outputs"))["outputs"]
     session_outputs = {o["name"] for o in outs}
-    assert session_outputs <= {"winit"} | {f"headless-{i}" for i in range(1, 10)}, f"not the test session's outputs: {session_outputs}"
+    assert session_outputs <= {f"WL-{i}" for i in range(10)}, f"not the test session's outputs: {session_outputs}"
 
     # Two windows to play with.
     for i in (1, 2):
@@ -89,11 +89,9 @@ def main() -> int:
     tool("move_window_to_workspace", {"id": b, "workspace": 2, "focus": False})
     wb = next(w for w in data(tool("list_windows"))["windows"] if w["id"] == b)
     assert wb["workspace"]["idx"] == 2, wb
-    tool("set_window_floating", {"id": a, "floating": True})
-    time.sleep(0.5)
     wa = next(w for w in data(tool("list_windows"))["windows"] if w["id"] == a)
-    assert wa["floating"] and wa.get("rect"), wa
-    tool("set_column_width", {"id": b, "proportion": 0.5})
+    assert wa.get("rect"), wa
+    tool("center_window", {"id": a})
     tool("focus_window", {"id": a})
     tool("toggle_overview", {"state": "open"})
     time.sleep(0.4)
@@ -105,8 +103,8 @@ def main() -> int:
     for label, r in (
         ("output", tool("screenshot_output", {"max_width": 1280})),
         ("output-full", tool("screenshot_output")),
-        ("window-floating", tool("screenshot_window", {"id": a, "max_width": 640})),
-        ("window-tiled", tool("screenshot_window", {"id": b})),
+        ("window", tool("screenshot_window", {"id": a, "max_width": 640})),
+        ("window-other-desktop", tool("screenshot_window", {"id": b})),
     ):
         img = next(c for c in r["content"] if c["type"] == "image")
         png = base64.b64decode(img["data"])
@@ -116,19 +114,18 @@ def main() -> int:
         assert (info["width"], info["height"]) == (w, h), (info, w, h)
         out = Path(f"/tmp/loft-mcp-{name}-{label}.png")
         out.write_bytes(png)
-        print(f"  {label}: {w}x{h} ({len(png)} bytes, {info.get('method', 'grim')}) → {out}")
+        print(f"  {label}: {w}x{h} ({len(png)} bytes, {info.get('method', 'output')}) → {out}")
 
     tool("loft_windows_list")
-    tool("loft_windows_rule", {"app_id": "dev.loftmcp.t1", "fields": {"open-floating": True, "default-column-width": 0.5}})
+    tool("loft_windows_rule", {"app_id": "dev.loftmcp.t1", "fields": {"open-maximized": True, "open-on-desktop": 2}})
     rule = data(tool("loft_windows_rule", {"app_id": "dev.loftmcp.t1"}))
-    assert "open-floating" in rule["output"], rule
-    tool("loft_windows_rule", {"app_id": "dev.loftmcp.t1", "fields": {"open-floating": None, "default-column-width": None}})
+    assert "open-maximized" in rule["output"], rule
+    tool("loft_windows_rule", {"app_id": "dev.loftmcp.t1", "fields": {"open-maximized": None, "open-on-desktop": None}})
     tool("loft_windows_rule", {"app_id": "dev.loftmcp.t1", "fields": {"bogus": 1}}, expect_error=True)
     themes = data(tool("loft_theme_list"))
     print(f"  current theme {themes['current']}, {len(themes['themes'])} themes")
     tool("loft_appearance_get")
-    tool("loft_niri_show")
-    tool("loft_niri_set", {"key": "layout.gaps", "value": "12"})
+    tool("loft_keys_show")
     tool("shell_ipc_list")
     tool("shell_ipc_call", {"target": "theme", "function": "current"})
     tool("shell_ipc_call", {"target": "island", "function": "toggle"})

@@ -765,7 +765,7 @@ def _entry_group(path: Path) -> list[str]:
 def autostart_run(*, once: str | None = None, dry_run: bool = False) -> dict:
     """Start the dock's Open-at-Login entries — for sessions where nothing
     else runs XDG autostart (systemd's xdg-desktop-autostart.target does it
-    when the session starts it). `once`: a key (the niri socket) so a shell
+    when the session starts it). `once`: a key (one per session) so a shell
     reload doesn't start them again."""
     if once:
         rt = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp")
@@ -798,8 +798,8 @@ def autostart_run(*, once: str | None = None, dry_run: bool = False) -> dict:
 
 # Per-window capture protocols a client could use, and what reads a display.
 # Quickshell 0.3's ScreencopyView captures a Toplevel only over
-# hyprland-toplevel-export v2 (by wlr-foreign-toplevel handle): niri-loft
-# offers it (nix/niri/toplevel-export.patch), stock niri doesn't.
+# hyprland-toplevel-export v2 (by wlr-foreign-toplevel handle),
+# which KWin doesn't offer.
 TOPLEVEL_CAPTURE = ("ext_foreign_toplevel_image_capture_source_manager_v1", "hyprland_toplevel_export_manager_v1")
 OUTPUT_CAPTURE = ("zwlr_screencopy_manager_v1", "ext_output_image_capture_source_manager_v1")
 
@@ -844,8 +844,7 @@ def capture_support(globals_: dict[str, int] | None = None) -> dict:
     `toplevel`: one window (Quickshell's ScreencopyView on a Toplevel). Both
     only where ScreencopyView is safe — its buffer code asks
     zwp_linux_dmabuf_v1 for default feedback (v4+) unconditionally, which
-    kills the client on a v3-only compositor (niri on a software renderer
-    offers just v3)."""
+    kills the client on a v3-only compositor (one on a software renderer)."""
     try:
         g = wayland_globals() if globals_ is None else globals_
     except OSError as e:

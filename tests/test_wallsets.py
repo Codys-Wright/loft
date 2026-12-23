@@ -78,15 +78,15 @@ class Roles(unittest.TestCase):
         self.assertEqual(wallsets.best_set(sets, CODY)["name"], "three")
         self.assertIsNone(wallsets.best_set([{"name": "any", "displays": {"*": "/a"}}], CODY))
 
-    def test_layout_from_niri(self):
-        outs = {
-            "DP-4": {"make": "Microstep", "model": "MPG491CX OLED", "serial": None, "logical": {"x": 1440, "y": 0, "width": 5120, "height": 1440}},
-            "HDMI-A-1": {"make": "X", "model": "Y", "serial": "Z", "logical": None},
+    def test_layout_from_kwin(self):
+        state = {
+            "outputs": [{"name": "DP-4", "identity": "Microstep MPG491CX OLED Unknown", "geometry": [1440, 0, 5120, 1440]}],
+            "workspaces": [{"id": 1, "idx": 1, "name": "main", "output": "DP-4"}, {"id": 2, "idx": 2, "name": None, "output": "DP-4"}],
         }
-        wss = [{"id": 1, "idx": 1, "name": "main", "output": "DP-4"}, {"id": 2, "idx": 2, "name": None, "output": "DP-4"}]
-        lay = wallsets.layout_from_niri(outs, wss, "DP-4")
-        self.assertEqual([o["identity"] for o in lay["outputs"]], ["Microstep MPG491CX OLED Unknown"])  # disabled one left out
+        lay = wallsets.layout_from_kwin(state, "DP-4")
+        self.assertEqual(lay["outputs"], [{"name": "DP-4", "identity": "Microstep MPG491CX OLED Unknown", "x": 1440, "y": 0, "width": 5120, "height": 1440}])
         self.assertEqual(lay["workspaces"][1], {"output": "DP-4", "idx": 2, "name": ""})
+        self.assertEqual(lay["main"], "DP-4")
 
 
 class Framing(unittest.TestCase):

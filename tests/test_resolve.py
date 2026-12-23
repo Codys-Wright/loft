@@ -64,32 +64,8 @@ def same_tree(a: Path, b: Path, ignore: tuple = ()) -> list[str]:
 
 
 # What phase B added to every render (docs/THEME-ARCHITECTURE.md §6): the
-# grouped shell tokens, niri's focus ring / border switches, wallpapers.json.
-# The default look keeps today's ring (focus "both", width 2): only the explicit
-# `on` / `width` lines are new in niri.kdl.
+# grouped shell tokens, wallpapers.json.
 # Everything else must stay byte-identical to the frozen v1 renderer.
-NIRI_ADDED = (
-    (
-        '    // shape.focus: "shadow" marks the focused window with its deeper shadow\n'
-        '    // alone (no ring); "ring" and "both" draw the ring, focusRing.width wide.\n'
-    ),
-    "        on\n        width 2\n",  # shape.focus "both" (the default): base.kdl's ring, explicit
-    "    border {\n        off\n",  # shape.border off (the default, as base.kdl)
-    # No focus-ring slab behind Nautilus' glass (the Transparency work).
-    (
-        " niri paints the focus ring / border as a solid\n"
-        "// rectangle behind the window by default; with a transparent window that\n"
-        "// shows through as a colored slab when it's focused, so not behind glass."
-    ),
-    "    draw-border-with-background false\n",
-    (  # Dolphin's glass (unit `qt`)
-        "//\n// Dolphin: Loft's Kvantum theme (qt unit, programs.loft.qt) draws its window\n"
-        "// as the same glass (toolbar, Places, status bar; the file view opaque).\n"
-    ),
-    'window-rule {\n    match app-id="^org\\\\.kde\\\\.dolphin$"\n    background-effect {\n        blur true\n    }\n}\n',
-)
-
-
 GHOSTTY_ADDED = (
     "# Loft reloads this file (SIGUSR2) on every theme or Transparency change:\n"
     '# no "Reloaded the configuration" toast for those (copy toasts stay).\n'
@@ -108,18 +84,12 @@ def without_additions(d: Path, into: Path) -> Path:
     (into / "wallpapers.json").unlink()
     for f in ("kde.colors", "kvantum.kvconfig", "kvantum.svg", "dolphin.qss"):  # unit `qt`
         (into / f).unlink()
-    (into / "niri-loft.kdl").unlink()  # unit `niri`: the title bar's colors
     (into / "kdecoration.ini").unlink()  # unit `kdecoration`: Loft's KWin title bars
     t = json.loads((into / "theme.json").read_text())
     for k in ("motion", "type", "icons", "a11y", "windows", "transparency"):
         t.pop(k)
     t["shape"].pop("focus")
     (into / "theme.json").write_text(json.dumps(t, indent=2) + "\n")
-    kdl = (into / "niri.kdl").read_text()
-    for chunk in NIRI_ADDED:
-        kdl = kdl.replace(chunk, "    border {\n" if chunk.startswith("    border") else "")
-    kdl = kdl.replace("    // shape.border: drawn or not, and how wide.\n", "    // Colors only: whether the border is drawn stays the base/consumer's call.\n")
-    (into / "niri.kdl").write_text(kdl)
     # unit `gtk`: menus like the shell's (GTK 3/4 menus, Chromium's), at the end.
     css = (into / "gtk.css").read_text()
     (into / "gtk.css").write_text(css.split(GTK_MENUS_ADDED)[0])
@@ -611,7 +581,7 @@ class Commands(Env):
         self.assertEqual(rc, 0)
         st = self.state()
         self.assertFalse(st["facets"]["material"]["blur"]["enabled"])
-        self.assertIn("\n    off\n", (self.tmp / "state" / "current" / "niri.kdl").read_text())
+        self.assertIn("background_blur 0", (self.tmp / "state" / "current" / "kitty.conf").read_text())
         loft("theme", "accessibility", "--reduce-transparency", "off")
         loft("material", "reset", "--pin")
         self.assertEqual(self.state()["pinned"], [])

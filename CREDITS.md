@@ -16,7 +16,6 @@ from, what it patches, and what it fetches or follows at runtime.
 
 | Project | How | License |
 |---|---|---|
-| [niri](https://github.com/YaLTeR/niri) | `niri-loft` is niri 26.04 with Loft's patches (`nix/niri/`: per-workspace wallpaper layers, the server-side title bar). | GPL-3.0 |
 | [Quickshell](https://quickshell.org) | The shell runs on it. | LGPL-3.0 |
 | [Qt Multimedia](https://www.qt.io) | `nix/qt/qtmultimedia-nvidia-vaapi.patch` for zero-copy video wallpapers on NVIDIA. | LGPL-3.0 / GPL |
 | [walker](https://github.com/abenz1267/walker) + [elephant](https://github.com/abenz1267/elephant) | The launcher, with Loft's theme and providers. | GPL-3.0 |

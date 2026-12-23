@@ -11,11 +11,11 @@
 Stored in <state>/appearance.json `transparency` (the user layer, never the
 theme files); the theme's material facet is what they scale from
 (render/look.py has the curves). A change re-applies the active theme: only
-the units whose output changed re-render, and only their hooks run (niri
-reloads, with loft-niri re-rendering the window rules; ghostty / kitty get
-their reload signal; the shell re-reads theme.json). The window opacity
-overrides of Settings → Spaces & Windows → Window Rules are loft-niri's (`loft windows glass
---focused F`) and still win over the master dial; the shell's own glass
+the units whose output changed re-render, and only their hooks run
+(ghostty / kitty get their reload signal; the shell re-reads theme.json, and
+loft-kwin the window rules). The window opacity
+overrides of Settings → Spaces & Windows → Window Rules are loft-config's
+(`loft windows glass --focused F`) and still win over the master dial; the shell's own glass
 override is Settings → Appearance → Liquid Glass.
 
 Writes are serialized with a lock, so a burst of calls (a dragged slider)

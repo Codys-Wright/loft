@@ -11,7 +11,6 @@ the same name.
     shell       theme.json (+ wallpaper.*)  colors material shape typography motion icons wallpapers   shell
     manifest    manifest.json          lock wallpapers colors                    —
     wallpapers  wallpapers.json        wallpapers colors                         wallpapers
-    niri        niri.kdl niri-loft.kdl colors material shape motion              niri
     gtk         gtk.css                colors material shape                     gtk
     qt          kde.colors kvantum.kvconfig kvantum.svg  colors material shape     qt
     kitty       kitty.conf             colors material typography                kitty
@@ -34,7 +33,7 @@ from pathlib import Path
 
 from ..facets.model import Catalog
 from ..facets.resolve import Resolved
-from . import compose, gtk, kdecoration, manifest, niri, noctalia, qt, shell, spotify, terminal, walker, wallpapers
+from . import compose, gtk, kdecoration, manifest, noctalia, qt, shell, spotify, terminal, walker, wallpapers
 from .spotify import spicetify_scheme  # noqa: F401  (tests, spotify tooling)
 from .unit import Source, Unit
 
@@ -42,7 +41,6 @@ UNITS: list[Unit] = [
     shell.UNIT,
     manifest.UNIT,
     wallpapers.UNIT,
-    niri.UNIT,
     gtk.UNIT,
     qt.UNIT,
     terminal.KITTY,

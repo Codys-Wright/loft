@@ -1,9 +1,7 @@
 """Loft's idle settings under KDE (docs/KWIN.md §4.20).
 
-Under niri, swayidle does Loft's idle (lock, displays off; programs.loft.idle).
-Under KWin, idle is Plasma's: kscreenlocker (inside KWin) locks, PowerDevil
-turns the displays off and suspends. So while Loft is the shell of a Plasma
-session, Loft's settings (Settings → Lock Screen → When Idle, else
+Idle is Plasma's: kscreenlocker (inside KWin) locks, PowerDevil
+turns the displays off and suspends. So while Loft's shell runs, Loft's settings (Settings → Lock Screen → When Idle, else
 programs.loft.idle, else the defaults below) are written into their config:
 
   ~/.config/kscreenlockerrc
@@ -24,8 +22,7 @@ org.freedesktop.ScreenSaver /ScreenSaver) and PowerDevil reloads its profile
 Record and revert as for the global Qt style (qtglobal.py): <state>/kde-idle.prev
 holds, per key, the user's own value (null = not in the file) and Loft's.
 `revert` gives a key back only while it still holds Loft's value, then
-forgets the record. The shell applies (at start and on every change, under
-KWin only); loft-plasma-shell's ExecStopPost and plasmashell's ExecStartPre
+forgets the record. The shell applies (at start and on every change); loft-plasma-shell's ExecStopPost and plasmashell's ExecStartPre
 revert, so a plain Plasma session gets the user's KDE values back.
 """
 
@@ -44,9 +41,8 @@ RECORD = "kde-idle.prev"
 PROFILES = ("AC", "Battery", "LowBattery")
 FILES = ("kscreenlockerrc", "powerdevilrc")
 
-# Loft's own defaults: what swayidle does under niri with programs.loft.idle's
-# defaults (lock after 5 min, displays off after 10), no idle suspend (swayidle
-# has none), always lock before sleep (its before-sleep), and KDE's grace.
+# Loft's own defaults: programs.loft.idle's (lock after 5 min, displays off
+# after 10), no idle suspend, always lock before sleep, and KDE's grace.
 DEFAULTS = {"lockAfter": 300, "screenOffAfter": 600, "suspendAfter": 0, "lockOnResume": True, "lockGrace": 5}
 # KDE's own defaults (kscreenlockersettings.kcfg; PowerDevil 6's
 # powerdevilsettingsdefaults.cpp for AC on a desktop that can suspend), for
