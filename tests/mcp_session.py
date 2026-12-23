@@ -2,7 +2,7 @@
 """Drive `loft mcp` against a loft-dev test session, over stdio like an agent.
 
 Not a unit test (needs a running session; tests/test_mcp.py is the session-free
-part). Usage, from a checkout:
+part). Needs `foot` on PATH. Usage, from a checkout:
 
     nohup nix run .#dev -- --session loftmcp "$PWD" > /tmp/loftmcp.log 2>&1 &
     until [ -f "$XDG_RUNTIME_DIR/loft-dev-loftmcp/session.env" ]; do sleep 0.2; done; sleep 3
@@ -72,6 +72,15 @@ def main() -> int:
     session_outputs = {o["name"] for o in outs}
     assert session_outputs <= {f"WL-{i}" for i in range(10)}, f"not the test session's outputs: {session_outputs}"
 
+    # A fresh session has one desktop; the moves below need a second.
+    if not any(w["idx"] == 2 for w in data(tool("list_workspaces"))["workspaces"]):
+        subprocess.run(
+            ["busctl", f"--address={session['DBUS_SESSION_BUS_ADDRESS']}", "call", "org.kde.KWin", "/VirtualDesktopManager",
+             "org.kde.KWin.VirtualDesktopManager", "createDesktop", "us", "1", "Two"],
+            check=True,
+        )
+        time.sleep(1)
+
     # Two windows to play with.
     for i in (1, 2):
         tool("launch", {"command": ["foot", "--app-id", f"dev.loftmcp.t{i}", "--title", f"loftmcp {i}"]})
@@ -120,6 +129,17 @@ def main() -> int:
     tool("loft_windows_rule", {"app_id": "dev.loftmcp.t1", "fields": {"open-maximized": True, "open-on-desktop": 2}})
     rule = data(tool("loft_windows_rule", {"app_id": "dev.loftmcp.t1"}))
     assert "open-maximized" in rule["output"], rule
+    time.sleep(1)  # loft-kwin watches the file
+    before = {w["id"] for w in data(tool("list_windows"))["windows"]}
+    tool("launch", {"command": ["foot", "--app-id", "dev.loftmcp.t1", "--title", "ruled"]})
+    ruled = None
+    for _ in range(25):
+        time.sleep(0.2)
+        ruled = next((w for w in data(tool("list_windows"))["windows"] if w["id"] not in before), None)
+        if ruled and ruled["workspace"]["idx"] == 2:
+            break
+    assert ruled and ruled["workspace"]["idx"] == 2, ruled
+    tool("close_window", {"id": ruled["id"]})
     tool("loft_windows_rule", {"app_id": "dev.loftmcp.t1", "fields": {"open-maximized": None, "open-on-desktop": None}})
     tool("loft_windows_rule", {"app_id": "dev.loftmcp.t1", "fields": {"bogus": 1}}, expect_error=True)
     themes = data(tool("loft_theme_list"))
