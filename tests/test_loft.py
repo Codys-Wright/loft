@@ -75,6 +75,10 @@ class Color(unittest.TestCase):
 class Render(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
+        # Rendering applies the user's appearance.json: not the developer's own.
+        state = unittest.mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(self.tmp / "state")})
+        state.start()
+        self.addCleanup(state.stop)
 
     def tearDown(self):
         shutil.rmtree(self.tmp)

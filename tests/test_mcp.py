@@ -451,7 +451,7 @@ class KeysTools(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp(prefix="loft-mcp-keys-"))
         self.addCleanup(shutil.rmtree, tmp)
         self.state = tmp / "state"
-        env = {"LOFT_STATE_DIR": str(self.state), "LOFT_KEYMAP_SEED": str(tmp / "seed.json")}
+        env = {"LOFT_STATE_DIR": str(self.state), "LOFT_KEYMAP_SEED": str(tmp / "seed.json"), "XDG_CURRENT_DESKTOP": "niri"}
         old = {k: os.environ.get(k) for k in env}
         os.environ.update(env)
         self.addCleanup(lambda: [os.environ.pop(k) if v is None else os.environ.__setitem__(k, v) for k, v in old.items()])

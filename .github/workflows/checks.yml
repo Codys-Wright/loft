@@ -1,3 +1,7 @@
+# Pull requests get the fast subset (job `fast`: Python unit tests, clippy,
+# the node tests) on GitHub's runners: the repo is public, so a PR's code is
+# untrusted and must never reach the self-hosted runner.
+#
 # `nix flake check` on every push to main, and by hand (Actions → Checks →
 # Run workflow, or `gh workflow run checks.yml --ref <branch>`); not on pull
 # requests (too slow for every PR). nix/checks.nix is the whole gate. It
@@ -21,6 +25,7 @@
 name: Checks
 
 on:
+  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
@@ -33,13 +38,64 @@ on:
 permissions:
   contents: read
 
+# A PR's new push replaces its old run. On main every commit has its own group:
+# one group for the branch keeps a single pending run and cancels the others
+# when a stack merges.
 concurrency:
-  group: checks-${{ github.ref }}
-  cancel-in-progress: false
+  group: checks-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  fast:
+    name: fast checks
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install test dependencies
+        run: |
+          pip install jsonschema
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Python unit tests
+        env:
+          PYTHONPATH: cli
+          LOFT_THEME_INDEX: none
+        run: python3 -m unittest discover -s tests
+
+      # The same arguments as nix/checks.nix.
+      - name: Node tests
+        if: always()
+        run: |
+          set -x
+          node tests/urlclean.test.js src/services/urlclean.js
+          node tests/spicetify-live.test.js spicetify/loft-live.js
+          node tests/phone.test.js src/services/phone.js tests/fixtures/tether/session.jsonl
+          node tests/wallsets.test.js src/services/wallsets.js tests/fixtures/wallsets/layouts.json
+          node tests/appicons.test.js src/services/appicons.js
+          node tests/wsicons.test.js src/services/wsicons.js
+          node tests/settingsnav.test.js src/settings/settingsnav.js src/settings/SettingsApp.qml src launcher
+          node tests/wswallpapers.test.js src/services/wswallpapers.js
+          node tests/island-paging.test.js src/island/paging.js src/island/Island.qml
+
+      - name: Clippy
+        if: always()
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          cargo +stable clippy --locked --workspace --all-targets -- -D warnings
+
   flake-check:
     name: nix flake check
+    if: github.event_name != 'pull_request'
     runs-on: ${{ inputs.hosted && 'ubuntu-latest' || fromJSON('["self-hosted", "loft"]') }}
     timeout-minutes: ${{ inputs.hosted && 120 || 60 }}
     steps:

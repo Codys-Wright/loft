@@ -41,7 +41,7 @@ def loft(*argv: str) -> tuple[int, str, str]:
 def wrapper(pkg: Path, target: str) -> str:
     """A nixpkgs makeWrapper script like Spotify's bin/spotify."""
     return (
-        "#! /bin/sh -e\n"
+        f"#! {shutil.which('bash')} -e\n"
         f"LD_LIBRARY_PATH='{pkg}/lib/spotify'${{LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}}\n"
         "export LD_LIBRARY_PATH\n"
         f"export XDG_DATA_DIRS='{pkg}/share'${{XDG_DATA_DIRS:+:$XDG_DATA_DIRS}}\n"
