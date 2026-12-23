@@ -1,12 +1,12 @@
 """Unit `qt`: Qt / KDE apps (Dolphin first) in the Golden Gate look.
 
-  kde.colors         a KDE color scheme ("Loft"): the palette for KColorScheme
+  kde.colors         a KDE color scheme ("Loft"): the colors for KColorScheme
                      and the app palette (Dolphin's view is KColorScheme::View)
   kvantum.kvconfig   a Kvantum theme ("Loft"): translucent windows (the glass
   kvantum.svg        niri blurs by rule; under KWin Kvantum asks for KWin's
                      blur, `blurring`), opaque views,
                      rounded selection pills, flat toolbar buttons, the
-                     palette's accent; every element Kvantum draws for Dolphin
+                     theme's accent; every element Kvantum draws for Dolphin
                      is generated here, so nothing falls back to Kvantum's
                      built-in (Enlightenment-grey) default theme
   dolphin.qss        a Qt style sheet the dolphin launcher passes with
@@ -89,15 +89,19 @@ def roles(i: dict) -> dict[str, str]:
         "control": n["control"],
         "glass": glass(wa),
         "glass_inactive": glass(min(1.0, wa + 0.04)),
-        # Controls are a thin veil over the glass, not a block of color.
-        "button": c.with_alpha("#ffffff", 0.12 if dark else 0.82),
-        "button_hover": c.with_alpha("#ffffff", 0.17 if dark else 0.96),
-        "button_press": c.with_alpha("#ffffff", 0.23) if dark else c.with_alpha("#000000", 0.09),
+        # Controls are a thin veil over the glass, not a block of color; on
+        # dark glass at most 0.16, or their text drops under look.READABLE
+        # over a white wallpaper with the slider at clear.
+        "button": c.with_alpha("#ffffff", 0.1 if dark else 0.82),
+        "button_hover": c.with_alpha("#ffffff", 0.14 if dark else 0.96),
+        "button_press": c.with_alpha("#ffffff", 0.16) if dark else c.with_alpha("#000000", 0.09),
         "button_disabled": c.with_alpha("#ffffff", 0.05 if dark else 0.35),
         "hover": c.with_alpha(ink, 0.07 if dark else 0.05),
         "press": c.with_alpha(ink, 0.13 if dark else 0.09),
         "hairline": n["hairline"],
         "separator": n["separator"],
+        # Controls' own outline: fainter than a menu's, they sit on glass.
+        "edge": c.with_alpha(ink, c.parse(n["hairline"])[3] * (0.5 if dark else 0.75)),
         "field": c.with_alpha("#000000", 0.24) if dark else c.with_alpha("#ffffff", 0.9),
         "focus": c.with_alpha(p["accent"], 0.8),
         # Selected rows: solid, as in Finder; grey when the window is behind.
@@ -155,7 +159,7 @@ def corner(part: str, f: float, r: float, inset: float = 0, width: float | None 
     (`off` more on the outer sides: a menu's shadow). From `inset` inside the
     edge to the part's inner corner, or a band `width` thick.
 
-    r may exceed f, up to about 1.4 f: a part can't be larger than the frame,
+    r may exceed f a little (up to about 1.2 f: more looks chamfered): a part can't be larger than the frame,
     and a menu's frame is its rows' padding. The curve then meets the edges at
     f but passes where the circle of radius r does on the diagonal, close to
     the continuous corners macOS draws."""
@@ -259,11 +263,11 @@ class Svg:
 # Kvantum's menus. Their margin is one number, frame + menu_shadow_depth: the
 # shadow outside, the rows' padding inside. The corner pieces are that size
 # too, so the corner has to fit in the padding, and Qt menus are a little less
-# tight (8 px, not look.MENU's 5) and less round (11, not 13) than the shell's.
+# tight (9 px, not look.MENU's 5) and less round (10.5, not 13) than the shell's.
 MENU_SHADOW = 18
-MENU_PAD = 8
-MENU_RADIUS = 11
-MENU_ROW = 5  # a row's frame; its corner is look.MENU-like, 7
+MENU_PAD = 9
+MENU_RADIUS = 10.5
+MENU_ROW = 6  # a row's frame = its corner
 
 
 def _menu_shadow(s: Svg, el: str, r: dict) -> None:
@@ -348,15 +352,16 @@ def svg(i: dict) -> str:
     s.rect("window-normal-inactive", 10, 10, r["glass_inactive"])
 
     # Push buttons, combo boxes: a soft raised pill with a hairline.
-    s.framed("button-normal", f, r["button"], r["hairline"])
-    s.framed("button-focused", f, r["button_hover"], r["hairline"])
-    s.framed("button-pressed", f, r["button_press"], r["hairline"])
-    s.framed("button-toggled", f, r["button_press"], r["hairline"])
-    s.framed("button-disabled", f, r["button_disabled"], c.with_alpha(r["hairline"], c.parse(r["hairline"])[3] * 0.5))
-    # The default button (Open, Save): an accent ring drawn over its state.
+    s.framed("button-normal", f, r["button"], r["edge"])
+    s.framed("button-focused", f, r["button_hover"], r["edge"])
+    s.framed("button-pressed", f, r["button_press"], r["edge"])
+    s.framed("button-toggled", f, r["button_press"], r["edge"])
+    s.framed("button-disabled", f, r["button_disabled"], None)
+    # The default button (Open, Save): an accent tint and ring drawn over its
+    # state (Kvantum has no text color for it, so not macOS's solid accent).
     # Kvantum also puts an indicator in its corner; without one here that is
     # the built-in theme's grey triangle.
-    s.framed("button-default", f, None, r["focus"], 1.5)
+    s.framed("button-default", f, c.with_alpha(r["accent"], 0.24), r["focus"])
     s.shape("button-default-indicator", 2, 2, "")
 
     # Toolbar / flat tool buttons: invisible until hovered, then a pill.
@@ -367,9 +372,9 @@ def svg(i: dict) -> str:
     s.framed("tbutton-disabled", f, None)
 
     # Text fields (location bar, search, rename): a recessed field.
-    s.framed("lineedit-normal", f, r["field"], r["hairline"])
+    s.framed("lineedit-normal", f, r["field"], r["edge"])
     s.framed("lineedit-focused", f, r["field"], r["focus"], 2)
-    s.framed("lineedit-disabled", f, r["button_disabled"], c.with_alpha(r["hairline"], c.parse(r["hairline"])[3] * 0.5))
+    s.framed("lineedit-disabled", f, r["button_disabled"], None)
 
     # Items in views (files, Places rows): rounded selection pills.
     s.framed("itemview-focused", f, r["hover"])
@@ -384,7 +389,7 @@ def svg(i: dict) -> str:
     # 1 px separator line.
     s.framed("menu-normal", MENU_PAD, r["menu_fill"], r["menu_border"], r=MENU_RADIUS)
     for st in ("focused", "pressed", "toggled"):
-        s.framed(f"menuitem-{st}", MENU_ROW, r["menu_hover"], r=MENU_ROW * 1.4)
+        s.framed(f"menuitem-{st}", MENU_ROW, r["menu_hover"])
     # A separator row: Kvantum stretches `<MenuItem indicator>-separator` over
     # the whole row (menu_separator_height), so the line sits in the middle.
     sh = look.MENU["separator_height"]
@@ -400,17 +405,17 @@ def svg(i: dict) -> str:
     # Tabs: a segmented look, the current tab a raised pill.
     s.framed("tab-normal", f, None)
     s.framed("tab-focused", f, r["hover"])
-    s.framed("tab-toggled", f, r["button_hover"], r["hairline"])
+    s.framed("tab-toggled", f, r["button_hover"], r["edge"])
     s.framed("tabframe-normal", f, None, r["hairline"])
 
     # Frames, group boxes, details-view header.
     s.framed("common-normal", f, None, r["hairline"])
-    s.framed("group-normal", f, c.with_alpha(r["text"], 0.03), r["hairline"])
+    s.framed("group-normal", f, c.with_alpha(r["text"], 0.05))
     s.framed("header-normal", 2, None)
     s.framed("header-focused", 2, r["hover"])
     s.framed("header-pressed", 2, r["press"])
     s.framed("header-toggled", 2, None)
-    s.rect("header-separator", 1, 10, r["hairline"])
+    s.rect("header-separator", 1, 10, c.with_alpha(r["text"], 0.08))
     s.rect("splitter-normal", 1, 10, r["hairline"])
     s.rect("splitter-focused", 1, 10, c.with_alpha(r["accent"], 0.6))
     s.shape("splitter-grip-normal", 2, 2, "")
@@ -419,7 +424,7 @@ def svg(i: dict) -> str:
     s.shape("sizegrip-normal", 2, 2, "")
 
     # Scroll bars: thin pills, no groove, no arrows (transient in the kvconfig).
-    sf = 3
+    sf = 4
     s.framed("scrollbarslider-normal", sf, r["scroll"])
     s.framed("scrollbarslider-focused", sf, r["scroll_hover"])
     s.framed("scrollbarslider-pressed", sf, r["scroll_hover"])

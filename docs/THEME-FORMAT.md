@@ -105,7 +105,7 @@ that is what the shell reads.
 | `ansi` | 16 × `#rrggbb` | derived | Terminal colors; derived from the palette when absent |
 | `glass.blur` | bool | `true` | Compositor blur. `false` turns niri blur **off** entirely and makes terminals opaque |
 | `glass.xray` | bool | `true` | Blur only the wallpaper (cheap). `false` = real blur of what is behind |
-| `glass.tint` | `#rrggbb` | `palette.bg` | Glass fill color |
+| `glass.tint` | `#rrggbb` | `palette.bg` | Accepted, but colors no surface: glass is neutral ([DESIGN-GOLDEN-GATE.md](DESIGN-GOLDEN-GATE.md)) |
 | `glass.opacity` | 0..1 | 0.45 dark / 0.5 light | Glass fill opacity: the default of the Liquid Glass slider (Settings → Appearance; 0 ultraclear … 1 fully tinted) |
 | `glass.border`, `glass.borderOpacity` | `#rrggbb`, 0..1 | `#ffffff`, 0.14 dark / 0.6 light | Glass hairline |
 | `glass.radius` | px | 14 | Shell surface corner radius |

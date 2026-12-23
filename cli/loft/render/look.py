@@ -200,11 +200,11 @@ def surfaces(colors: dict, material: dict, tr: dict | None = None, a11y: dict | 
         "menuAlpha": 1.0 if solid else round(alpha, 3),
         "separator": c.with_alpha(ink, 0.4 if more else 0.13 if d else 0.11),
         # One hairline, light on dark glass and dark on light glass.
-        "hairline": c.with_alpha(ink, 0.6 if more else 0.16 if d else 0.13),
+        "hairline": c.with_alpha(ink, 0.6 if more else 0.15 if d else 0.13),
         # Depth, glass only: a darker rim inside the hairline, a bright line
         # and a soft sheen at the top.
         "rim": c.with_alpha("#000000", 0 if solid else edge * (0.5 if d else 0.17)),
-        "specular": c.with_alpha("#ffffff", 0 if solid else min(1.0, spec * (0.4 if d else 1.2))),
+        "specular": c.with_alpha("#ffffff", 0 if solid else min(1.0, spec * (0.2 if d else 1.2))),
         "sheen": c.with_alpha("#ffffff", 0 if solid else spec * (0.09 if d else 0.4)),
         # Soft ambient first, then the contact shadow.
         "shadows": [

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://loft.dev/schema/theme-2.json",
+  "kind": "theme",
+  "id": "liquid-glass",
+  "name": "Liquid Glass",
+  "author": "Loft",
+  "description": "Neutral: clear graphite or white glass, one blue accent",
+  "tags": [
+    "glass",
+    "neutral"
+  ],
+  "collection": "builtin",
+  "facets": {
+    "colors": "colors:graphite",
+    "material": "material:liquid-glass",
+    "motion": "motion:loft",
+    "shape": "shape:loft",
+    "typography": "typography:loft",
+    "icons": "icons:system",
+    "lock": "lock:loft",
+    "launcher": "launcher:spotlight"
+  },
+  "base": {
+    "id": "dark",
+    "name": "Dark",
+    "description": "Graphite glass"
+  },
+  "variants": [
+    {
+      "id": "light",
+      "name": "Light",
+      "description": "White glass",
+      "facets": {
+        "colors": "colors:paper"
+      }
+    }
+  ],
+  "appearance": {
+    "dark": "dark",
+    "light": "light"
+  }
+}

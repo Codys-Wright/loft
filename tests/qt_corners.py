@@ -9,6 +9,8 @@ it isn't one of the unittest files).
            for (Kvantum scales that box onto the widget)
   pixels   buttons in every state, combo boxes, fields and group boxes: along
            each edge, between the corners, every pixel is the same
+  menu     the same edges, round corners, no gap between the corner parts
+           and the panel
 """
 
 from __future__ import annotations
@@ -29,7 +31,7 @@ os.environ["XDG_CONFIG_HOME"] = str(home)
 
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtSvg import QSvgRenderer  # noqa: E402
-from PySide6.QtWidgets import QApplication, QComboBox, QGroupBox, QLineEdit, QPushButton, QWidget  # noqa: E402
+from PySide6.QtWidgets import QApplication, QComboBox, QGroupBox, QLineEdit, QMenu, QPushButton, QWidget  # noqa: E402
 
 app = QApplication(sys.argv[:1])
 if "Kvantum" not in app.style().metaObject().className():
@@ -118,9 +120,36 @@ for name, w in widgets.items():
         if worst > 3 and not (name == "combo box" and edge == "right edge"):
             fails.append(f"{name}: {edge} is broken (differs by {worst})")
 
+menu = QMenu(window)
+for text in ("New Window", "Open", "Duplicate"):
+    menu.addAction(text)
+menu.popup(window.mapToGlobal(window.rect().topLeft()))
+app.processEvents()
+# Offscreen there is no compositing: Kvantum draws the round panel (menu-normal)
+# on an opaque window, without the shadow parts (those: `bounds`, test_qt.py).
+widgets_shot, shot = shot, menu.grab().toImage()
+W, H = shot.width(), shot.height()
+f = round(12 * dpr)  # past the corner part (render/qt.py MENU_PAD, MENU_RADIUS)
+depth = range(round(7 * dpr))
+for edge, lines in {
+    "top edge": [[(x, y) for x in range(f, W - f)] for y in depth],
+    "bottom edge": [[(x, H - 1 - y) for x in range(f, W - f)] for y in depth],
+    "left edge": [[(x, y) for y in range(f, H - f)] for x in depth],
+    "right edge": [[(W - 1 - x, y) for y in range(f, H - f)] for x in depth],
+}.items():
+    worst = max(line(pts) for pts in lines)
+    if worst > 3:
+        fails.append(f"menu: {edge} is broken (differs by {worst})")
+panel = (W // 2, round(5 * dpr))
+if line([(0, 0), (W // 2, 0)]) < 8 and line([(0, 0), panel]) < 8:
+    fails.append("menu: the corners are square")
+k = round(6 * dpr)
+if line([(k, k), panel]) > 12:
+    fails.append("menu: a gap inside the corner")
+
 if out := os.environ.get("CORNERS_OUT"):
-    shot.save(out)
-print(f"{theme.name} at {dpr:g}: {n} elements, {len(widgets)} widgets, {len(fails)} problems")
+    widgets_shot.save(out)
+print(f"{theme.name} at {dpr:g}: {n} elements, {len(widgets)} widgets and a menu, {len(fails)} problems")
 for f in fails:
     print("  " + f)
 sys.exit(1 if fails else 0)

@@ -53,8 +53,8 @@ class Curves(unittest.TestCase):
         self.assertEqual(look.windows(MATERIAL, clear)["opacity"], {"focused": 0.55, "unfocused": 0.4})
         self.assertEqual(look.terminal_opacity(MATERIAL, clear), 0.3)
         self.assertEqual(look.terminal_opacity(MATERIAL, {"level": 1.0, "terminals": 0.6}), 0.6)
-        self.assertEqual(look.gtk_glass_alpha(MATERIAL, True, clear), 0.3)
-        self.assertEqual(look.gtk_glass_alpha(MATERIAL, True, {"level": 0.0}), 1.0)
+        self.assertEqual(look.gtk_glass_alpha(MATERIAL, True, clear), 0.8)  # the legible floor
+        self.assertEqual(look.gtk_glass_alpha(MATERIAL, True, {"level": 0.0}), 0.97)
         self.assertEqual(look.windows(MATERIAL)["opacity"], {"focused": 0.9, "unfocused": 0.8})
 
     def test_blur(self):

@@ -102,6 +102,19 @@ window.fullscreen decoration {
   border-radius: 0;
 }
 
+/* GTK 3 paints the window node below the header bar, so its top corners must be
+ * square or they leave a notch there. `:focused` marks a GTK 3 rule: GTK 4
+ * doesn't know the name and drops the whole rule. */
+window.csd:not(.popup):not(.maximized):not(.fullscreen):focused,
+window.csd:not(.popup):not(.maximized):not(.fullscreen):not(:focused) {
+  border-radius: 0 0 12px 12px;
+}
+/* The window behind a GTK 3 menu: nothing outside the menu's own corners. */
+window.popup.background,
+window.popup.background:backdrop {
+  background-color: transparent;
+}
+
 /* GTK 4 / libadwaita: the round part is the button's image. */
 windowcontrols {
   border-spacing: 4px;
@@ -540,7 +553,7 @@ window .sidebar-pane.end:dir(ltr):not(.loft-a):not(.loft-b):not(.loft-c):not(.lo
   color: @sidebar_fg_color;
 }
 .sidebar-pane .navigation-sidebar:not(.view) > row:selected:hover {
-  background-color: alpha(@sidebar_fg_color, 0.17);
+  background-color: alpha(@sidebar_fg_color, 0.16);
 }
 .sidebar-pane .navigation-sidebar > row image {
   color: @accent_color;
@@ -677,6 +690,57 @@ button:not(.flat):not(.suggested-action):not(.destructive-action):not(.titlebutt
 windowcontrols > button:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e):not(.loft-f):not(.loft-g):not(.loft-h) {
   background-color: transparent;
 }
+button:not(.suggested-action):not(.destructive-action):not(.titlebutton):not(:checked):not(.link):not(:disabled):not(.loft-a) {
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+/* GTK 3 (its widgets take their text from the base theme, which may be the
+ * other polarity): text, fields, header bar and check labels. */
+window.background,
+.titlebar,
+headerbar {
+  color: #f2f2f2;
+}
+headerbar:not(.selection-mode) {
+  background-image: none;
+}
+window.background button:not(.flat):not(.suggested-action):not(.destructive-action):not(.titlebutton):not(:checked):not(.link):not(:disabled):not(.loft-a),
+window.background checkbutton:not(:disabled),
+window.background radiobutton:not(:disabled) {
+  color: #f2f2f2;
+}
+button:checked:not(.flat) {
+  background-image: none;
+  text-shadow: none;
+}
+.path-bar button:checked:not(.flat):not(.loft-a) {
+  background-color: rgba(255, 255, 255, 0.21);
+  color: #f2f2f2;
+}
+button.suggested-action:not(.flat),
+button.default:not(.flat):not(:disabled) {
+  border-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  text-shadow: none;
+}
+check:checked,
+check:indeterminate,
+radio:checked,
+radio:indeterminate {
+  border-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+entry:not(.flat) {
+  border-color: transparent;
+  background-image: none;
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #f2f2f2;
+}
+entry:disabled {
+  color: #7f7f7f;
+}
 scrollbar,
 scrollbar > range > trough,
 scrollbar > contents > trough {
@@ -710,8 +774,8 @@ scrollbar slider:active {
 
 /* GTK 3: GtkMenu (context menus, menu bar menus, combo box lists). */
 menu,
-.menu,
-.context-menu,
+.menu:not(popover),
+.context-menu:not(popover),
 .background.csd > menu,
 .background.popup > menu {
   margin: 0;
@@ -720,7 +784,7 @@ menu,
   border-radius: 13px;
   background-color: #2b2b2b;
   color: #f2f2f2;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.161), inset 0 2px rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.149), inset 0 2px rgba(255, 255, 255, 0.102);
 }
 .csd.popup decoration,
 .popup decoration {
@@ -774,18 +838,34 @@ menu > arrow {
   color: #c6c6c6;
 }
 
-/* GTK 4 / libadwaita (and GTK 3 popover menus): GtkPopoverMenu. */
-popover.menu > contents,
-popover.menu.background > contents:not(.loft-a) {
-  padding: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.161);
+/* Popovers. GTK 4 draws the panel on `contents`; the popover node is only a
+ * transparent frame around it. GTK 3 draws it on the node itself (`:focused`:
+ * GTK 4 drops the second rule, as above). */
+popover.background,
+popover.background:backdrop {
+  background-color: transparent;
+}
+popover.background:focused,
+popover.background:not(:focused) {
+  border: 1px solid rgba(255, 255, 255, 0.149);
   border-radius: 13px;
   background-color: #2b2b2b;
   color: #f2f2f2;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.341), 0 1px 5px rgba(0, 0, 0, 0.22), inset 0 1px rgba(255, 255, 255, 0.2);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.341);
+}
+
+/* GTK 4 / libadwaita: GtkPopoverMenu. */
+popover.menu > contents,
+popover.menu.background > contents:not(.loft-a) {
+  padding: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.149);
+  border-radius: 13px;
+  background-color: #2b2b2b;
+  color: #f2f2f2;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.341), 0 1px 5px rgba(0, 0, 0, 0.22), inset 0 1px rgba(255, 255, 255, 0.102);
 }
 popover.menu > arrow:not(.loft-a) {
-  border-color: rgba(255, 255, 255, 0.161);
+  border-color: rgba(255, 255, 255, 0.149);
   background-color: #2b2b2b;
 }
 popover.menu modelbutton:not(.loft-a) {

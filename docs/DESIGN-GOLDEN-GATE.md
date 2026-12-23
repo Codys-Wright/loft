@@ -56,7 +56,17 @@ palette stays in terminals, wallpapers and editors. `cli/loft/render/look.py`
 
 **Legibility.** `floor` is the clearest the tint may be with both text and secondary
 text at 4.5:1 over pure black *and* pure white. Blur only averages the backdrop, so
-that covers every wallpaper, with blur or without. No dial goes below it.
+that covers every wallpaper, with blur or without. No dial goes below it, and the
+veils controls add on top stay thin enough for their text too (`tests/test_glass.py`
+tries every dial position over both).
+
+**What native toolkits can't do.** Refraction is the shell's only. Qt (Kvantum) blurs
+its menus through KWin, but its corner has to fit the frame that also pads the rows, so
+Qt menus are 10.5 px round with a 9 px inset instead of 13 and 5, and their shadow has no
+downward offset. GTK, Chromium and Electron can't ask for blur: their menus are opaque.
+
+**Built in.** `liquid-glass` (dark) and `liquid-glass@light` pair this material with
+neutral palettes and one blue accent. Every other theme gets the same material.
 
 ## How it is built (foundation)
 
@@ -99,7 +109,7 @@ that covers every wallpaper, with blur or without. No dial goes below it.
   `IconBadge.qml` (`Theme.badgeColor(name)`: Apple system colors),
   `TrafficLights.qml`. Settings and System Monitor use the chrome; the
   Scratchpad keeps its tab bar and gets the lights, radius and dimming.
-- **GTK / libadwaita** — `templates/render/gtk.css`: accent and palette, the
+- **GTK / libadwaita** — `templates/render/gtk.css`: neutral surfaces, the accent, the
   window radius, traffic-light window buttons (glyphs on hover, grey in
   backdrop or when the compositor can't act on them).
   `programs.loft.gtk` (default on) imports it from `~/.config/gtk-{3,4}.0/gtk.css`
@@ -124,9 +134,9 @@ that covers every wallpaper, with blur or without. No dial goes below it.
   the desktop unblurred in every app niri doesn't blur. A new glass app needs
   its window class in gtk.css and its app id in niri.kdl, together.
 - **Dolphin (Qt) glass** — `programs.loft.qt`: the `qt` unit renders a Kvantum
-  theme and a KDE color scheme from the palette; Kvantum paints the window as
+  theme and a KDE color scheme, neutral with the theme's accent; Kvantum paints the window as
   the same glass tint (toolbar, Places panel and status bar sit on it), the
-  file view stays opaque, selections are accent-tint pills. niri.kdl blurs
+  file view stays opaque, selections are accent pills. niri.kdl blurs
   `org.kde.dolphin`. Unlike Nautilus the toolbar spans the window (Dolphin's
   layout), and there are no traffic lights: Qt apps draw no window buttons on
   niri. Assigned to Dolphin only (Kvantum `[Applications]`, dolphinrc keys),
@@ -139,7 +149,7 @@ that covers every wallpaper, with blur or without. No dial goes below it.
   path bar) imported under the theme's gtk.css. The `gtk` hook links
   `<state>/gtk-base.css` to the one matching the theme's polarity. MacTahoe
   hardcodes its own greys and blue (#2E7CF7) instead of libadwaita's named
-  colors, so gtk.css repeats those selectors with the palette: opaque windows
+  colors, so gtk.css repeats those selectors with the neutral material: opaque windows
   (MacTahoe's blur build makes every `.background` 75% translucent, which
   niri doesn't blur), headerbars, views, opaque popovers / menus / dialogs
   (`gtk_raised`: surface in dark themes, near-white in light ones), and the

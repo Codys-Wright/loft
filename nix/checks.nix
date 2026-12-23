@@ -25,7 +25,7 @@
 #   kvantum-corners  the golden Kvantum themes drawn by Qt and Kvantum offscreen
 #                   (tests/qt_corners.py) at scale 1, 1.25, 1.5 and 2: every SVG part's
 #                   box is its frame size, and no gaps beside the corners of buttons (all
-#                   states), combo boxes, fields and group boxes
+#                   states), combo boxes, fields, group boxes and menus
 #   niri-config     base.kdl + each rendered niri.kdl, and base.kdl + shell-binds (the
 #                   macOS parity binds, PLAN §5), pass `niri validate`, including
 #                   one with motion (speed, niri animations, minimal) and shape (gaps,
@@ -105,6 +105,10 @@
           # binds niri already has.
           ../niri/shell-binds.kdl.in
           ../niri/base.kdl
+          # tests/test_glass.py: the shell's glass curve against the renderer's;
+          # tests/test_mcp.py: its IPC handlers; tests/test_kwinkeys.py.
+          ../src
+          ../launcher/loft-launcher.sh
         ];
       };
       check =
