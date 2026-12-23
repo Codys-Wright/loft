@@ -164,7 +164,7 @@ keys() {
 }
 # app NAME                  open a terminal with app id NAME and wait for its focus
 app() {
-  "$input_bin" --session "$session" spawn "$(PATH="$shell_path" command -v foot)" --app-id="$1" --title="$1" sleep 600
+  "$input_bin" --session "$session" spawn "$foot" --app-id="$1" --title="$1" sleep 600
   wait_until 15 active "$1"
 }
 # active CLASS              that window has the focus
