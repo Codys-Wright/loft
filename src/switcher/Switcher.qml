@@ -51,15 +51,19 @@ PanelWindow {
     WlrLayershell.namespace: "loft:switcher"
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Ignore
-    implicitWidth: Math.max(240, row.implicitWidth + 40)
-    implicitHeight: cellH + 74
+    // Room for the glass's shadow; clicks there go past the switcher.
+    readonly property int room: 48
+    implicitWidth: Math.max(240, row.implicitWidth + 40) + 2 * room
+    implicitHeight: cellH + 74 + 2 * room
+    mask: Region {
+        item: panel
+    }
     color: "transparent"
 
     BackgroundEffect.blurRegion: blur
-    Region {
+    GlassBlur {
         id: blur
-        item: Theme.blur && open && panel.opacity > 0 ? panel : null
-        radius: panel.radius
+        glass: Theme.menuBlur && root.open && panel.opacity > 0 ? panel : null
     }
 
     function stamp(w) {
@@ -206,8 +210,9 @@ PanelWindow {
     GlassSurface {
         id: panel
         anchors.fill: parent
+        anchors.margins: root.room
         radius: 30
-        strength: 1.6
+        menu: true
         opacity: 0
 
         focus: root.open
@@ -259,10 +264,8 @@ PanelWindow {
 
                         Layout.preferredWidth: root.cellW
                         Layout.preferredHeight: root.cellH
-                        radius: root.thumbs ? 18 : 22
-                        color: current ? Theme.withAlpha(Theme.text, 0.18) : "transparent"
-                        border.width: current ? 1 : 0
-                        border.color: Theme.glassBorder
+                        radius: root.thumbs ? 14 : 18
+                        color: current ? Theme.withAlpha(Theme.menuText, 0.16) : "transparent"
 
                         // The app's latest window, captured while the switcher is open
                         // (from the first press, so it's there when the panel shows).
@@ -298,15 +301,15 @@ PanelWindow {
                             width: 20
                             height: 20
                             radius: 10
-                            color: Theme.accent
+                            color: Theme.menuSelection
 
                             Text {
                                 anchors.centerIn: parent
                                 text: cell.modelData.windows.length
-                                color: Theme.bg
+                                color: Theme.menuOnSelection
                                 font.family: Theme.fontUi
                                 font.pixelSize: 11
-                                font.weight: Font.Bold
+                                font.weight: Font.DemiBold
                             }
                         }
 
@@ -325,10 +328,10 @@ PanelWindow {
 
             Text {
                 Layout.alignment: Qt.AlignHCenter
-                Layout.maximumWidth: root.implicitWidth - 60
+                Layout.maximumWidth: root.implicitWidth - 2 * root.room - 60
                 readonly property var app: root.apps[root.selected]
                 text: app ? `${Apps.name(app.appId)}  —  ${app.windows[0].title ?? ""}` : ""
-                color: Theme.text
+                color: Theme.menuText
                 font.family: Theme.fontUi
                 font.pixelSize: 14
                 font.weight: Font.Medium

@@ -34,10 +34,9 @@ PanelWindow {
     // Blur only while the HUD is fully there: a Region doesn't follow
     // opacity or scale (GlassSurface.qml).
     BackgroundEffect.blurRegion: blur
-    Region {
+    GlassBlur {
         id: blur
-        item: Theme.blur && root.open && !fade.running ? panel : null
-        radius: panel.radius
+        glass: Theme.menuBlur && root.open && !fade.running ? panel : null
     }
 
     property string query: ""
@@ -112,8 +111,9 @@ PanelWindow {
         height: Math.min(header.implicitHeight + list.contentHeight + footer.implicitHeight + 64, parent.height - 160)
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.round(parent.height * 0.38 - height / 2)
-        radius: Theme.panelRadius + 8
-        strength: 1.6
+        // Concentric: the rows' 12, 14 px in.
+        radius: 26
+        menu: true
 
         opacity: root.open ? 1 : 0
         scale: root.open ? 1 : 0.96
@@ -151,14 +151,15 @@ PanelWindow {
                 Icon {
                     text: "󰕰"
                     size: 20
-                    color: Theme.accent
+                    color: Theme.menuSecondary
                 }
 
                 TextInput {
                     id: search
                     Layout.fillWidth: true
-                    color: Theme.text
-                    selectionColor: Theme.withAlpha(Theme.accent, 0.5)
+                    color: Theme.menuText
+                    selectionColor: Theme.menuSelection
+                    selectedTextColor: Theme.menuOnSelection
                     font.family: Theme.fontUi
                     font.pixelSize: 20
                     clip: true
@@ -171,7 +172,7 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: search.text === ""
                         text: "Switch to a space"
-                        color: Theme.withAlpha(Theme.subtext, 0.7)
+                        color: Theme.menuSecondary
                         font: search.font
                     }
 
@@ -199,7 +200,7 @@ PanelWindow {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 1
-                color: Theme.glassBorder
+                color: Theme.menuSeparator
             }
 
             Item {
@@ -211,7 +212,7 @@ PanelWindow {
                     anchors.centerIn: parent
                     visible: root.rows.length === 0
                     text: Spaces.spaces.length === 0 ? "No spaces" : "No matches"
-                    color: Theme.subtext
+                    color: Theme.menuSecondary
                     font.family: Theme.fontUi
                     font.pixelSize: 13
                 }
@@ -237,7 +238,7 @@ PanelWindow {
                         width: ListView.view.width
                         height: 54
                         radius: 12
-                        color: selected ? Theme.withAlpha(Theme.accent, 0.28) : mouse.containsMouse ? Theme.withAlpha(Theme.text, 0.07) : "transparent"
+                        color: selected ? Theme.menuSelection : mouse.containsMouse ? Theme.withAlpha(Theme.menuText, 0.07) : "transparent"
 
                         MouseArea {
                             id: mouse
@@ -272,7 +273,7 @@ PanelWindow {
 
                                     Text {
                                         text: item.modelData.name
-                                        color: Theme.text
+                                        color: item.selected ? Theme.menuOnSelection : Theme.menuText
                                         font.family: Theme.fontUi
                                         font.pixelSize: 14
                                         font.weight: Font.DemiBold
@@ -286,7 +287,7 @@ PanelWindow {
                                         Layout.preferredWidth: 6
                                         Layout.preferredHeight: 6
                                         radius: 3
-                                        color: Theme.accent
+                                        color: item.selected ? Theme.menuOnSelection : Theme.menuSelection
                                     }
 
                                     Item {
@@ -297,7 +298,7 @@ PanelWindow {
                                 Text {
                                     Layout.fillWidth: true
                                     text: root.summary(item.modelData) + (item.windows > 0 ? `  —  ${item.windows} window${item.windows === 1 ? "" : "s"}` : "")
-                                    color: Theme.subtext
+                                    color: item.selected ? Theme.menuOnSelection : Theme.menuSecondary
                                     font.family: Theme.fontUi
                                     font.pixelSize: 11
                                     elide: Text.ElideRight
@@ -310,15 +311,13 @@ PanelWindow {
                                 Layout.preferredWidth: Math.max(30, key.implicitWidth + 14)
                                 Layout.preferredHeight: 22
                                 radius: 6
-                                color: Theme.withAlpha(Theme.text, item.selected ? 0.16 : 0.08)
-                                border.width: 1
-                                border.color: Theme.glassBorder
+                                color: item.selected ? Theme.withAlpha(Theme.menuOnSelection, 0.16) : Theme.withAlpha(Theme.menuText, 0.08)
 
                                 Text {
                                     id: key
                                     anchors.centerIn: parent
                                     text: `⌘${item.modelData.position}`
-                                    color: Theme.subtext
+                                    color: item.selected ? Theme.menuOnSelection : Theme.menuSecondary
                                     font.family: Theme.fontUi
                                     font.pixelSize: 12
                                     font.weight: Font.Medium
@@ -335,7 +334,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 Layout.leftMargin: 6
                 text: Spaces.byActivity ? "↵ switch   ↑↓ choose   ⌃← → desktops inside it" : "↵ switch   ↑↓ choose   ⌃⌘← → previous / next space"
-                color: Theme.subtext
+                color: Theme.menuSecondary
                 font.family: Theme.fontUi
                 font.pixelSize: 11
                 elide: Text.ElideRight
