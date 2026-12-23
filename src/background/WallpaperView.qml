@@ -118,20 +118,20 @@ Item {
     }
 
     // Once the incoming image shows, the outgoing one lets go of its pixels
-    // (and its video).
+    // (and its video). A binding, not an event: `ready` doesn't change when
+    // the new source is "" (the gradient, a base surface stepping aside), and
+    // an outgoing image can still be decoding when it is replaced. Both used
+    // to stay decoded, unseen, until the next change.
+    readonly property Layer outgoing: flip ? b : a
     Timer {
         id: release
         interval: 450
+        running: root.ready && root.outgoing.source.toString() !== "" && root.outgoing.opacity === 0
         onTriggered: {
-            const old = root.flip ? b : a;
-            if (old.status === Image.Ready && old.opacity === 0) {
-                old.source = "";
-                old.video = "";
-            }
+            root.outgoing.source = "";
+            root.outgoing.video = "";
         }
     }
-    onReadyChanged: if (ready)
-        release.restart()
 
     // A plan arriving later (framing, a paired video), a focus override or a
     // new decode scale re-fits what is showing.

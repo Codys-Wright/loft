@@ -73,6 +73,8 @@ Item {
                 visible: root.imageSource !== ""
                 source: root.imageSource
                 fillMode: Image.PreserveAspectCrop
+                // The box in device pixels: apps send whole screenshots.
+                sourceSize: Qt.size(Math.ceil(iconBox.Layout.preferredWidth * Screen.devicePixelRatio), Math.ceil(iconBox.Layout.preferredHeight * Screen.devicePixelRatio))
                 // Not theme icons: AppIcon.qml (Qt's icon loader isn't thread-safe).
                 asynchronous: !String(source).startsWith("image://icon/")
             }
