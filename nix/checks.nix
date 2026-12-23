@@ -70,6 +70,9 @@
 #                   and both axes
 #   app-icons       app icon candidates (src/services/appicons.js): names deduplicated,
 #                   each themed lookup once (misses too), order-independent entry signature
+#   icon-threads    TemplateIcon (tray icons) loads theme icons on the GUI thread only, and
+#                   still tells badges from symbolic icons: the real component, offscreen,
+#                   with an image provider that records each request's thread
 #   launcher-bangs  Spotlight's bangs provider in a real elephant; building loft-elephant for it
 #                   also runs the calculator + commands providers' Go tests (units, time
 #                   zones, scoring, script metadata/arguments)
@@ -217,6 +220,24 @@
           node ${../tests/appicons.test.js} ${../src/services/appicons.js}
           touch $out
         '';
+
+        icon-threads =
+          check "icon-threads"
+            [
+              pkgs.stdenv.cc
+              pkgs.pkg-config
+              pkgs.qt6.qtbase
+              pkgs.qt6.qtdeclarative
+            ]
+            ''
+              g++ -std=c++20 -O1 -fPIC ${../tests/icon-threads}/main.cpp -o icon-threads \
+                $(pkg-config --cflags --libs Qt6Quick Qt6Test)
+              export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
+              export QT_PLUGIN_PATH=${pkgs.qt6.qtbase}/${pkgs.qt6.qtbase.qtPluginPrefix}
+              export QML_IMPORT_PATH=${../tests/icon-threads}:${pkgs.qt6.qtdeclarative}/${pkgs.qt6.qtbase.qtQmlPrefix}
+              ./icon-threads ${../src/components/TemplateIcon.qml}
+              touch $out
+            '';
 
         workspace-icons = check "workspace-icons" [ pkgs.nodejs-slim ] ''
           node ${../tests/wsicons.test.js} ${../src/services/wsicons.js}

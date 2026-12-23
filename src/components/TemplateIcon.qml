@@ -67,16 +67,32 @@ Item {
         coverage = 0;
         if (source === "")
             return;
-        // Already in the canvas cache (another icon, a reload): no
-        // imageLoaded signal comes, so paint right away.
+        still.source = source;
+        if (still.status !== Image.Ready)
+            return;
+        // Served from the pixmap cache `still` just filled: ready at once,
+        // with no imageLoaded signal, so paint right away.
+        if (!probe.isImageLoaded(source))
+            probe.loadImage(source);
         if (probe.isImageLoaded(source)) {
             probe.loaded = source;
             probe.requestPaint();
-        } else
-            probe.loadImage(source);
+        }
     }
     onSourceChanged: analyze()
     Component.onCompleted: analyze()
+
+    // Loads the icon for the canvas on the GUI thread. Canvas.loadImage always
+    // goes to the pixmap reader thread, and Qt's icon loader isn't thread-safe
+    // (AppIcon.qml): racing the IconImage above for the same theme icon
+    // corrupted the heap and crashed the shell when tray items came and went.
+    // No sourceSize: it must be the very request the canvas makes, so that one
+    // is a cache hit.
+    Image {
+        id: still
+        visible: false
+        asynchronous: false
+    }
 
     Canvas {
         id: probe
