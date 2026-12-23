@@ -265,15 +265,24 @@
             ];
         });
 
-        # nvidia-vaapi-driver + nix/qt/nvidia-vaapi-driver-no-hang.patch, for
-        # the shell only (qtMultimediaEnv): a decoder torn down with frames
-        # still queued (a wallpaper player stopping) left them "resolving"
-        # forever, and exporting one on the GUI thread (vaExportSurfaceHandle
-        # → waitSurfaceResolved) froze the whole shell. The resolve thread now
-        # releases its queue on exit, and the wait gives up after 1 s.
+        # nvidia-vaapi-driver + nix/qt/nvidia-vaapi-driver-*.patch, for the
+        # shell only (qtMultimediaEnv):
+        #  - no-hang: a decoder torn down with frames still queued (a
+        #    wallpaper player stopping) left them "resolving" forever, and
+        #    exporting one on the GUI thread (vaExportSurfaceHandle →
+        #    waitSurfaceResolved) froze the whole shell. The resolve thread
+        #    now releases its queue on exit, and the wait gives up after 1 s.
+        #  - get-image: with VRAM full a surface gets no backing image; its
+        #    export fails, Qt falls back to copying the frame (vaGetImage),
+        #    and nvGetImage read through the NULL backing image: the shell
+        #    segfaulted (THEBATTLESHIP 2026-11-28, a game holding 8.6 GB).
+        #    It now returns an error and the frame is dropped.
         nvidia-vaapi-driver-loft = pkgs.nvidia-vaapi-driver.overrideAttrs (old: {
           pname = "nvidia-vaapi-driver-loft";
-          patches = (old.patches or [ ]) ++ [ ./qt/nvidia-vaapi-driver-no-hang.patch ];
+          patches = (old.patches or [ ]) ++ [
+            ./qt/nvidia-vaapi-driver-no-hang.patch
+            ./qt/nvidia-vaapi-driver-get-image.patch
+          ];
         });
 
         # …+ nix/niri/title-bar.patch: a KWin-style server-side title bar (traffic
