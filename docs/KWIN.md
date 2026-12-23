@@ -1419,6 +1419,12 @@ toggling the wheel: it never stayed open. The signals on `/component/kwin`
    `quickshell ipc`. `Compositor.shortcutRecent(id, 1500)` (pressed in the last 1.5 s, or
    still down) tells the shell it is the same keypress, and `quit key`/`keyAt` drop
    it.
+   ⌘Tab takes the same path (`SwitcherIpc.twin`), and its release comes from the kernel:
+   `Released` fires for Tab, not ⌘, and the surface misses a ⌘ let go before KWin gives it
+   the keyboard. `crates/loft-kwin/src/held.rs` polls the modifiers (`EVIOCGKEY`, needs the
+   `input` group) from the press to the release and prints `{"Modifiers": {"held": …}}`.
+   In loft-dev sessions, whose keys are virtual, it reads the key codes in the file
+   `LOFT_DEV_HELD_KEYS` names instead; without one, the surface's own key events decide.
 4. **Quit guard**: `QuitGuard.shortcut(state)`. pressed = the bind's press (protected app:
    the pill; other apps: close the window once); repeated = keeps a hold going, never a
    second close; released before the hold completes = cancel at once (instead of after

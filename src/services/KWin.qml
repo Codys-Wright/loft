@@ -80,6 +80,7 @@ Singleton {
     // repeated (held) or released: id without `loft-` and a `-N` twin suffix
     // ("quit", "quit-2"), state "pressed" | "repeated" | "released".
     signal shortcutKey(string id, string state)
+    signal modifiersHeld(bool held)
     // id → Date.now() of its last press, and whether it is still held.
     property var shortcutPressedAt: ({})
     property var shortcutDown: ({})
@@ -205,6 +206,8 @@ Singleton {
             if (st === "pressed" || st === "released")
                 shortcutDown[id] = st === "pressed";
             shortcutKey(id, st);
+        } else if (msg.Modifiers) {
+            modifiersHeld(msg.Modifiers.held === true);
         } else if (msg.Error) {
             console.warn(`KWin: ${msg.Error}`);
         }

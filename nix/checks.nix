@@ -214,6 +214,11 @@
           touch $out
         '';
 
+        switcher = check "switcher" [ pkgs.nodejs-slim ] ''
+          node ${../tests/switcher.test.js} ${../src/switcher/switching.js}
+          touch $out
+        '';
+
         island-paging = check "island-paging" [ pkgs.nodejs-slim ] ''
           node ${../tests/island-paging.test.js} ${../src/island/paging.js} ${../src/island/Island.qml}
           touch $out

@@ -55,6 +55,9 @@ pub(crate) async fn watch(conn: Connection, emit: fn(&Value)) {
         let Ok((component, action, _ts)) = msg.body().deserialize::<(String, String, i64)>() else { continue };
         if let Some(v) = event(member.as_str(), &component, &action) {
             emit(&v);
+            if member.as_str() == "globalShortcutPressed" && action.starts_with("loft-switcher-") {
+                crate::held::watch(emit);
+            }
         }
     }
 }

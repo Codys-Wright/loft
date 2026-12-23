@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import qs.components
 import qs.services
+import "switching.js" as Switching
 
 // ⌘Tab app switcher (javiiervm's AltTabOverlay, on niri). niri binds
 // ⌘Tab / ⌘⇧Tab to `switcher next|prev` (niri/shell-binds.kdl.in); the first
@@ -26,15 +27,17 @@ PanelWindow {
     required property ShellScreen modelData
     screen: modelData
 
-    property bool open: false
+    // switching.js decides when it opens, commits and closes.
+    property var st: Switching.closed()
+    readonly property bool open: st.open
     // The panel appears once ⌘ has been held this long (niri's open-delay-ms).
     readonly property int showDelay: 120
-    property int selected: 0
+    readonly property int selected: st.index
     // One entry per app, most recently focused first: { appId, windows[] }.
     // In the windows mode, one entry per window of the focused app.
     property var apps: []
     // The windows mode (App Exposé): stays open until a pick or Escape.
-    property bool windowsMode: false
+    readonly property bool windowsMode: st.windows
 
     readonly property bool onThisScreen: (Compositor.focusedWorkspace?.output ?? modelData.name) === modelData.name
 
@@ -80,7 +83,7 @@ PanelWindow {
         if (!onThisScreen)
             return;
         if (open) {
-            open = false;
+            apply(Switching.closed());
             return;
         }
         const appId = Compositor.focusedWindow?.app_id;
@@ -90,40 +93,41 @@ PanelWindow {
                     appId: appId,
                     windows: [w]
                 }));
-        selected = 0;
-        windowsMode = true;
-        open = true;
+        apply(Switching.windows(st, apps.length));
         showTimer.stop();
         panel.opacity = 1;
     }
 
-    function step(delta) {
+    // Take the new state; a commit focuses the selected app's latest window.
+    function apply(next) {
+        const target = next.commit ? apps[next.index]?.windows[0].id : undefined;
+        st = next;
+        if (target !== undefined)
+            Compositor.focusWindow(target);
+    }
+
+    function step(delta, byKey) {
         if (!onThisScreen)
             return;
         if (!open) {
             apps = snapshot();
-            if (apps.length === 0)
-                return;
-            // Like macOS: the first press selects the previous app.
-            selected = apps.length > 1 ? (delta > 0 ? 1 : apps.length - 1) : 0;
-            open = true;
-            showTimer.restart();
+            pointerOrigin = null;
+            apply(Switching.step(st, delta, apps.length, byKey));
+            if (open)
+                showTimer.restart();
             return;
         }
-        selected = (selected + delta + apps.length) % apps.length;
+        apply(Switching.step(st, delta, apps.length, byKey));
         // Stepping again means ⌘ is held: show the panel now.
         showTimer.stop();
         panel.opacity = 1;
     }
 
     function commit() {
-        if (open && apps[selected])
-            Compositor.focusWindow(apps[selected].windows[0].id);
-        open = false;
+        apply(Switching.commit(st));
     }
 
     onOpenChanged: if (!open) {
-        windowsMode = false;
         showTimer.stop();
         panel.opacity = 0;
     }
@@ -134,18 +138,63 @@ PanelWindow {
         onTriggered: panel.opacity = 1
     }
 
+    // The pointer the panel appears under isn't a choice: hover selects only
+    // once the pointer has moved. A move without a modifier also means that
+    // the release was lost.
+    property var pointerOrigin: null
+    property real steppedAt: 0
+    readonly property int holdModifiers: Qt.MetaModifier | Qt.AltModifier | Qt.ControlModifier | Qt.GroupSwitchModifier
+
+    function hovered(area, mouse, index) {
+        const p = area.mapToItem(null, mouse.x, mouse.y);
+        if (pointerOrigin === null)
+            pointerOrigin = p;
+        if (Math.abs(p.x - pointerOrigin.x) + Math.abs(p.y - pointerOrigin.y) <= 3)
+            return;
+        const next = Switching.evidence(st, (mouse.modifiers & holdModifiers) !== 0);
+        apply(next.open ? Switching.select(next, index) : next);
+    }
+
+    // KWin: the press, its repeats and the release straight from loft-kwin.
+    // The shortcut's own command (a systemd unit, then `quickshell ipc`)
+    // comes later, even after the release: SwitcherIpc drops it.
+    Connections {
+        target: Compositor
+        enabled: Compositor.capabilities.shortcutKeys === true
+        function onShortcutKey(id, state) {
+            if (state === "released" || (id !== "switcher-next" && id !== "switcher-prev"))
+                return;
+            // A held Tab repeats 25 times a second: too fast to stop on an app.
+            const now = Date.now();
+            if (state === "repeated" && (!root.open || now - root.steppedAt < 150))
+                return;
+            root.steppedAt = now;
+            root.step(id === "switcher-next" ? 1 : -1, true);
+        }
+        function onModifiersHeld(held) {
+            root.apply(Switching.modifiers(root.st, held));
+        }
+    }
+    Connections {
+        target: KWin
+        function onAvailableChanged() {
+            if (!KWin.available)
+                root.apply(Switching.untrack(root.st));
+        }
+    }
+
     // IPC (SwitcherIpc, one handler for all screens).
     Connections {
         target: SwitcherIpc
         function onCommand(cmd) {
             if (cmd === "next")
-                root.step(1);
+                root.step(1, false);
             else if (cmd === "prev")
-                root.step(-1);
+                root.step(-1, false);
             else if (cmd === "commit")
                 root.commit();
             else if (cmd === "cancel")
-                root.open = false;
+                root.apply(Switching.closed());
             else if (cmd === "windows")
                 root.showWindows();
         }
@@ -159,23 +208,32 @@ PanelWindow {
         opacity: 0
 
         focus: root.open
+        readonly property bool hasKeyboard: Window.active
+        // Later: closing here hides the window, which changes hasKeyboard
+        // again while it is still being evaluated (a binding loop).
+        onHasKeyboardChanged: if (!hasKeyboard && root.open)
+            Qt.callLater(lostKeyboard)
+        function lostKeyboard() {
+            if (!hasKeyboard && root.open)
+                root.apply(Switching.focusLost(root.st));
+        }
         Keys.onReleased: event => {
             // ⌘ let go → commit. ⌘ is Super, the Level3 key (AltGr /
             // Mode_switch) with lv3:lwin_switch, or Alt when niri is nested.
             // Not in the windows mode: ⌃↓ arrives with a Mod that xremap
             // lets go of at once.
-            if (!root.windowsMode && [Qt.Key_Alt, Qt.Key_AltGr, Qt.Key_Mode_switch, Qt.Key_Super_L, Qt.Key_Super_R, Qt.Key_Meta].includes(event.key))
-                root.commit();
+            if ([Qt.Key_Alt, Qt.Key_AltGr, Qt.Key_Mode_switch, Qt.Key_Super_L, Qt.Key_Super_R, Qt.Key_Meta, Qt.Key_Control].includes(event.key))
+                root.apply(Switching.keyReleased(root.st));
         }
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Escape)
-                root.open = false;
+                root.apply(Switching.closed());
             else if (event.key === Qt.Key_Return)
                 root.commit();
             else if (event.key === Qt.Key_Right || event.key === Qt.Key_Tab)
-                root.step(1);
+                root.step(1, false);
             else if (event.key === Qt.Key_Left || event.key === Qt.Key_Backtab)
-                root.step(-1);
+                root.step(-1, false);
         }
 
         ColumnLayout {
@@ -252,8 +310,11 @@ PanelWindow {
                         MouseArea {
                             anchors.fill: parent
                             hoverEnabled: true
-                            onEntered: root.selected = cell.index
-                            onClicked: root.commit()
+                            onPositionChanged: mouse => root.hovered(this, mouse, cell.index)
+                            onClicked: {
+                                root.apply(Switching.select(root.st, cell.index));
+                                root.commit();
+                            }
                         }
                     }
                 }

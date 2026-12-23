@@ -43,6 +43,8 @@
 //!   running one answers, and only the owner of the name unloads on exit.
 //! - stdout `{"Shortcut": {"name": "loft-…", "state": "pressed"|"repeated"|
 //!   "released"}}`: Loft's global shortcuts held and let go (src/keys.rs).
+//! - stdout `{"Modifiers": {"held": bool}}`: after ⌘Tab, whether a modifier
+//!   is still down on the real keyboard (src/held.rs).
 //! - Where windows open (src/placement.rs, docs/KWIN.md §4.17): Loft's
 //!   window rules go to the script (`setWindowRules`, with the Activities'
 //!   names from the same report as `{"Activities"}`); `loft-kwin expect
@@ -61,6 +63,7 @@
 mod activities;
 mod displays;
 mod heal;
+mod held;
 mod idle;
 mod input;
 mod keys;
