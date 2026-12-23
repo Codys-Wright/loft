@@ -41,9 +41,10 @@ public:
     {
         return m_buttonsHovered;
     }
+    // The theme's look, with the opaque bar over an opaque window.
     const Look &look() const
     {
-        return Config::self()->look();
+        return m_look;
     }
     bool maximized() const;
     // Loft's window menu at `anchor` (decoration-local), or KWin's when the
@@ -57,6 +58,7 @@ protected:
     void mousePressEvent(QMouseEvent *event) override;
 
 private:
+    void updateLook();
     void updateLayout();
     void updateBlur(bool again = false);
     void updateShadow();
@@ -66,6 +68,8 @@ private:
 
     KDecoration3::DecorationButtonGroup *m_buttons = nullptr;
     bool m_buttonsHovered = false;
+    Look m_look;
+    bool m_glassClient = false;
     QSizeF m_blurredSize; // what updateBlur(true) last ran for
     QElapsedTimer m_lastPress; // double-click on the bar → zoom
     QPointF m_lastPressPos;

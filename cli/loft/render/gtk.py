@@ -18,6 +18,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .. import color as c
+from ..openwin import session
 from . import look
 from .unit import Source, Unit, template
 
@@ -30,7 +31,9 @@ def inputs(src: Source) -> dict:
         "name": src.res.name,
         "colors": colors,
         "surfaces": look.surfaces(colors, m, tr, a11y),
-        "sidebarAlpha": look.window_alpha(m, look.dark(colors), tr, a11y),
+        # Files' glass (Nautilus) needs a blur behind it, which only niri gives
+        # it (a window rule); KWin has no such rule, so there it is opaque.
+        "sidebarAlpha": 1.0 if session() == "kwin" else look.window_alpha(m, look.dark(colors), tr, a11y),
         "specular": m["glass"]["specular"],
         "windowRadius": src.facet("shape")["radius"]["window"],
     }
@@ -83,7 +86,7 @@ def variables(i: dict) -> dict[str, str]:
             # the blur niri draws behind the window; opaque without blur. The
             # alpha (look.gtk_glass_alpha) is dense enough that sidebar text
             # reads over any wallpaper at the theme's level, then the dial's.
-            "gtk_sidebar_glass": c.rgba(n["tint"], alpha) if alpha < 1 else n["raised"],
+            "gtk_sidebar_glass": c.rgba(n["tint"], alpha) if alpha < 1 else n["window"],
             "gtk_pane": look.css(n["pane"]),
             "pane_margin": str(look.SIDEBAR["margin"]),
             "pane_radius": str(look.SIDEBAR["radius"]),

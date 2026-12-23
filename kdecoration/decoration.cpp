@@ -9,6 +9,7 @@
 
 #include <KPluginFactory>
 
+#include <QFile>
 #include <QGuiApplication>
 #include <QHash>
 #include <QHoverEvent>
@@ -166,6 +167,16 @@ bool Decoration::init()
     auto *w = window();
     setOpaque(false);
 
+    // KWin blurs behind the bar only if the window's own content is
+    // translucent, and doesn't tell a decoration whether it is. Our parent is
+    // KWin's Window, though, and its `pid` says what draws the content. No
+    // answer: opaque, which is always readable.
+    if (const int pid = parent() ? parent()->property("pid").toInt() : 0; pid > 0) {
+        QFile maps(QStringLiteral("/proc/%1/maps").arg(pid));
+        m_glassClient = maps.open(QIODevice::ReadOnly) && glassClient(maps.readAll());
+    }
+    updateLook();
+
     m_buttons = new KDecoration3::DecorationButtonGroup(this);
     for (auto type : {DecorationButtonType::Close, DecorationButtonType::Minimize, DecorationButtonType::Maximize}) {
         m_buttons->addButton(new Button(type, this, m_buttons));
@@ -176,7 +187,10 @@ bool Decoration::init()
         updateShadow();
         update();
     };
-    connect(Config::self(), &Config::changed, this, relayout);
+    connect(Config::self(), &Config::changed, this, [this, relayout] {
+        updateLook();
+        relayout();
+    });
     connect(settings().get(), &KDecoration3::DecorationSettings::fontChanged, this, relayout);
     connect(settings().get(), &KDecoration3::DecorationSettings::reconfigured, this, relayout);
     connect(w, &KDecoration3::DecoratedWindow::widthChanged, this, relayout);
@@ -196,6 +210,13 @@ bool Decoration::init()
     updateLayout();
     updateShadow();
     return true;
+}
+
+void Decoration::updateLook()
+{
+    const Look &theme = Config::self()->look();
+    const bool glass = m_glassClient && !theme.listsOpaque(window()->windowClass());
+    m_look = glass || !theme.glass() ? theme : theme.solid();
 }
 
 void Decoration::updateLayout()

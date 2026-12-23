@@ -49,6 +49,7 @@ class Env(unittest.TestCase):
                 "LOFT_STATE_DIR": str(self.tmp / "state"),
                 "LOFT_LIBRARY": str(self.tmp / "lib"),
                 "LOFT_THEME_INDEX": "none",
+                "LOFT_COMPOSITOR": "niri",  # gtk.css depends on it
                 "LOFT_THEME_PATH": f"{V1}:{ROOT / 'themes'}",
                 "LOFT_HOOKS": "all",  # recorded below, never run
             }

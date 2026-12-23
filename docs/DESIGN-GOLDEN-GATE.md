@@ -66,6 +66,10 @@ tries every dial position over both).
 passes it on as the `glass` dial (`loft appearance glass`, `Transparency.qml`), and
 Kvantum, GTK and the KWin title bar are rendered with the same `glass_alpha()`.
 
+**No blur, no glass.** A surface nothing blurs behind is opaque, in the same neutral
+color: the KWin title bar of a window with opaque content (Electron, QML apps;
+docs/KWIN.md §4.4) and Files' window under KWin.
+
 **Native windows.** The title bar is the window's own glass, traffic lights at the left.
 Buttons are capsules, fields 10 px round, lists rounded panes with inset, rounded
 selected rows, column headers quiet. Sidebars float in the window as their own pane
@@ -137,7 +141,8 @@ neutral palettes and one blue accent. Every other theme gets the same material.
   a tint of the theme's glass, the `.sidebar-pane` a veil on it
   (`gtk_sidebar_glass`, `gtk_pane`, dense enough to read over any wallpaper; opaque when the
   theme turns blur off) and the file view opaque; a niri window rule
-  (`templates/render/niri.kdl`, `org.gnome.Nautilus`) blurs behind it. Narrow
+  (`templates/render/niri.kdl`, `org.gnome.Nautilus`) blurs behind it. KWin has no such rule, so there the window
+  is opaque. Narrow
   windows (collapsed split view) go opaque. Selected files are an accent tint,
   grey in the background, like Finder's; traffic lights sit in the sidebar.
   Glass is per app on purpose: GTK CSS can't match an app id and libadwaita

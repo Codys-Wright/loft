@@ -26,6 +26,19 @@ from . import look
 from .unit import Source, Unit, template
 
 
+# KDE's QML (Kirigami) apps: they load Kvantum for their controls, but their
+# window is opaque. Window classes (Wayland app ids). A missing one shows an
+# unblurred, still readable bar; add it here.
+OPAQUE_WINDOWS = tuple(
+    f"org.kde.{a}"
+    for a in (
+        "alligator angelfish arianna audiotube discover elisa filelight francis haruna isoimagewriter itinerary kalk "
+        "kasts kclock koko kontrast krecorder kweather merkuro.calendar merkuro.contact merkuro.mail neochat "
+        "plasma-systemmonitor plasmatube spectacle tokodon"
+    ).split()
+)
+
+
 def inputs(src: Source) -> dict:
     m, tr, a11y = src.facet("material"), src.res.transparency, src.res.accessibility
     colors = {k: src.facet("colors")[k] for k in ("polarity", "palette")}
@@ -50,6 +63,8 @@ def variables(i: dict) -> dict[str, str]:
         "appearance": "dark" if dark else "light",
         "bar": fill[0],
         "bar_inactive": fill[1],
+        "bar_opaque": n["window"],
+        "opaque_windows": ",".join(OPAQUE_WINDOWS),
         "text": n["text"],
         "text_inactive": n["secondary"],
         "edge_top": top,

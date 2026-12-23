@@ -579,7 +579,8 @@ filechooser paned.horizontal > separator {
 
 /* ── Golden Gate glass sidebar: Nautilus (Files) and its file chooser ──────
  * The window is a tint of the theme's glass over the blur niri draws behind it
- * (the window rule in niri.kdl, by app id), the sidebar a lighter pane floating
+ * (the window rule in niri.kdl, by app id; opaque under KWin, which has none),
+ * the sidebar a lighter pane floating
  * in it, and the file view opaque. GTK CSS can't match an app id and libadwaita gives
  * windows no per-app class, so glass is opt-in per window class here plus the
  * same app in niri.kdl. The file chooser GTK apps get through the portal

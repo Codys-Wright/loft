@@ -88,6 +88,7 @@ class Cli(unittest.TestCase):
                 "LOFT_STATE_DIR": str(self.tmp / "state"),
                 "LOFT_LIBRARY": "none",
                 "LOFT_THEME_INDEX": "none",
+                "LOFT_COMPOSITOR": "niri",  # gtk.css depends on it
                 "LOFT_THEME_PATH": str(ROOT / "themes"),
                 "LOFT_HOOKS": "all",
             }
@@ -150,6 +151,18 @@ class Cli(unittest.TestCase):
         self.assertNotEqual(defines()["fill"], clear["fill"])
         loft("theme", "accessibility", "--reduce-transparency", "on")
         self.assertRegex(defines()["fill"], r"^#[0-9a-f]{6}$")
+
+    def test_files_is_opaque_where_nothing_blurs_it(self):
+        def window():
+            css = self.current("gtk.css")
+            return re.search(r"window\.nautilus-file-chooser\.background:backdrop \{\s*background-color: ([^;]+);", css).group(1)
+
+        self.assertTrue(window().startswith("rgba("), window())
+        with mock.patch.dict(os.environ, {"LOFT_COMPOSITOR": "kwin"}):
+            loft("theme", "refresh")
+            self.assertRegex(window(), r"^#[0-9a-f]{6}$")
+        loft("theme", "refresh")  # back in niri
+        self.assertTrue(window().startswith("rgba("), window())
 
     def test_blur_clear_keeps_windows_translucent(self):
         rc, _, err = loft("appearance", "blur", "0")

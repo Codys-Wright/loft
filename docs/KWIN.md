@@ -491,9 +491,15 @@ on `QT_PLUGIN_PATH`.
   `[General] Appearance=light|dark` (the colors' polarity) and `[Colors]` TitleBar / Text /
   EdgeTop / Edge, each `Active` and `Inactive` (`#rrggbb[aa]`, Loft's order): the bar is the
   window's own glass, the same fill as Kvantum's window, so the two read as one surface,
-  and KWin blurs behind it. Known gap (KWin 6.8.3): over a client that is itself opaque
-  (Electron) the bar's backdrop isn't blurred; its text stays readable. The traffic lights
-  are fixed colors, as on macOS. A hand-written file may add `[Metrics]` CornerRadius /
+  and KWin blurs behind it. KWin 6.8 does not blur behind the bar of a window whose own
+  content is opaque (Electron, most QML apps), and nothing unblurred should be see-through,
+  so those windows get the solid `TitleBarOpaque`. KWin doesn't tell a decoration whether
+  the content is opaque; the plugin decides once per window: glass only if the process
+  behind KWin's `pid` has Kvantum loaded and isn't Chromium (which loads Qt's style for its
+  menus), read from `/proc/<pid>/maps`. Pure QML apps load Kvantum too but stay opaque, so
+  they are listed by window class in `[Windows] Opaque=` (`OPAQUE_WINDOWS` in
+  `render/kdecoration.py`; add one there if its bar shows the wallpaper sharp). Anything
+  unknown is solid. The traffic lights are fixed colors, as on macOS. A hand-written file may add `[Metrics]` CornerRadius /
   TitleBarHeight (at least 18) / FontSize. The plugin reads it from `$LOFT_STATE_DIR`, else
   `$XDG_STATE_HOME/loft`, else `~/.local/state/loft`, watches the file, `current/` and the
   state dir (the theme engine swaps the `current` link), and repaints open windows on

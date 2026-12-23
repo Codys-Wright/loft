@@ -66,6 +66,18 @@ int main()
     const Look o = parseLook(QStringLiteral("[Colors]\nTitleBarActive=#1f1f1f\nTitleBarInactive=#1f1f1f\n"));
     CHECK(!o.glass() && o.themed());
 
+    // An opaque window gets the opaque bar.
+    const Look w = parseLook(QStringLiteral("[Colors]\nTitleBarActive=#101010ad\nTitleBarInactive=#101010b7\nTitleBarOpaque=#1f1f1f\n[Windows]\nOpaque=org.kde.elisa, org.kde.discover\n"));
+    CHECK(w.glass() && !w.solid().glass());
+    CHECK(w.solid().titleBarActive == QColor(0x1f, 0x1f, 0x1f) && w.solid().titleBarInactive == QColor(0x1f, 0x1f, 0x1f));
+    CHECK(w.solid().textActive == w.textActive);
+    CHECK(g.solid() == g); // an older file without the key
+    CHECK(w.listsOpaque(QStringLiteral("elisa org.kde.elisa")) && w.listsOpaque(QStringLiteral("org.kde.Discover")));
+    CHECK(!w.listsOpaque(QStringLiteral("dolphin org.kde.dolphin")) && !w.listsOpaque(QString()));
+    CHECK(glassClient("7f00-7f01 r-xp 0 0:1 1 /nix/store/x/lib/qt-6/plugins/styles/libkvantum.so\n"));
+    CHECK(!glassClient("7f00-7f01 r-xp 0 0:1 1 /opt/app/electron\n") && !glassClient(QByteArray()));
+    CHECK(!glassClient("a /styles/libkvantum.so\nb /opt/chrome/libqt6_shim.so\n"));
+
     qputenv("LOFT_STATE_DIR", "/s");
     CHECK(lookPath() == QStringLiteral("/s/current/kdecoration.ini"));
     qunsetenv("LOFT_STATE_DIR");

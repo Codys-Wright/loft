@@ -8,6 +8,7 @@
 #include <QFileSystemWatcher>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 namespace Loft
 {
@@ -21,6 +22,12 @@ struct Look {
     // ([Colors], [Metrics]).
     QColor titleBarActive;
     QColor titleBarInactive;
+    // Instead of glass, over a window whose own content is opaque (KWin
+    // doesn't blur behind such a window's bar). Invalid: always glass.
+    QColor titleBarOpaque;
+    // [Windows] Opaque: window classes that are opaque although they look
+    // like glass clients (glassClient()).
+    QStringList opaqueWindows;
     QColor textActive;
     QColor textInactive;
     qreal cornerRadius = 0;
@@ -38,6 +45,10 @@ struct Look {
     // The bar isn't Tahoe's own (the theme's glass or its opaque color).
     bool themed() const;
 
+    // This look with the opaque bar.
+    Look solid() const;
+    bool listsOpaque(const QString &windowClass) const;
+
     bool operator==(const Look &) const = default;
 };
 
@@ -52,6 +63,11 @@ QColor parseColor(const QString &text);
 // TextInactive and [Metrics] CornerRadius / TitleBarHeight / FontSize over
 // that appearance's Tahoe values. (Also Edge[Top]Active / Edge[Top]Inactive.) Unknown keys and bad values are ignored.
 Look parseLook(const QString &ini);
+
+// Whether a process draws glass windows, from its /proc/PID/maps: Kvantum is
+// loaded (Loft's Qt style; without it a client's windows are opaque), and not
+// by Chromium, which can load a Qt style only to read its colors.
+bool glassClient(const QByteArray &maps);
 
 // $LOFT_STATE_DIR, else $XDG_STATE_HOME/loft, else ~/.local/state/loft; + current/kdecoration.ini.
 QString lookPath();

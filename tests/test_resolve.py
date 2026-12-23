@@ -503,6 +503,7 @@ class Env(unittest.TestCase):
                 "LOFT_LIBRARY": str(self.tmp / "lib"),
                 "LOFT_HOOKS": "none",
                 "LOFT_THEME_INDEX": "none",
+                "LOFT_COMPOSITOR": "niri",  # gtk.css depends on it
                 "LOFT_THEME_PATH": f"{V1}:{ROOT / 'themes'}",
             }
         )

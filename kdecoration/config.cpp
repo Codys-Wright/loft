@@ -49,6 +49,32 @@ bool Look::themed() const
     return titleBarActive != Tahoe::palette(dark).bar;
 }
 
+Look Look::solid() const
+{
+    Look l = *this;
+    if (titleBarOpaque.isValid()) {
+        l.titleBarActive = l.titleBarInactive = titleBarOpaque;
+    }
+    return l;
+}
+
+bool Look::listsOpaque(const QString &windowClass) const
+{
+    // KWin gives "resourceName resourceClass".
+    const auto words = windowClass.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    for (const QString &w : words) {
+        if (opaqueWindows.contains(w, Qt::CaseInsensitive)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool glassClient(const QByteArray &maps)
+{
+    return maps.contains("/libkvantum") && !maps.contains("/libqt6_shim") && !maps.contains("/libqt5_shim");
+}
+
 Look parseLook(const QString &ini)
 {
     // Collect first: the appearance decides the defaults the other keys
@@ -78,6 +104,7 @@ Look parseLook(const QString &ini)
     static const QList<std::pair<const char *, QColor Look::*>> colors = {
         {"TitleBarActive", &Look::titleBarActive},
         {"TitleBarInactive", &Look::titleBarInactive},
+        {"TitleBarOpaque", &Look::titleBarOpaque},
         {"EdgeTopActive", &Look::edgeTopActive},
         {"EdgeTopInactive", &Look::edgeTopInactive},
         {"EdgeActive", &Look::edgeActive},
@@ -90,6 +117,13 @@ Look parseLook(const QString &ini)
         if (c.isValid()) {
             look.*member = c;
         }
+    }
+    if (look.titleBarOpaque.isValid()) {
+        look.titleBarOpaque.setAlpha(255);
+    }
+    const auto opaque = values.value(QStringLiteral("Windows/Opaque")).split(QLatin1Char(','), Qt::SkipEmptyParts);
+    for (const QString &c : opaque) {
+        look.opaqueWindows << c.trimmed();
     }
     static const QList<std::pair<const char *, qreal Look::*>> metrics = {
         {"CornerRadius", &Look::cornerRadius},

@@ -106,6 +106,9 @@ class Glass(unittest.TestCase):
             v = kdecoration.variables({"name": "x", "dark": colors["polarity"] == "dark", "surfaces": sf, "windowAlpha": wa})
             r = qt.roles({"colors": colors, "surfaces": sf, "windowAlpha": wa})
             self.assertEqual((v["bar"], v["bar_inactive"]), (r["glass"], r["glass_inactive"]), case)
+            for t in (v["text"], v["text_inactive"]):
+                self.assertEqual(len(v["bar_opaque"]), 7)
+                self.readable(t, v["bar_opaque"], (case, "opaque title"))
             for wall in WALLPAPERS:
                 self.readable(v["text"], over(v["bar"], wall), (case, "title"))
                 self.readable(v["text_inactive"], over(v["bar_inactive"], wall), (case, "title in the background"))

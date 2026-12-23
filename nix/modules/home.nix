@@ -1172,13 +1172,16 @@
               Unit.ConditionPathExists = "!%t/loft-live/active";
               # First start: apply the configured theme if none is active yet.
               # After an update: render the active one again with the new Loft
-              # (once per build; else its fixes wait for a theme change).
+              # (once per build; else its fixes wait for a theme change). Also
+              # after switching between niri and Plasma: Files' glass sidebar
+              # is opaque where nothing blurs behind it (render/gtk.py).
               Service.ExecStartPre = "${pkgs.writeShellScript "loft-first-theme" ''
                 ${lib.concatMapStrings (e: "export ${e}\n") env}
                 if [ -e "${stateDir}/current/theme.json" ]; then
                   by="${stateDir}/rendered/.by"
-                  [ "$(${pkgs.coreutils}/bin/cat "$by" 2>/dev/null)" = "${sp.loft}" ] && exit 0
-                  ${lib.getExe sp.loft} theme refresh && echo "${sp.loft}" > "$by"
+                  now="${sp.loft} $([ -n "''${NIRI_SOCKET:-}" ] && echo niri || echo "''${XDG_CURRENT_DESKTOP:-}")"
+                  [ "$(${pkgs.coreutils}/bin/cat "$by" 2>/dev/null)" = "$now" ] && exit 0
+                  ${lib.getExe sp.loft} theme refresh && echo "$now" > "$by"
                   exit 0
                 fi
                 ${lib.getExe sp.loft} theme apply ${lib.escapeShellArg cfg.theme} || true
