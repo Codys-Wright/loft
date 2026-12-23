@@ -265,7 +265,7 @@ PanelWindow {
                         Layout.preferredWidth: root.cellW
                         Layout.preferredHeight: root.cellH
                         radius: root.thumbs ? 14 : 18
-                        color: current ? Theme.withAlpha(Theme.menuText, 0.16) : "transparent"
+                        color: current ? GlassBackdrop.veil(0.16) : "transparent"
 
                         // The app's latest window, captured while the switcher is open
                         // (from the first press, so it's there when the panel shows).

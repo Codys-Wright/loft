@@ -238,7 +238,7 @@ PanelWindow {
                         width: ListView.view.width
                         height: 54
                         radius: 12
-                        color: selected ? Theme.menuSelection : mouse.containsMouse ? Theme.withAlpha(Theme.menuText, 0.07) : "transparent"
+                        color: selected ? Theme.menuSelection : mouse.containsMouse ? GlassBackdrop.veil(0.07) : "transparent"
 
                         MouseArea {
                             id: mouse
@@ -311,7 +311,7 @@ PanelWindow {
                                 Layout.preferredWidth: Math.max(30, key.implicitWidth + 14)
                                 Layout.preferredHeight: 22
                                 radius: 6
-                                color: item.selected ? Theme.withAlpha(Theme.menuOnSelection, 0.16) : Theme.withAlpha(Theme.menuText, 0.08)
+                                color: item.selected ? Theme.withAlpha(Theme.menuOnSelection, 0.16) : GlassBackdrop.veil(0.08)
 
                                 Text {
                                     id: key
