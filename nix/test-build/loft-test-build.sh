@@ -1,6 +1,6 @@
 # loft-test-build — put the running Loft desktop on this build, and back.
 # Packaged by package.nix (writeShellApplication: bash, `set -euo pipefail`,
-# shellcheck).
+# linted).
 #
 #   loft-test-build switch   the shell, loft-kwin, `loft`, the shortcuts and the
 #                            keyboard layer run from this build
@@ -29,6 +29,7 @@ bin="$rt/loft-test-build-bin"
 health="${LOFT_TEST_BUILD_TIMEOUT:-60}"
 services=(loft-plasma-shell.service loft-plasma-keys.service loft-plasma-launcher.service)
 shell=${services[0]}
+fallback=loft-plasma-fallback.service
 
 # What Loft writes, under $HOME. Directories whole, except LEAVE.
 paths=(
@@ -122,10 +123,24 @@ power() { # what the power settings say, for the user to read
 
 # ── units ───────────────────────────────────────────────────────────────────
 
+# A crashing Loft hands the session to Plasma's shell (OnFailure). Not while
+# this script works: it goes back to the installed Loft itself, and the
+# handover would stop that one.
+hold() {
+  mkdir -p "$units/$fallback.d"
+  printf '[Service]\nExecStart=\nExecStart=%s\n' "$(type -P true)" > "$units/$fallback.d/zzz-loft-test-hold.conf"
+  sctl daemon-reload
+}
+unhold() {
+  rm -f "$units/$fallback.d/zzz-loft-test-hold.conf"
+  rmdir "$units/$fallback.d" 2>/dev/null || true
+  sctl daemon-reload
+}
+
 stop_all() {
   local u
   sctl stop "${services[@]}" || true
-  for u in "${services[@]}"; do sctl reset-failed "$u" 2>/dev/null || true; done
+  for u in "${services[@]}" "$fallback"; do sctl reset-failed "$u" 2>/dev/null || true; done
 }
 
 procs() { # the shell's processes
@@ -173,7 +188,7 @@ wait_healthy() {
     last=$now
     sleep 1
   done
-  say "not healthy after $health s: ${why:-it kept restarting}"
+  say "not healthy after $health s: ${why:-it did not stay up for 10 s}"
   return 1
 }
 
@@ -194,7 +209,7 @@ install_test() {
       mkdir -p "$HOME/.local/bin"
       ln -sfn "$bin/$u" "$HOME/.local/bin/$u"
     else
-      say "~/.local/bin/$u is yours: a terminal keeps running that one"
+      say "$HOME/.local/bin/$u is yours: a terminal keeps running that one"
     fi
   done
   sctl daemon-reload
@@ -223,6 +238,7 @@ do_switch() {
   if [ -e "$backup/complete" ]; then
     say "keeping the backup from $(cat "$backup/complete"): revert goes back to that"
     phase switching
+    hold
     say "stopping Loft"
     stop_all
   else
@@ -233,11 +249,12 @@ do_switch() {
     for d in "$units"/loft-plasma-*.d "$units"/plasma-plasmashell.service.d; do
       if [ -d "$d" ]; then
         cp -a "$d" "$backup/dropins/"
-        say "  saved $(ls "$d" | tr '\n' ' ')($(basename "$d"))"
+        say "  saved $(basename "$d"): $(find "$d" -type f -printf "%f ")"
       fi
     done
     for u in "${services[@]}"; do [ "$(prop "$u" ActiveState)" != active ] || echo "$u"; done > "$backup/active"
     phase switching
+    hold
     # Stopped, Loft has given KDE its own values back: this copy is the one to
     # restore, the installed Loft applies its own again when it starts.
     say "stopping the installed Loft"
@@ -251,6 +268,7 @@ do_switch() {
   done
   say "installing the test build's drop-ins in $units"
   install_test
+  hold
   # The theme, rendered by this build, before the clock starts.
   pre=$(sed -n 's/^ExecStartPre=\(.\+\)/\1/p' "$units/$shell.d/$conf" | tail -n1)
   say "rendering the theme with the test build"
@@ -263,6 +281,7 @@ do_switch() {
     do_revert
     return 1
   fi
+  unhold
   phase on
   echo "@REV@" > "$dir/rev"
   say "the test build runs: $(cat "$dir/rev")"
@@ -275,6 +294,7 @@ do_revert() {
   local d p left
   [ -e "$backup/complete" ] || [ -d "$backup/dropins" ] || die "nothing to go back to ($backup is missing)"
   phase reverting
+  hold
   say "stopping Loft"
   stop_all
   if [ -e "$marker.plasma" ]; then
@@ -289,7 +309,7 @@ do_revert() {
   done
   mkdir -p "$units"
   cp -a "$backup/dropins/." "$units/"
-  sctl daemon-reload
+  hold
   if [ -e "$backup/complete" ]; then
     rm -rf "$dir/after-test"
     copy "$dir/after-test"
@@ -300,7 +320,9 @@ do_revert() {
   say "starting the installed Loft"
   # shellcheck disable=SC2046
   sctl start --no-block $(cat "$backup/active")
+  health=90
   if wait_healthy; then
+    unhold
     left=$(differing "$backup/running" | grep -v '^\.local/state/loft$' || true)
     if [ -n "$left" ]; then
       say "back; these differ from before the switch:"
@@ -317,7 +339,12 @@ do_revert() {
   else
     say "the installed Loft isn't healthy yet; the backup stays in $backup"
     say "try: systemctl --user restart ${services[*]}"
+    unhold
     phase failed
+    if [ "$(prop "$shell" ActiveState)" != active ]; then
+      say "starting Plasma's shell meanwhile"
+      sctl start "$fallback" || true
+    fi
     return 1
   fi
 }
