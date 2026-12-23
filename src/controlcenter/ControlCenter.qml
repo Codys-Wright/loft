@@ -304,7 +304,7 @@ PanelWindow {
                 GlassSurface {
                     id: backing
                     menu: true
-                    density: 0.86
+                    cards: true
                     anchors.fill: parent
                     radius: Theme.panelRadius + 8
                 }

@@ -188,7 +188,7 @@ PanelWindow {
                     radius: 13
                     menu: true
                     // Too many to blur behind each: dense enough without.
-                    density: 0.94
+                    cards: true
                     Text {
                         id: name
                         anchors.centerIn: parent
@@ -248,7 +248,7 @@ PanelWindow {
             height: 28
             radius: 14
             menu: true
-            density: 0.94
+            cards: true
             x: root.ax - width / 2 + Math.pow(Math.max(0, n) / 9, 2) * 70
             y: root.ay - (n + 1) * fan.rowH + 10
             Text {

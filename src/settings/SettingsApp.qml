@@ -257,7 +257,7 @@ Scope {
         BackgroundEffect.blurRegion: blur
         Region {
             id: blur
-            item: Theme.blur ? chrome.surface : null
+            item: Theme.menuBlur ? chrome.surface : null
             radius: chrome.radius
         }
 
@@ -340,7 +340,7 @@ Scope {
                     Layout.topMargin: root.pageHits.length > 0 ? 10 : 0
                     Layout.leftMargin: 8
                     text: "Settings"
-                    color: Theme.subtext
+                    color: Theme.menuSecondary
                     font.family: Theme.fontUi
                     font.pixelSize: 11
                     font.weight: Font.DemiBold
@@ -364,7 +364,7 @@ Scope {
                     Layout.topMargin: 8
                     horizontalAlignment: Text.AlignHCenter
                     text: "No results"
-                    color: Theme.subtext
+                    color: Theme.menuSecondary
                     font.family: Theme.fontUi
                     font.pixelSize: 12
                 }

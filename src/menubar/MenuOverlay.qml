@@ -113,7 +113,7 @@ PanelWindow {
                 visible: root.visible && root.extraMode
                 menu: true
                 // Rows and cards both sit on it.
-                density: 0.86
+                cards: true
                 width: MenuState.extra === "wifi" || MenuState.extra === "nowPlaying" ? 320 : MenuState.extra === "clock" ? 290 : 300
                 height: host.implicitHeight + 2 * Theme.menuPadding
                 x: {
@@ -229,7 +229,7 @@ PanelWindow {
         visible: root.visible && root.cardMode
         opacity: root.level
         menu: true
-        density: 0.86
+        cards: true
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.round(Math.max(20, (root.height - height) / 3))
         width: root.sysAbout ? 400 : 340

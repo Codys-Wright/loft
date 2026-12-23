@@ -191,7 +191,7 @@ PanelWindow {
         y: Math.round(Math.max(40, Math.min(root.height - height - 12, root.atPointer && QuickPanel.pointerY >= 0 ? py - 34 : root.height * 0.38 - height / 2)))
         radius: Theme.panelRadius + 8
         menu: true
-        density: 0.88
+        cards: true
         transformOrigin: Item.Top
 
         opacity: root.shown && root.placed ? 1 : 0
@@ -253,7 +253,7 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: search.text === ""
                         text: "Search tools, clipboard, snippets"
-                        color: Theme.withAlpha(Theme.menuSecondary, 0.7)
+                        color: Theme.menuSecondary
                         font: search.font
                     }
 

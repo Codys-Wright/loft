@@ -36,7 +36,7 @@ SettingsCard {
             Text {
                 Layout.fillWidth: true
                 text: intro.title
-                color: Theme.text
+                color: Theme.menuText
                 font.family: Theme.fontUi
                 font.pixelSize: 18
                 font.weight: Font.DemiBold
@@ -46,7 +46,7 @@ SettingsCard {
                 Layout.fillWidth: true
                 visible: text !== ""
                 text: intro.description
-                color: Theme.subtext
+                color: Theme.menuSecondary
                 font.family: Theme.fontUi
                 font.pixelSize: 12
                 wrapMode: Text.Wrap
@@ -68,7 +68,7 @@ SettingsCard {
                         implicitWidth: chipRow.implicitWidth + 16
                         implicitHeight: 22
                         radius: 11
-                        color: Theme.withAlpha(Theme.text, 0.07)
+                        color: Theme.withAlpha(Theme.menuText, 0.07)
 
                         Row {
                             id: chipRow
@@ -80,11 +80,11 @@ SettingsCard {
                                 width: 6
                                 height: 6
                                 radius: 3
-                                color: chip.on ? Theme.badgeColor("green") : Theme.withAlpha(Theme.text, 0.3)
+                                color: chip.on ? Theme.badgeColor("green") : Theme.withAlpha(Theme.menuText, 0.3)
                             }
                             Text {
                                 text: chip.isObj ? chip.modelData.label : chip.modelData
-                                color: chip.on ? Theme.text : Theme.subtext
+                                color: chip.on ? Theme.menuText : Theme.menuSecondary
                                 font.family: Theme.fontUi
                                 font.pixelSize: 11
                             }

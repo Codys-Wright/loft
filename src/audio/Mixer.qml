@@ -89,7 +89,7 @@ PanelWindow {
         GlassSurface {
             id: backing
             menu: true
-            density: 0.86
+            cards: true
             anchors.fill: parent
             // The Control Center's shape: panel and module radii.
             radius: Theme.panelRadius + 8

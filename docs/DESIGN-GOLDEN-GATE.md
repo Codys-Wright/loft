@@ -48,9 +48,27 @@ values below are ours — tokens, so themes can tune them.
   the accent shows, and a parent row whose submenu has the selection keeps a grey
   one. `menubar/MenuPanel.qml` is the panel of the bar's, desktop's, dock's,
   window's and tray's (`bar/TrayMenu.qml`) menus; `settings/SettingsSelect.qml` the
-  pop-up button. The shadow is one quad (`GlassShadow`, no offscreen texture),
-  hollow under the glass so it never darkens the blur. Menus appear at once and
+  pop-up button. Menus appear at once and
   fade out over `Motion.menuFade` (0 with Reduce Motion).
+- **Neutral glass everywhere** — the same `menu: true` is the glass of Control
+  Center, the clipboard and quick panels, the OSD, dock name tags, the island's
+  glass fill, Scratchpad and, through `WindowChrome`, Settings, System Monitor and
+  Utilities. Settings' shared pieces (`SettingsCard`, rows, sidebar, controls) take
+  the menu text and selection colors. A window inside KWin's own frame is a plain
+  fill, square, with no edge of its own. Spotlight (walker) has the same material in
+  `launcher/walker/themes/loft/style.css`.
+- **How the neutral glass is drawn** — `GlassMaterial`, one quad and one pass
+  (`shaders/glass.frag`), no offscreen texture; the shadow is hollow under the glass
+  so it never darkens the blur. A Wayland client can't read what is behind it, so
+  nothing refracts for real: in a 12 px band at the edge, outside any text, the fill thins out
+  and the blurred backdrop comes through brighter, lit from the upper left. That
+  lens goes with Reduce transparency, Increase contrast or blur off.
+- **What the text can spare** — `components/glass.js`: dark glass is lifted toward
+  graphite by what is left of 4.5:1 at the current slider, and `cards: true` makes a
+  panel just dense enough for secondary text on its cards. Put no brighter veil than
+  `cardVeil` (8 %) under secondary text.
+- **Shaders** — compiled files are committed (the shell runs from a checkout too);
+  `nix flake check` (`shaders`) fails when one isn't what its source compiles to.
 - **Liquid Glass slider** — `Theme.glass` (0..1) = `Settings.appearance.glass`
   (−1 → the theme's `glass.opacity`); `Theme.glassPreview` shows a value live
   while the slider drags and is saved on release. It sets the fill opacity

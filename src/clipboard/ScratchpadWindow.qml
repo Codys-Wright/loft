@@ -31,10 +31,9 @@ FloatingWindow {
     property bool preview: false
 
     BackgroundEffect.blurRegion: blur
-    Region {
+    GlassBlur {
         id: blur
-        item: Theme.blur ? frame : null
-        radius: frame.radius
+        glass: Theme.menuBlur ? frame : null
     }
 
     // Keep the editor and the current note in sync without feedback loops.
@@ -94,7 +93,7 @@ FloatingWindow {
         implicitWidth: tbRow.implicitWidth + 16
         implicitHeight: 28
         radius: 14
-        color: active ? Theme.accent : tbMouse.containsMouse ? Theme.withAlpha(Theme.text, 0.14) : Theme.withAlpha(Theme.text, 0.07)
+        color: active ? Theme.menuSelection : tbMouse.containsMouse ? Theme.withAlpha(Theme.menuText, 0.14) : Theme.withAlpha(Theme.menuText, 0.07)
         Row {
             id: tbRow
             anchors.centerIn: parent
@@ -102,13 +101,13 @@ FloatingWindow {
             Icon {
                 text: tb.icon
                 size: 13
-                color: tb.active ? Theme.bg : Theme.text
+                color: tb.active ? Theme.menuOnSelection : Theme.menuText
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
                 visible: tb.label !== ""
                 text: tb.label
-                color: tb.active ? Theme.bg : Theme.text
+                color: tb.active ? Theme.menuOnSelection : Theme.menuText
                 font.family: Theme.fontUi
                 font.pixelSize: 11
                 anchors.verticalCenter: parent.verticalCenter
@@ -127,11 +126,18 @@ FloatingWindow {
     // traffic lights turn grey otherwise).
     readonly property bool focusedHere: !Compositor.available || (Compositor.focusedWindow?.title === window.title)
 
+    // The compositor's title bar has the traffic lights and the outline
+    // (as in WindowChrome).
+    readonly property bool decorated: Compositor.capabilities.serverDecorations ?? false
+
     GlassSurface {
         id: frame
         anchors.fill: parent
-        radius: window.fullscreen ? 0 : Theme.windowRadius
-        strength: 1.8
+        radius: window.fullscreen || window.decorated ? 0 : Theme.windowRadius
+        menu: true
+        cards: true
+        shadow: false
+        showBorder: !window.decorated && !window.fullscreen
         active: window.focusedHere
 
         ColumnLayout {
@@ -147,6 +153,7 @@ FloatingWindow {
                 spacing: 8
 
                 TrafficLights {
+                    visible: !window.decorated
                     Layout.leftMargin: 6
                     Layout.rightMargin: 6
                     active: window.focusedHere
@@ -176,7 +183,7 @@ FloatingWindow {
                                 width: Math.min(180, tabRow.implicitWidth + 22)
                                 height: 30
                                 radius: 10
-                                color: current ? Theme.withAlpha(Theme.text, 0.14) : tabMouse.containsMouse ? Theme.withAlpha(Theme.text, 0.07) : "transparent"
+                                color: current ? Theme.withAlpha(Theme.menuText, 0.14) : tabMouse.containsMouse ? Theme.withAlpha(Theme.menuText, 0.07) : "transparent"
 
                                 MouseArea {
                                     id: tabMouse
@@ -194,7 +201,7 @@ FloatingWindow {
                                     Text {
                                         width: Math.min(implicitWidth, 130)
                                         text: Scratchpad.titleOf(tab.modelData)
-                                        color: tab.current ? Theme.text : Theme.subtext
+                                        color: tab.current ? Theme.menuText : Theme.menuSecondary
                                         font.family: Theme.fontUi
                                         font.pixelSize: 12
                                         font.weight: tab.current ? Font.DemiBold : Font.Normal
@@ -205,7 +212,7 @@ FloatingWindow {
                                         visible: Scratchpad.notes.length > 1 && (tab.current || tabMouse.containsMouse || closeMouse.containsMouse)
                                         text: G.close
                                         size: 11
-                                        color: closeMouse.containsMouse ? Theme.urgent : Theme.subtext
+                                        color: closeMouse.containsMouse ? Theme.urgent : Theme.menuSecondary
                                         anchors.verticalCenter: parent.verticalCenter
                                         MouseArea {
                                             id: closeMouse
@@ -224,12 +231,12 @@ FloatingWindow {
                             width: 30
                             height: 30
                             radius: 10
-                            color: plusMouse.containsMouse ? Theme.withAlpha(Theme.text, 0.1) : "transparent"
+                            color: plusMouse.containsMouse ? Theme.withAlpha(Theme.menuText, 0.1) : "transparent"
                             Icon {
                                 anchors.centerIn: parent
                                 text: G.plus
                                 size: 15
-                                color: Theme.subtext
+                                color: Theme.menuSecondary
                             }
                             MouseArea {
                                 id: plusMouse
@@ -267,9 +274,7 @@ FloatingWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 radius: 16
-                color: Theme.withAlpha(Theme.bg, 0.25)
-                border.width: 1
-                border.color: Theme.withAlpha(Theme.text, 0.06)
+                color: Theme.withAlpha(Theme.neutral.field ?? Theme.neutral.window, Theme.dark ? 0.35 : 0.5)
 
                 Flickable {
                     id: editFlick
@@ -292,9 +297,9 @@ FloatingWindow {
                         id: editor
                         width: editFlick.width
                         height: Math.max(implicitHeight, editFlick.height)
-                        color: Theme.text
-                        selectionColor: Theme.withAlpha(Theme.accent, 0.45)
-                        selectedTextColor: Theme.text
+                        color: Theme.menuText
+                        selectionColor: Theme.withAlpha(Theme.menuSelection, 0.45)
+                        selectedTextColor: Theme.menuText
                         font.family: Theme.fontUi
                         font.pixelSize: 14
                         wrapMode: TextEdit.Wrap
@@ -309,7 +314,7 @@ FloatingWindow {
                         Text {
                             visible: editor.text === ""
                             text: "# Title\n\nJot something down — Markdown works, Ctrl+E previews."
-                            color: Theme.withAlpha(Theme.subtext, 0.6)
+                            color: Theme.menuSecondary
                             font: editor.font
                         }
                     }
@@ -329,8 +334,8 @@ FloatingWindow {
                         width: previewFlick.width
                         text: Scratchpad.note?.text ?? ""
                         textFormat: Text.MarkdownText
-                        color: Theme.text
-                        linkColor: Theme.accent
+                        color: Theme.menuText
+                        linkColor: Theme.dark ? Qt.lighter(Theme.menuSelection, 1.5) : Theme.menuSelection
                         font.family: Theme.fontUi
                         font.pixelSize: 14
                         wrapMode: Text.Wrap
@@ -348,7 +353,7 @@ FloatingWindow {
                 Text {
                     Layout.fillWidth: true
                     text: Scratchpad.toast !== "" ? Scratchpad.toast : "Saved automatically · ⌃N new · ⌃W close · ⌃E preview · ⌃S export"
-                    color: Scratchpad.toast !== "" ? Theme.accent : Theme.subtext
+                    color: Scratchpad.toast !== "" ? Theme.menuText : Theme.menuSecondary
                     font.family: Theme.fontUi
                     font.pixelSize: 11
                     elide: Text.ElideMiddle
@@ -359,7 +364,7 @@ FloatingWindow {
                         const words = t.trim() === "" ? 0 : t.trim().split(/\s+/).length;
                         return `${words} words · ${t.length} characters`;
                     }
-                    color: Theme.subtext
+                    color: Theme.menuSecondary
                     font.family: Theme.fontUi
                     font.pixelSize: 11
                 }

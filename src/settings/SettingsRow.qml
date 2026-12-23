@@ -8,7 +8,7 @@ Item {
     id: row
     property string label
     property string hint
-    property color hintColor: Theme.subtext
+    property color hintColor: Theme.menuSecondary
     default property alias control: slot.data
 
     Layout.fillWidth: true
@@ -27,7 +27,7 @@ Item {
         Text {
             Layout.fillWidth: true
             text: row.label
-            color: Theme.text
+            color: Theme.menuText
             font.family: Theme.fontUi
             font.pixelSize: 13
             elide: Text.ElideRight

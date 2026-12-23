@@ -108,6 +108,7 @@ PanelWindow {
         width: Math.max(grid.width + 24, holdW)
         height: Math.max(head.height + grid.height + 34, holdH)
         menu: true
+        cards: true
         radius: Theme.menuRadius + 7
         x: {
             const want = root.edge === "left" ? root.ax + 10 - slide : root.edge === "right" ? root.ax - width - 10 + slide : root.ax - width / 2;
@@ -243,7 +244,7 @@ PanelWindow {
         Rectangle {
             anchors.fill: parent
             radius: 14
-            color: card.hot ? Theme.withAlpha(Theme.menuText, 0.1) : "transparent"
+            color: card.hot ? Theme.withAlpha(Theme.menuText, 0.08) : "transparent"
             Behavior on color {
                 ColorAnimation {
                     duration: 120

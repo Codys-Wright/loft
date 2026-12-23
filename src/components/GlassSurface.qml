@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import qs.services
+import "glass.js" as Glass
 
 // The Liquid Glass material (docs/DESIGN-GOLDEN-GATE.md): a tinted,
 // semi-transparent fill the compositor blurs behind (the owning window adds
@@ -42,8 +43,10 @@ Rectangle {
     // shadow. Surfaces inside one become quiet cards: a lift, no outline
     // (`card: true` where the panel's glass is a sibling, not a parent).
     property bool menu: false
+    // A panel with cards on it: just dense enough for the text on them.
+    property bool cards: false
     // How dense, for a menu surface that needs more than Theme.menuFill: a
-    // panel with cards on it, or a popup over its own window (no blur there).
+    // popup over its own window (no blur there).
     property real density: 0
     property bool shadow: menu && !nested
     property bool card: nested && host !== null && host.neutral
@@ -56,18 +59,21 @@ Rectangle {
     property var host: null
 
     radius: menu ? Theme.menuRadius : Theme.radius
-    color: {
+    property color fill: {
         if (card)
-            return Theme.withAlpha(Theme.dark ? "#ffffff" : "#000000", Math.min(0.12, 0.055 * strength));
+            return Theme.withAlpha(Theme.dark ? "#ffffff" : "#000000", Math.min(cardVeil, 0.055 * strength));
         if (menu)
-            return Theme.withAlpha(Theme.menuFill, Math.max(density, Theme.menuFill.a));
+            return Theme.withAlpha(Theme.menuFill, Math.max(density, Theme.menuFill.a, cards ? Glass.floorUnderCards(Theme.menuFill.g, Theme.menuSecondary.g, Theme.dark, cardVeil) : 0));
         return clear ? Theme.clearFillFor(strength) : Theme.fillFor(strength);
     }
-    border.width: showBorder && !card ? 1 : 0
-    border.color: menu ? Theme.menuHairline : Theme.glassBorder
+    readonly property real cardVeil: 0.08
+    // The neutral glass draws itself (GlassMaterial), outline and all.
+    color: menu ? "transparent" : fill
+    border.width: showBorder && !neutral ? 1 : 0
+    border.color: Theme.glassBorder
 
     property bool ready: false
-    Behavior on color {
+    Behavior on fill {
         enabled: root.ready
         ColorAnimation {
             duration: 180
@@ -88,29 +94,33 @@ Rectangle {
     readonly property bool glassy: !Theme.reduceTransparency
 
     Loader {
-        active: root.shadow && Theme.menuShadows.length > 0
+        active: root.menu
         z: -1
         anchors.fill: parent
         anchors.margins: item ? -item.margin : 0
-        sourceComponent: GlassShadow {
+        sourceComponent: GlassMaterial {
             radius: root.radius
+            fill: root.fill
+            shadow: root.shadow
+            outline: root.showBorder
+            flush: !root.showEdge
         }
     }
 
     // Depth: a darker rim just inside the hairline.
     Rectangle {
-        visible: root.glassy && !root.card && root.showEdge && (root.menu || Theme.edgeDarken > 0)
+        visible: root.glassy && !root.neutral && root.showEdge && Theme.edgeDarken > 0
         anchors.fill: parent
         anchors.margins: root.border.width
         radius: Math.max(0, root.radius - root.border.width)
         color: "transparent"
         border.width: 1
-        border.color: root.menu ? Theme.menuRim : Theme.edgeColor
+        border.color: Theme.edgeColor
     }
 
     // Specular: a soft sheen down from the top edge …
     Rectangle {
-        visible: root.glassy && !root.card && root.showHighlight && (root.menu || Theme.specular > 0)
+        visible: root.glassy && !root.neutral && root.showHighlight && Theme.specular > 0
         anchors {
             left: parent.left
             right: parent.right
@@ -122,7 +132,7 @@ Rectangle {
         gradient: Gradient {
             GradientStop {
                 position: 0
-                color: root.menu ? Theme.menuSheen : root.clear ? Theme.withAlpha("#ffffff", Math.min(1, Theme.sheenColor.a * 1.8)) : Theme.sheenColor
+                color: root.clear ? Theme.withAlpha("#ffffff", Math.min(1, Theme.sheenColor.a * 1.8)) : Theme.sheenColor
             }
             GradientStop {
                 position: 1
@@ -133,7 +143,7 @@ Rectangle {
 
     // … and a bright line along it, fading out toward the corners.
     Rectangle {
-        visible: root.glassy && !root.card && root.showHighlight && (root.menu || Theme.specular > 0)
+        visible: root.glassy && !root.neutral && root.showHighlight && Theme.specular > 0
         anchors {
             left: parent.left
             right: parent.right
@@ -151,11 +161,11 @@ Rectangle {
             }
             GradientStop {
                 position: 0.2
-                color: root.menu ? Theme.menuSpecular : Theme.specularColor
+                color: Theme.specularColor
             }
             GradientStop {
                 position: 0.8
-                color: root.menu ? Theme.menuSpecular : Theme.specularColor
+                color: Theme.specularColor
             }
             GradientStop {
                 position: 1
@@ -184,7 +194,7 @@ Rectangle {
         anchors.fill: parent
         // Children that ask their parent for these keep working.
         readonly property real radius: root.radius
-        readonly property color color: root.color
+        readonly property color color: root.fill
 
         layer.enabled: root.textShadow && !root.neutral && !root.nested && Theme.textShadowStrength > 0.02
         layer.effect: MultiEffect {

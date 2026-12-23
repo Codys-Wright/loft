@@ -77,7 +77,7 @@ PanelWindow {
         y: Math.round(parent.height * 0.4 - height / 2)
         radius: Theme.panelRadius + 8
         menu: true
-        density: 0.88
+        cards: true
 
         MouseArea {
             anchors.fill: parent
@@ -118,7 +118,7 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: search.text === ""
                         text: "Type a trigger or search snippets"
-                        color: Theme.withAlpha(Theme.menuSecondary, 0.7)
+                        color: Theme.menuSecondary
                         font: search.font
                     }
 

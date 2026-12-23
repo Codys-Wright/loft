@@ -16,7 +16,7 @@ GlassSurface {
 
     radius: Theme.panelRadius + 8
     menu: true
-    density: 0.86
+    cards: true
 
     readonly property var groups: {
         const out = [];

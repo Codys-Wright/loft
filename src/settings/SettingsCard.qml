@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.components
 
-// A grouped block of settings rows on glass.
+// A grouped block of settings rows: a quiet card on the window's glass.
 GlassSurface {
     default property alias content: col.data
     property alias spacing: col.spacing

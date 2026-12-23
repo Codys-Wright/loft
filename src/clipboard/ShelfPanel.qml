@@ -153,7 +153,7 @@ PanelWindow {
         height: parent.height
         x: root.onLeft ? 8 : parent.width - width - 8
         menu: true
-        density: 0.88
+        cards: true
         radius: 22
 
         Keys.onEscapePressed: Shelf.open = false
@@ -245,7 +245,7 @@ PanelWindow {
                         Layout.alignment: Qt.AlignHCenter
                         text: G.tray
                         size: 34
-                        color: Theme.withAlpha(Theme.menuSecondary, 0.6)
+                        color: Theme.menuSecondary
                     }
                     Text {
                         Layout.alignment: Qt.AlignHCenter

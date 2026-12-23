@@ -118,7 +118,20 @@ Rectangle {
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
         onOpened: reveal()
 
+        // The window went away with the menu open: don't come back with it.
+        Connections {
+            target: sel.Window.window
+            function onVisibleChanged() {
+                if (sel.Window.window.visible)
+                    return;
+                fadeOut.enabled = false;
+                menu.close();
+                fadeOut.enabled = true;
+            }
+        }
+
         exit: Transition {
+            id: fadeOut
             NumberAnimation {
                 property: "opacity"
                 to: 0

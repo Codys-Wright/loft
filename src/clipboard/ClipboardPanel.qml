@@ -212,7 +212,7 @@ PanelWindow {
         y: Math.round(parent.height * 0.42 - height / 2)
         radius: Theme.panelRadius + 8
         menu: true
-        density: 0.88
+        cards: true
 
         // Swallow clicks so they don't reach the close area.
         MouseArea {
@@ -255,7 +255,7 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: search.text === ""
                         text: "Search clipboard history"
-                        color: Theme.withAlpha(Theme.menuSecondary, 0.7)
+                        color: Theme.menuSecondary
                         font: search.font
                     }
 

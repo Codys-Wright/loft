@@ -13,7 +13,7 @@ Rectangle {
     implicitWidth: row.implicitWidth + 24
     implicitHeight: 28
     radius: 14
-    color: primary ? (hover.containsMouse ? Qt.lighter(Theme.accent, 1.1) : Theme.accent) : hover.containsMouse ? Theme.withAlpha(Theme.text, 0.16) : Theme.withAlpha(Theme.text, 0.09)
+    color: primary ? (hover.containsMouse ? Qt.lighter(Theme.menuSelection, 1.1) : Theme.menuSelection) : hover.containsMouse ? Theme.withAlpha(Theme.menuText, 0.13) : Theme.withAlpha(Theme.menuText, 0.09)
     opacity: enabled ? 1 : 0.4
 
     Row {
@@ -25,12 +25,12 @@ Rectangle {
             visible: btn.icon !== ""
             text: btn.icon
             size: 12
-            color: btn.primary ? Theme.bg : Theme.text
+            color: btn.primary ? Theme.menuOnSelection : Theme.menuText
             anchors.verticalCenter: parent.verticalCenter
         }
         Text {
             text: btn.text
-            color: btn.primary ? Theme.bg : Theme.text
+            color: btn.primary ? Theme.menuOnSelection : Theme.menuText
             font.family: Theme.fontUi
             font.pixelSize: 12
             font.weight: btn.primary ? Font.DemiBold : Font.Medium
