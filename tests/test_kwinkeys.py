@@ -370,6 +370,20 @@ class ClaimRelease(unittest.TestCase):
         self.assertEqual(self.bus.seqs, before)
         self.assertFalse(self.record.exists())
 
+    def test_meta_esc_is_lofts_until_release(self):
+        """⌘Esc cancels the app switcher; Plasma's System Monitor gets the key
+        back when Loft isn't the shell."""
+        cancel = next(a for a in kwinkeys.build(shell_binds())[0] if a.id == "switcher-cancel")
+        self.assertEqual(cancel.keys, "Meta+Esc")
+        meta_esc, monitor = 0x11000000, ("org.kde.plasma-systemmonitor.desktop", "_launch")
+        self.bus.add(*monitor, [[meta_esc]])
+        self.bus.add("kwin", "loft-switcher-cancel", [[meta_esc]])
+        kwinkeys.claim(self.bus, self.names | {"loft-switcher-cancel"}, self.record)
+        self.assertEqual(self.bus.seqs[monitor], [])
+        self.assertEqual(self.bus.seqs[("kwin", "loft-switcher-cancel")], [[meta_esc]])
+        kwinkeys.release(self.bus, self.record)
+        self.assertEqual(self.bus.seqs[monitor], [[meta_esc]])
+
     def test_second_claim_keeps_the_original_keys(self):
         """A restart without a release (crash) claims again: the record keeps
         what the owner had before Loft, not the already-trimmed keys."""

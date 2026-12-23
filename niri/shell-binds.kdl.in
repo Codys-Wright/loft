@@ -52,6 +52,11 @@ binds {
     Mod+Shift+Tab hotkey-overlay-title="Switch Apps Backwards" { spawn "timeout" "-k" "1" "5" @IPC@ "switcher" "prev"; }
     Super+Tab hotkey-overlay-title=null { spawn "timeout" "-k" "1" "5" @IPC@ "switcher" "next"; }
     Super+Shift+Tab hotkey-overlay-title=null { spawn "timeout" "-k" "1" "5" @IPC@ "switcher" "prev"; }
+    // ⌘Esc with the switcher up closes it without switching. Otherwise it does
+    // nothing, as on macOS (KDE's Meta+Esc, System Monitor, is off while Loft
+    // runs; ⌃⇧Esc and ⌘⌥Esc open Loft's).
+    Mod+Escape hotkey-overlay-title="Cancel App Switcher" { spawn "timeout" "-k" "1" "5" @IPC@ "switcher" "cancel"; }
+    Super+Escape hotkey-overlay-title=null { spawn "timeout" "-k" "1" "5" @IPC@ "switcher" "cancel"; }
     // macOS system shortcuts (docs/PLAN.md §5, Option A). The physical keys
     // get here through xremap's `mac-parity` group (cli/loft/keymap/mac.json):
     // ⌃←/→/↑/↓ arrive as Mod+⌃+arrow — niri never binds a plain Ctrl+arrow,

@@ -34,7 +34,8 @@ Singleton {
             root.command("commit");
         }
         function cancel(): void {
-            root.command("cancel");
+            if (!root.twin("switcher-cancel"))
+                root.command("cancel");
         }
         // The focused app's windows (⌃↓, macOS App Exposé); again closes.
         function windows(): void {

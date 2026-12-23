@@ -723,6 +723,9 @@ which Loft's window menu takes, §4.4).
    Exposé), Switch Window ← → (Meta+Alt+←/→), Present Windows (Meta+F10),
    Activate Window Demanding Attention (Meta+Ctrl+A), System Settings (Meta+I),
    Emoji Selector (Meta+.), Spectacle region recording (Meta+Shift+R).
+   Also Plasma's System Monitor (Meta+Esc): KWin would take ⌘Esc before the app
+   switcher sees it. It is `switcher cancel` here, and nothing when the switcher is
+   closed, as on macOS. Loft's monitor is ⌃⇧Esc, Force Quit ⌘⌥Esc.
    **KDE's Activities and desktops stay KDE's** (§4.2): Loft binds neither ⌘1…9 /
    ⌘0 (kactivitymanagerd's "Switch to activity") nor ⌃⌘← → (`spaces prev/next`;
    KWin's Switch One Desktop to the Left/Right keeps Meta+Ctrl+←/→, `KDE_OWNED_IPC`),
