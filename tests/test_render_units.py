@@ -241,6 +241,27 @@ class Apply(Env):
         self.assertEqual((r["rendered"], r["changed"]), (0, []))
         self.assertEqual((self.state / "current").resolve(), cur)
 
+    def test_refresh_after_an_update(self):
+        self.assertEqual(loft("theme", "refresh"), (0, "", ""))  # nothing applied yet
+        self.assertFalse((self.tmp / "state" / "current").exists())
+        loft("theme", "apply", "loft")
+        cur = self.tmp / "state" / "current"
+        before = cur.resolve()
+        self.ran.clear()
+        loft("theme", "refresh")  # the same Loft
+        self.assertEqual((cur.resolve(), self.ran), (before, [[]]))
+        # A new Loft: its templates render other files, only those reload.
+        tpl = self.tmp / "tpl"
+        shutil.copytree(TEMPLATES, tpl, copy_function=shutil.copyfile)
+        tpl.chmod(0o755)  # copied from the Nix store it is read-only
+        with (tpl / "kvantum.kvconfig").open("a") as f:
+            f.write("# newer\n")
+        self.ran.clear()
+        os.environ["LOFT_TEMPLATE_DIR"] = str(tpl)
+        loft("theme", "refresh")
+        self.assertTrue((cur / "kvantum.kvconfig").read_text().endswith("# newer\n"))
+        self.assertEqual(self.ran, [["qt"]])
+
     def test_variant_switch_and_identity(self):
         self.apply("theme", "apply", "loft@dark")
         r = self.apply("theme", "apply", "loft@light")

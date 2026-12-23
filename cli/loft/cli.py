@@ -1245,6 +1245,10 @@ def parser() -> argparse.ArgumentParser:
     )
     s.set_defaults(fn=cmd_apply)
 
+    s = sub.add_parser("refresh", help="render the active theme again after a Loft update; reload only what changed")
+    s.add_argument("-v", "--verbose", action="store_true", help="say what was rendered, what changed and which hooks ran")
+    s.set_defaults(fn=themecmds.cmd_refresh)
+
     s = sub.add_parser(
         "preview",
         help="render a theme and show it in the shell only (current, niri, terminals, GTK unchanged)",

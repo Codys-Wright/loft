@@ -90,6 +90,37 @@ class Render(unittest.TestCase):
         for el in ("window-normal", "itemview-toggled", "itemview-toggled-inactive", "menu-normal", "checkbox-checked-normal", "arrow-down-normal"):
             self.assertIn(el, ids)
 
+    def test_corner_geometry(self):
+        # Kvantum maps each part's bounding box onto its place in the frame, and
+        # QtSvg's box includes a stroke's width: a stroked edge was drawn short,
+        # leaving notches beside every corner. No strokes in the nine parts, and
+        # every coordinate inside the part's own box (tests/qt_corners.py checks
+        # the same with Qt, in pixels).
+        for theme in ("tokyonight", "latte"):
+            root = ET.fromstring((GOLDEN.parent / theme / "kvantum.svg").read_text())
+            seen = 0
+            for g in root:
+                m = re.fullmatch(r"(.+?)-(topleft|topright|bottomleft|bottomright|top|bottom|left|right)", g.get("id") or "")
+                if not m or "shadow" in m.group(1):
+                    continue
+                seen += 1
+                w, h = float(g[0].get("width")), float(g[0].get("height"))
+                for e in g:
+                    self.assertIsNone(e.get("stroke"), g.get("id"))
+                    if e.tag.endswith("rect"):
+                        x, y = float(e.get("x")), float(e.get("y"))
+                        self.assertTrue(0 <= x and x + float(e.get("width")) <= w and 0 <= y and y + float(e.get("height")) <= h, g.get("id"))
+                    else:
+                        nums = [float(n) for n in re.findall(r"-?[\d.]+", e.get("d"))]
+                        self.assertTrue(min(nums) >= 0 and max(nums) <= max(w, h), g.get("id"))
+            self.assertGreater(seen, 200)
+
+    def test_file_picker_corners_have_no_builtin_triangles(self):
+        # Kvantum's built-in theme draws a grey triangle in the corner of the
+        # default button and of every dialog unless the theme has its own.
+        ids = {e.get("id") for e in ET.fromstring((GOLDEN / "kvantum.svg").read_text()).iter()}
+        self.assertLessEqual({"button-default-topleft", "button-default-indicator", "sizegrip-normal"}, ids)
+
     def test_menus_like_the_shell(self):
         # Menus follow MenuPanel (look.MENU): round glass KWin blurs, a shadow
         # Kvantum can subtract from the blur, separators, the accent pill.
@@ -98,9 +129,24 @@ class Render(unittest.TestCase):
         for part in ("top", "bottom", "left", "right"):
             self.assertIn(f"menu-shadow-{part}", ids)
             self.assertIn(f"menu-shadow-hint-{part}", ids)
+        # With a shadow Kvantum draws these parts instead of menu-normal's frame,
+        # over the whole margin: shadow depth + frame, with the menu's fill and
+        # round corner in them (else the menu is a square block in a smear).
+        boxes = {g.get("id"): g for g in root}
+        fill = root.find(".//*[@id='menu-normal']").get("fill")
         for part in ("topleft", "topright", "bottomleft", "bottomright"):
-            self.assertIn(f"menu-shadow-{part}", ids)
+            g = boxes[f"menu-shadow-{part}"]
+            self.assertEqual((g[0].get("width"), g[0].get("height")), ("20", "20"))
+            corner = next(e for e in g if e.get("fill") == fill)
+            self.assertIn("A12,12", corner.get("d"))
+        for part, side in (("top", "height"), ("bottom", "height"), ("left", "width"), ("right", "width")):
+            g = boxes[f"menu-shadow-{part}"]
+            self.assertEqual((g[0].get(side), next(e for e in g if e.get("fill") == fill).get(side)), ("20", "12"))
+            self.assertEqual(boxes[f"menu-shadow-hint-{part}"][0].get(side), "8")
         conf = (GOLDEN / "kvantum.kvconfig").read_text()
+        # Combo boxes draw `<element>-<state>`: the element names the direction.
+        combo = re.search(r"^\[DropDownButton\][^[]*?^indicator\.element=(\S+)", conf, re.M | re.S).group(1)
+        self.assertIn(f"{combo}-normal", ids)
         # Kvantum draws a separator with the MenuItem indicator element.
         ind = re.search(r"^\[MenuItem\][^[]*?^indicator\.element=(\S+)", conf, re.M | re.S).group(1)
         self.assertIn(f"{ind}-separator", ids)
@@ -148,10 +194,6 @@ class Render(unittest.TestCase):
         self.assertEqual(qt._kde("#10203080"), "16,32,48,128")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class Global(unittest.TestCase):
     """Global mode (qtglobal.py): kdeglobals + Kvantum's theme, recorded and reverted."""
 
@@ -192,7 +234,9 @@ class Global(unittest.TestCase):
         before_kg = (self.cfg / "kdeglobals").read_text()
         before_kv = (self.cfg / "Kvantum" / "kvantum.kvconfig").read_text()
         self.g.apply(self.state)
-        self.assertEqual(self.kg("KDE", "widgetStyle"), "kvantum-dark")  # a dark scheme
+        # The user's own style is kvantum-dark (another Kvantum theme): the other
+        # name makes running apps load Loft's, and revert makes them load theirs.
+        self.assertEqual(self.kg("KDE", "widgetStyle"), "kvantum")
         self.assertEqual(self.kg("General", "ColorScheme"), "Loft")
         self.assertEqual(self.kg("Colors:Window", "BackgroundNormal"), "30,30,46")
         self.assertEqual(self.kg("Colors:Window", "DecorationFocus"), "9,9,9")  # not in the scheme: kept
@@ -213,7 +257,7 @@ class Global(unittest.TestCase):
         light = self.SCHEME.replace("30,30,46", "250,250,250")
         (self.state / "current" / "kde.colors").write_text(light)
         self.g.apply(self.state)  # a theme change
-        self.assertEqual(self.kg("KDE", "widgetStyle"), "kvantum")
+        self.assertEqual(self.kg("KDE", "widgetStyle"), "kvantum-dark")
         self.assertEqual(self.kg("Colors:Window", "BackgroundNormal"), "250,250,250")
         # System Settings picks another style while Loft runs: revert keeps it.
         p = self.cfg / "kdeglobals"
@@ -224,6 +268,24 @@ class Global(unittest.TestCase):
         self.assertEqual(self.kg("General", "ColorScheme"), "MacTahoeDark")
         self.assertIsNone(self.kg("Colors:Header][Inactive", "BackgroundNormal"))
         self.assertNotIn("[WM]", p.read_text())
+
+    def test_a_changed_theme_renames_the_style(self):
+        # Plasma re-creates a running app's style only when widgetStyle's value
+        # changes, so every apply that brings new theme files must change it,
+        # and one that doesn't must not (that would re-create it for nothing).
+        kg = self.cfg / "kdeglobals"
+        kg.write_text(qtapps.ini_set(kg.read_text(), "KDE", "widgetStyle", "Breeze"))
+        svg = self.state / "current" / "kvantum.svg"
+        svg.write_text("<svg/>")
+        self.g.apply(self.state)
+        self.assertEqual(self.kg("KDE", "widgetStyle"), "kvantum-dark")  # a dark scheme
+        self.g.apply(self.state)
+        self.assertEqual(self.kg("KDE", "widgetStyle"), "kvantum-dark")
+        svg.write_text("<svg ><!-- another dark theme --></svg>")
+        self.g.apply(self.state)
+        self.assertEqual(self.kg("KDE", "widgetStyle"), "kvantum")
+        self.g.revert(self.state)
+        self.assertEqual(self.kg("KDE", "widgetStyle"), "Breeze")
 
     def test_no_user_files(self):
         (self.cfg / "kdeglobals").unlink()
@@ -240,7 +302,7 @@ class Global(unittest.TestCase):
         self.assertEqual(self.kg("General", "ColorScheme"), "Loft")
         (self.state / "current" / "kde.colors").write_text(self.SCHEME.replace("30,30,46", "250,250,250"))
         self.g.follow_theme(self.state)
-        self.assertEqual(self.kg("KDE", "widgetStyle"), "kvantum")
+        self.assertEqual(self.kg("KDE", "widgetStyle"), "kvantum-dark")
         self.g.stop(self.state)
         self.assertEqual(self.kg("General", "ColorScheme"), "MacTahoeDark")
         self.assertEqual(self.g.follow_theme(self.state), [])  # shell down: the hook leaves it alone
@@ -256,3 +318,7 @@ class Global(unittest.TestCase):
         self.assertEqual(self.g.ini_delete(t, "C", "c"), "[A]\na=1\n\n[B]\nx=1\n")
         self.assertEqual(self.g.ini_delete("[A]\na=1\nb=2\n", "A", "a"), "[A]\nb=2\n")
         self.assertEqual(self.g.ini_delete(t, "B", "nope"), t)
+
+
+if __name__ == "__main__":
+    unittest.main()

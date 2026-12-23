@@ -169,49 +169,50 @@ class Svg:
         hx = c.hex6(col)
         return f'fill="{hx}"' + (f' fill-opacity="{c.num(a)}"' if a < 1 else "")
 
-    @staticmethod
-    def _stroke(col: str | None, w: float) -> str:
-        if not col:
-            return ""
-        r, g, b, a = c.parse(col)
-        return f' stroke="{c.hex6(col)}" stroke-width="{c.num(w)}"' + (f' stroke-opacity="{c.num(a)}"' if a < 1 else "")
-
     def rect(self, id_: str, w: float, h: float, fill: str | None) -> None:
         y = self._row(h)
         self.parts.append(f'<rect id="{id_}" x="0" y="{c.num(y)}" width="{c.num(w)}" height="{c.num(h)}" {self._paint(fill)}/>')
 
     def framed(self, el: str, f: int, fill: str | None, stroke: str | None = None, sw: float = 1.0, interior: bool = True) -> None:
         """A rounded rectangle cut into Kvantum's nine parts: frame size f,
-        corner radius f, an optional hairline drawn inside the edge."""
+        corner radius f, an optional hairline sw thick inside the edge.
+
+        The hairline is a filled shape, never an SVG stroke. Kvantum scales a
+        part's bounding box (QSvgRenderer::boundsOnElement) onto its place,
+        and QtSvg's box includes a stroke's width past the path's ends: a
+        10 px edge became 11 px, so its fill was drawn short of the corners,
+        a gap that grew with the widget. Every part's box must be exactly its
+        frame size (tests/qt_corners.py)."""
         y = self._row(3 * f + 20)
         x0 = 0.0
-        paint, s = self._paint(fill), self._stroke(stroke, sw)
-        h = sw / 2
+        paint, line = self._paint(fill), self._paint(stroke)
+        w, r = c.num(sw), c.num(f - sw)  # hairline, its inner radius
+        o = c.num(f - sw)  # where the hairline starts on the bottom / right
         out = []
-        # Corners: a quarter disc (fill) and its arc (stroke).
+        # Corners: a quarter disc (fill) and a quarter ring (the hairline).
         corners = {
-            "topleft": (x0, y, f"M{0},{f} A{f},{f} 0 0 1 {f},{0} L{f},{f} Z", f"M{h},{f} A{f - h},{f - h} 0 0 1 {f},{h}"),
-            "topright": (x0 + f + 10, y, f"M{0},{0} A{f},{f} 0 0 1 {f},{f} L{0},{f} Z", f"M{0},{h} A{f - h},{f - h} 0 0 1 {f - h},{f}"),
-            "bottomleft": (x0, y + f + 10, f"M{0},{0} L{f},{0} L{f},{f} A{f},{f} 0 0 1 {0},{0} Z", f"M{h},{0} A{f - h},{f - h} 0 0 0 {f},{f - h}"),
-            "bottomright": (x0 + f + 10, y + f + 10, f"M{0},{0} L{f},{0} A{f},{f} 0 0 1 {0},{f} Z", f"M{f - h},{0} A{f - h},{f - h} 0 0 1 {0},{f - h}"),
+            "topleft": (x0, y, f"M0,{f} A{f},{f} 0 0 1 {f},0 L{f},{f} Z", f"M0,{f} A{f},{f} 0 0 1 {f},0 V{w} A{r},{r} 0 0 0 {w},{f} Z"),
+            "topright": (x0 + f + 10, y, f"M0,0 A{f},{f} 0 0 1 {f},{f} L0,{f} Z", f"M0,0 A{f},{f} 0 0 1 {f},{f} H{o} A{r},{r} 0 0 0 0,{w} Z"),
+            "bottomleft": (x0, y + f + 10, f"M0,0 L{f},0 L{f},{f} A{f},{f} 0 0 1 0,0 Z", f"M{f},{f} A{f},{f} 0 0 1 0,0 H{w} A{r},{r} 0 0 0 {f},{o} Z"),
+            "bottomright": (x0 + f + 10, y + f + 10, f"M0,0 L{f},0 A{f},{f} 0 0 1 0,{f} Z", f"M{f},0 A{f},{f} 0 0 1 0,{f} V{o} A{r},{r} 0 0 0 {o},0 Z"),
         }
         for part, (px, py, fp, sp) in corners.items():
             t = f'transform="translate({c.num(px)},{c.num(py)})"'
             inner = f'<rect x="0" y="0" width="{f}" height="{f}" fill="none"/>'  # keeps the bounds f×f
             inner += f'<path d="{fp}" {paint}/>' if fill else ""
-            inner += f'<path d="{sp}" fill="none"{s}/>' if stroke else ""
+            inner += f'<path d="{sp}" {line}/>' if stroke else ""
             out.append(f'<g id="{el}-{part}" {t}>{inner}</g>')
         # Edges: f thick, stretched by Kvantum along their length.
         edges = {
-            "top": (x0 + 2 * f + 20, y, 10, f, f"M0,{h} H10"),
-            "bottom": (x0 + 2 * f + 20, y + f + 10, 10, f, f"M0,{f - h} H10"),
-            "left": (x0 + 2 * f + 40, y, f, 10, f"M{h},0 V10"),
-            "right": (x0 + 3 * f + 50, y, f, 10, f"M{f - h},0 V10"),
+            "top": (x0 + 2 * f + 20, y, 10, f, f'x="0" y="0" width="10" height="{w}"'),
+            "bottom": (x0 + 2 * f + 20, y + f + 10, 10, f, f'x="0" y="{o}" width="10" height="{w}"'),
+            "left": (x0 + 2 * f + 40, y, f, 10, f'x="0" y="0" width="{w}" height="10"'),
+            "right": (x0 + 3 * f + 50, y, f, 10, f'x="{o}" y="0" width="{w}" height="10"'),
         }
-        for part, (px, py, w, hh, sp) in edges.items():
+        for part, (px, py, pw, ph, sp) in edges.items():
             t = f'transform="translate({c.num(px)},{c.num(py)})"'
-            inner = f'<rect x="0" y="0" width="{w}" height="{hh}" {paint}/>'
-            inner += f'<path d="{sp}" fill="none"{s}/>' if stroke else ""
+            inner = f'<rect x="0" y="0" width="{pw}" height="{ph}" {paint}/>'
+            inner += f'<rect {sp} {line}/>' if stroke else ""
             out.append(f'<g id="{el}-{part}" {t}>{inner}</g>')
         if interior:
             out.append(f'<rect id="{el}" x="{c.num(x0 + 4 * f + 60)}" y="{c.num(y)}" width="10" height="10" {paint}/>')
@@ -238,31 +239,53 @@ class Svg:
 MENU_SHADOW = 8
 
 
-def _shadow(s: Svg, el: str, d: int, col: str, frame: int) -> None:
-    """Kvantum's shadow parts `el-{top,…,bottomright}`: d px deep, fading out
-    from `col` at the menu's edge. The `el-hint-*` parts tell Kvantum how much
-    of the margin (frame + d) is shadow (hint / part = d / (frame + d)), so
-    KWin's blur stops at the menu's edge instead of covering the shadow."""
-    hint = d * d / (frame + d)
-    for part, (w, h) in {"left": (hint, 10), "right": (hint, 10), "top": (10, hint), "bottom": (10, hint)}.items():
+def _menu_shadow(s: Svg, el: str, d: int, f: int, shadow: str, fill: str, line: str) -> None:
+    """Kvantum's `el-{top,…,bottomright}`: what it draws around a menu that has
+    a shadow, in the whole margin (d shadow + f frame), *instead of* the
+    `menu-normal-*` frame. So these parts hold the menu's own edge too: the
+    shadow fading outward from it, its rounded corner (radius f), its hairline.
+    With the shadow alone the menu was a square block without a frame.
+
+    The `el-hint-*` parts tell Kvantum how much of the margin is shadow
+    (hint / part = d / (d + f)), so KWin's blur stops at the menu's edge."""
+    m = d + f
+    for part, (w, h) in {"left": (d, 10), "right": (d, 10), "top": (10, d), "bottom": (10, d)}.items():
         s.shape(f"{el}-hint-{part}", w, h, "")
-    hx, a = c.hex6(col), c.num(c.parse(col)[3])
-    # (part, w, h, gradient x1 y1 x2 y2 from the menu outward, or a radial centre)
-    lin = {"top": (10, d, "0", "1", "0", "0"), "bottom": (10, d, "0", "0", "0", "1"), "left": (d, 10, "1", "0", "0", "0"), "right": (d, 10, "0", "0", "1", "0")}
-    rad = {"topleft": ("1", "1"), "topright": ("0", "1"), "bottomleft": ("1", "0"), "bottomright": ("0", "0")}
+    hx, a = c.hex6(shadow), c.num(c.parse(shadow)[3])
     defs = []
-    for part, (w, h, x1, y1, x2, y2) in lin.items():
-        defs.append(
-            f'<linearGradient id="{el}-g-{part}" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">'
-            f'<stop offset="0" stop-color="{hx}" stop-opacity="{a}"/><stop offset="1" stop-color="{hx}" stop-opacity="0"/></linearGradient>'
+
+    def stops(at: str) -> str:
+        return f'<stop offset="{at}" stop-color="{hx}" stop-opacity="{a}"/><stop offset="1" stop-color="{hx}" stop-opacity="0"/>'
+
+    # Edges: (part size, the shadow's strip and direction, the menu's strip, the hairline).
+    edges = {
+        "top": (10, m, (0, 0, 10, d), (0, d, 0, 0), (0, d, 10, f), (0, d, 10, 1)),
+        "bottom": (10, m, (0, f, 10, d), (0, f, 0, m), (0, 0, 10, f), (0, f - 1, 10, 1)),
+        "left": (m, 10, (0, 0, d, 10), (d, 0, 0, 0), (d, 0, f, 10), (d, 0, 1, 10)),
+        "right": (m, 10, (f, 0, d, 10), (f, 0, m, 0), (0, 0, f, 10), (f - 1, 0, 1, 10)),
+    }
+
+    def rect(r: tuple, paint: str) -> str:
+        return f'<rect x="{r[0]}" y="{r[1]}" width="{r[2]}" height="{r[3]}" {paint}/>'
+
+    for part, (w, h, sh, (x1, y1, x2, y2), body, hair) in edges.items():
+        defs.append(f'<linearGradient id="{el}-g-{part}" gradientUnits="userSpaceOnUse" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">{stops("0")}</linearGradient>')
+        s.shape(f"{el}-{part}", w, h, rect(sh, f'fill="url(#{el}-g-{part})"') + rect(body, _p(fill)) + rect(hair, _p(line)))
+
+    # Corners: a ring of shadow, the menu's quarter disc and the hairline's
+    # ring, all around (cx, cy), the corner of the part nearest the menu.
+    def ring(cx: int, cy: int, ro: int, ri: int) -> str:
+        sx, sy = (1 if cx == 0 else -1), (1 if cy == 0 else -1)
+        out, back = (1, 0) if sx * sy > 0 else (0, 1)
+        inner = f"L{cx},{cy + sy * ri} A{ri},{ri} 0 0 {back} {cx + sx * ri},{cy}" if ri else f"L{cx},{cy}"
+        return f"M{cx + sx * ro},{cy} A{ro},{ro} 0 0 {out} {cx},{cy + sy * ro} {inner} Z"
+
+    for part, (cx, cy) in {"topleft": (m, m), "topright": (0, m), "bottomleft": (m, 0), "bottomright": (0, 0)}.items():
+        defs.append(f'<radialGradient id="{el}-g-{part}" gradientUnits="userSpaceOnUse" cx="{cx}" cy="{cy}" r="{m}" fx="{cx}" fy="{cy}">{stops(c.num(f / m))}</radialGradient>')
+        s.shape(
+            f"{el}-{part}", m, m,
+            f'<path d="{ring(cx, cy, m, f)}" fill="url(#{el}-g-{part})"/><path d="{ring(cx, cy, f, 0)}" {_p(fill)}/><path d="{ring(cx, cy, f, f - 1)}" {_p(line)}/>',
         )
-        s.shape(f"{el}-{part}", w, h, f'<rect x="0" y="0" width="{w}" height="{h}" fill="url(#{el}-g-{part})"/>')
-    for part, (cx, cy) in rad.items():
-        defs.append(
-            f'<radialGradient id="{el}-g-{part}" cx="{cx}" cy="{cy}" r="1" fx="{cx}" fy="{cy}">'
-            f'<stop offset="0" stop-color="{hx}" stop-opacity="{a}"/><stop offset="1" stop-color="{hx}" stop-opacity="0"/></radialGradient>'
-        )
-        s.shape(f"{el}-{part}", d, d, f'<rect x="0" y="0" width="{d}" height="{d}" fill="url(#{el}-g-{part})"/>')
     s.parts.insert(0, "<defs>" + "".join(defs) + "</defs>")
 
 
@@ -293,6 +316,11 @@ def svg(i: dict) -> str:
     s.framed("button-pressed", f, c.mix(r["button"], r["text"], 0.12), r["hairline"])
     s.framed("button-toggled", f, r["selection"], r["hairline"])
     s.framed("button-disabled", f, c.with_alpha(r["button"], 0.5), r["hairline"])
+    # The default button (Open, Save): an accent ring drawn over its state.
+    # Kvantum also puts an indicator in its corner; without one here that is
+    # the built-in theme's grey triangle.
+    s.framed("button-default", f, None, c.with_alpha(r["accent"], 0.75))
+    s.shape("button-default-indicator", 2, 2, "")
 
     # Toolbar / flat tool buttons: invisible until hovered, then a pill.
     s.framed("tbutton-normal", f, None)
@@ -326,7 +354,7 @@ def svg(i: dict) -> str:
     # the whole row (menu_separator_height), so the line sits in the middle.
     sh = look.MENU["separator_height"]
     s.shape("arrow-separator", 10, sh, f'<rect x="0" y="{(sh - 1) // 2}" width="10" height="1" {_p(r["menu_separator"])}/>')
-    _shadow(s, "menu-shadow", MENU_SHADOW, r["menu_shadow"], mr)
+    _menu_shadow(s, "menu-shadow", MENU_SHADOW, mr, r["menu_shadow"], r["menu_fill"], r["menu_border"])
     # Tooltips: an opaque raised surface.
     s.framed("menubaritem-focused", f, r["hover"])
     s.framed("menubaritem-pressed", f, r["press"])
@@ -351,6 +379,8 @@ def svg(i: dict) -> str:
     s.rect("splitter-focused", 1, 10, c.with_alpha(r["accent"], 0.6))
     s.shape("splitter-grip-normal", 2, 2, "")
     s.shape("focus", 2, 2, "")
+    # A dialog's resize corner: nothing, not the built-in grey triangle.
+    s.shape("sizegrip-normal", 2, 2, "")
 
     # Scroll bars: thin pills, no groove, no arrows (transient in the kvconfig).
     sf = 3

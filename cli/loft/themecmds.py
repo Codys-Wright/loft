@@ -227,6 +227,23 @@ def reapply(ctx, state: dict, args=None) -> None:
     apply_resolved(ctx, cat, resolved(ctx, cat, theme, variant, state))
 
 
+def cmd_refresh(ctx, args) -> None:
+    """Render the active theme again with this Loft: an update can change the
+    renderer or its templates, and `current` keeps the files the old one wrote.
+    Nothing is written or reloaded when they come out the same (the digests
+    cover the renderer's code). Nothing either without an active theme, or
+    when that theme's pack is gone: this never switches themes."""
+    try:
+        shown = json.loads((ctx.current / compose.RESOLVED).read_text()).get("theme")
+    except (OSError, ValueError):
+        return
+    state = state_of(ctx)
+    cat, theme, variant = active(ctx, state)
+    if theme.id != shown:
+        return
+    apply_resolved(ctx, cat, resolved(ctx, cat, theme, variant, state), quiet=True, verbose=getattr(args, "verbose", False))
+
+
 def cmd_preview(ctx, args) -> None:
     """Render a selection into a composition and point the shell (only) at it
     (§6.3): `current`, niri, terminals and GTK stay as they are. `--stop`
