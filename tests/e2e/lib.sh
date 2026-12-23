@@ -74,7 +74,7 @@ start_session() {
 load_keys() {
   local d="$XDG_RUNTIME_DIR/loft-dev-$session" k
   k="$d/run/loft/plasma-keys"
-  sed "s|@IPC@|\"quickshell\" \"ipc\" \"--path\" \"$root/src\" \"call\"|g" "$root/niri/shell-binds.kdl.in" > "$d/shell-binds.kdl"
+  sed "s|@IPC@|\"quickshell\" \"ipc\" \"--path\" \"$root/src\" \"call\"|g" "$root/shortcuts/shell-binds.kdl.in" > "$d/shell-binds.kdl"
   in_session "$d/bin/loft" keys kwin render --binds "$d/shell-binds.kdl" --out "$k" --overrides /dev/null || return 1
   key_units "$k" & units_pid=$!
   in_session qdbus org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$k/loft-keys.js" loft-keys || return 1

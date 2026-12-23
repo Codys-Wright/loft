@@ -1,5 +1,4 @@
 # Escape while Super is held closes the switcher and changes nothing.
-# known-failing: KDE's Meta+Esc opens System Monitor, Escape never reaches the switcher
 app e2e-a; app e2e-b
 keys 'keydown super' 'key Tab' 'wait 4000' 'key Escape' 'wait 4000' 'keyup super' &
 keys_pid=$!

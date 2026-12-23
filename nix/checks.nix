@@ -63,6 +63,8 @@
 #                   headless sessions use against the same fixture
 #   wallpaper-sets  display roles + set resolution (src/services/wallsets.js), against the
 #                   fixture tests/test_wallsets.py checks cli/loft/wallsets.py with
+#   lint-compositor  no page compares Compositor.backend (tests/lint_compositor.sh)
+#   keepawake       which logind locks Keep Awake takes (src/services/keepawake.js)
 #   workspace-wallpapers  which per-workspace wallpaper surfaces exist (src/services/
 #                   wswallpapers.js): active ± 1, the overview's zoom, the grace period
 #   island-paging   the Dynamic Island's wheel / swipe paging (src/island/paging.js: one
@@ -166,6 +168,16 @@
 
         clipboard-urlclean = check "clipboard-urlclean" [ pkgs.nodejs-slim ] ''
           node ${../tests/urlclean.test.js} ${../src/services/urlclean.js}
+          touch $out
+        '';
+
+        lint-compositor = check "lint-compositor" [ ] ''
+          bash ${../tests/lint_compositor.sh} ${../src}
+          touch $out
+        '';
+
+        keepawake = check "keepawake" [ pkgs.nodejs-slim ] ''
+          node ${../tests/keepawake.test.js} ${../src/services/keepawake.js}
           touch $out
         '';
 

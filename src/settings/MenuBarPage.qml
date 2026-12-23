@@ -42,8 +42,7 @@ ColumnLayout {
     }
 
     SettingsCard {
-        visible: Compositor.backend === "kwin"
-        Component.onCompleted: if (visible) KeyRemaps.refresh()
+        Component.onCompleted: KeyRemaps.refresh()
         PageHeader { title: "Hermes" }
         SettingsRow {
             label: "Show voice pill"
