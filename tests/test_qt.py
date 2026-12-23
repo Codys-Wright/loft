@@ -16,7 +16,7 @@ from loft.render import look, qt
 
 ROOT = Path(__file__).resolve().parents[1]
 GOLDEN = ROOT / "tests" / "golden" / "tokyonight"
-DEPTH, PAD = qt.MENU_SHADOW, qt.MENU_PAD
+DEPTH, PAD, SIDE = qt.MENU_SHADOW, qt.MENU_PAD, qt.MENU_SIDE
 
 
 class Ini(unittest.TestCase):
@@ -137,12 +137,12 @@ class Render(unittest.TestCase):
         fill = root.find(".//*[@id='menu-normal']").get("fill")
         for part in ("topleft", "topright", "bottomleft", "bottomright"):
             g = boxes[f"menu-shadow-{part}"]
-            self.assertEqual((g[0].get("width"), g[0].get("height")), (str(DEPTH + PAD),) * 2)
+            self.assertEqual((g[0].get("width"), g[0].get("height")), (str(DEPTH + SIDE), str(DEPTH + PAD)))
             corner = next(e for e in g if e.get("fill") == fill)
             self.assertRegex(corner.get("d"), "[AC]")  # round, not a block
         for part, side in (("top", "height"), ("bottom", "height"), ("left", "width"), ("right", "width")):
-            g = boxes[f"menu-shadow-{part}"]
-            self.assertEqual((g[0].get(side), next(e for e in g if e.get("fill") == fill).get(side)), (str(DEPTH + PAD), str(PAD)))
+            g, frame = boxes[f"menu-shadow-{part}"], PAD if side == "height" else SIDE
+            self.assertEqual((g[0].get(side), next(e for e in g if e.get("fill") == fill).get(side)), (str(DEPTH + frame), str(frame)))
             self.assertEqual(boxes[f"menu-shadow-hint-{part}"][0].get(side), str(DEPTH))
         conf = (GOLDEN / "kvantum.kvconfig").read_text()
         # Combo boxes draw `<element>-<state>`: the element names the direction.
@@ -174,11 +174,11 @@ class Render(unittest.TestCase):
         def a(opacity, dark, tr=None):
             return look.gtk_glass_alpha({"glass": {"opacity": opacity}}, dark, tr)
 
-        self.assertAlmostEqual(a(0.45, True), 0.851)
-        self.assertEqual(a(0.0, True), 0.8)  # the legible floor
+        self.assertAlmostEqual(a(0.45, True), 0.747)
+        self.assertEqual(a(0.0, True), 0.69)  # the legible floor
         self.assertEqual(a(1.0, True), 0.97)
-        self.assertEqual(a(0.45, True, {"level": 1.0}), 0.8)
-        self.assertEqual(a(0.45, True, {"level": 1.0, "gtk": 0.5}), 0.8)  # an override can't go under it
+        self.assertEqual(a(0.45, True, {"level": 1.0}), 0.69)
+        self.assertEqual(a(0.45, True, {"level": 1.0, "gtk": 0.5}), 0.69)  # an override can't go under it
         self.assertEqual(a(0.45, True, {"gtk": 0.9}), 0.9)
         self.assertEqual(qt._kde("#102030"), "16,32,48")
         self.assertEqual(qt._kde("#10203080"), "16,32,48,128")

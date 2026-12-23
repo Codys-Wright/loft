@@ -13,10 +13,12 @@
 #include <QHash>
 #include <QHoverEvent>
 #include <QLineF>
+#include <QLinearGradient>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPointer>
+#include <QRegion>
 #include <QStyleHints>
 
 #include <cmath>
@@ -178,6 +180,9 @@ bool Decoration::init()
     connect(settings().get(), &KDecoration3::DecorationSettings::fontChanged, this, relayout);
     connect(settings().get(), &KDecoration3::DecorationSettings::reconfigured, this, relayout);
     connect(w, &KDecoration3::DecoratedWindow::widthChanged, this, relayout);
+    connect(w, &KDecoration3::DecoratedWindow::heightChanged, this, [this] {
+        updateBlur();
+    });
     connect(w, &KDecoration3::DecoratedWindow::maximizedChanged, this, relayout);
     connect(w, &KDecoration3::DecoratedWindow::scaleChanged, this, relayout);
     connect(w, &KDecoration3::DecoratedWindow::activeChanged, this, [this] {
@@ -209,6 +214,7 @@ void Decoration::updateLayout()
     setTitleBar(QRectF(0, 0, w->width() + 2 * b, h));
     // KWin clips the whole window (bar, frame and client) to this.
     setBorderRadius(KDecoration3::BorderRadius(radius()));
+    updateBlur();
 
     // The beads: 14 px, 9 px apart, centred in the bar and inset from the
     // left by as much as from the top (tahoe.h: macOS's 13 px in a 40 px
@@ -221,13 +227,38 @@ void Decoration::updateLayout()
     m_buttons->setPos(QPointF(inset, inset));
 }
 
+// Glass: KWin blurs behind the bar and the frame, inside the round corners (it
+// cuts the region to the decoration itself). It does that only when the region
+// changes, with the geometry the client had then, and a client commits its new
+// size after the decoration has laid out: until then its area may cover the
+// bar, which leaves nothing to blur. So paint() asks again, for each size, once
+// the window is on screen (`again`: any other region first, to make a change).
+void Decoration::updateBlur(bool again)
+{
+    if (!look().glass()) {
+        setBlurRegion(QRegion());
+        return;
+    }
+    const QRect all = rect().toAlignedRect();
+    if (again) {
+        setBlurRegion(QRegion(all.adjusted(0, 0, 1, 1)));
+    }
+    setBlurRegion(QRegion(all));
+}
+
 void Decoration::updateShadow()
 {
     const bool active = window()->isActive();
     const Tahoe::Palette &pal = Tahoe::palette(look().dark);
     setShadow(makeShadow(look().dark, active, radius()));
     // Just outside the frame, following its corners.
-    setBorderOutline(KDecoration3::BorderOutline(1, active ? pal.outline : pal.outlineInactive, KDecoration3::BorderRadius(radius())));
+    // Around glass Tahoe's solid black line would be the darkest thing in the
+    // window: half as strong.
+    QColor outline = active ? pal.outline : pal.outlineInactive;
+    if (look().glass()) {
+        outline.setAlphaF(outline.alphaF() * 0.5);
+    }
+    setBorderOutline(KDecoration3::BorderOutline(1, outline, KDecoration3::BorderRadius(radius())));
 }
 
 void Decoration::setButtonsHovered(bool hovered)
@@ -263,6 +294,12 @@ void Decoration::hoverLeaveEvent(QHoverEvent *event)
 void Decoration::paint(QPainter *painter, const QRectF &repaintArea)
 {
     const Look &l = look();
+    if (l.glass() && m_blurredSize != size()) {
+        m_blurredSize = size();
+        QTimer::singleShot(0, this, [this] {
+            updateBlur(true);
+        });
+    }
     const Tahoe::Palette &pal = Tahoe::palette(l.dark);
     auto *w = window();
     const bool active = w->isActive();
@@ -280,18 +317,22 @@ void Decoration::paint(QPainter *painter, const QRectF &repaintArea)
     const QPainterPath shape = roundedRect(frame, r);
     painter->setBrush(active ? l.titleBarActive : l.titleBarInactive);
     painter->drawPath(shape);
-    if (b > 0) {
+    if (b > 0 && !l.themed()) {
         painter->setBrush(active ? pal.bottom : pal.bottomInactive);
         painter->drawPath(shape.intersected(roundedRect(QRectF(0, frame.bottom() - b, frame.width(), b), 0)));
     }
 
     // The highlight: a 1 px white line inside the edge, along the top (light)
-    // or all around (dark).
+    // or all around (dark, and the theme's glass: brightest along the top,
+    // where it catches the light, fading round the corners).
     QPainterPath ring = shape.subtracted(roundedRect(frame.adjusted(1, 1, -1, -1), std::max<qreal>(0, r - 1)));
-    if (!pal.highlightAllAround || b == 0) {
+    if ((!pal.highlightAllAround && !l.themed()) || b == 0) {
         ring = ring.intersected(roundedRect(QRectF(0, 0, frame.width(), std::max<qreal>(r, 1)), 0));
     }
-    painter->setBrush(active ? pal.highlight : pal.highlightInactive);
+    QLinearGradient light(0, 0, 0, std::max<qreal>(r, 1));
+    light.setColorAt(0, active ? l.edgeTopActive : l.edgeTopInactive);
+    light.setColorAt(1, active ? l.edgeActive : l.edgeInactive);
+    painter->setBrush(light);
     painter->drawPath(ring);
 
     // The title, centred on the whole window (macOS; Aurorae centres it

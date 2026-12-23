@@ -36,48 +36,48 @@
 @define-color error_bg_color #f7768e;
 @define-color error_fg_color #1a1b26;
 @define-color window_bg_color #1f1f1f;
-@define-color window_fg_color #f2f2f2;
+@define-color window_fg_color #ffffff;
 @define-color view_bg_color #191919;
-@define-color view_fg_color #f2f2f2;
+@define-color view_fg_color #ffffff;
 @define-color headerbar_bg_color #252525;
-@define-color headerbar_fg_color #f2f2f2;
+@define-color headerbar_fg_color #ffffff;
 @define-color headerbar_border_color #3e3e3e;
 @define-color headerbar_backdrop_color #1f1f1f;
 @define-color headerbar_shade_color rgba(0, 0, 0, 0.12);
 @define-color sidebar_bg_color #252525;
-@define-color sidebar_fg_color #f2f2f2;
+@define-color sidebar_fg_color #ffffff;
 @define-color sidebar_backdrop_color #191919;
 @define-color sidebar_shade_color rgba(0, 0, 0, 0.12);
 @define-color secondary_sidebar_bg_color #191919;
-@define-color secondary_sidebar_fg_color #f2f2f2;
+@define-color secondary_sidebar_fg_color #ffffff;
 @define-color card_bg_color #2b2b2b;
-@define-color card_fg_color #f2f2f2;
+@define-color card_fg_color #ffffff;
 @define-color card_shade_color rgba(0, 0, 0, 0.12);
 @define-color dialog_bg_color #2b2b2b;
-@define-color dialog_fg_color #f2f2f2;
+@define-color dialog_fg_color #ffffff;
 @define-color popover_bg_color #2b2b2b;
-@define-color popover_fg_color #f2f2f2;
+@define-color popover_fg_color #ffffff;
 @define-color popover_shade_color rgba(0, 0, 0, 0.12);
 @define-color thumbnail_bg_color #252525;
-@define-color thumbnail_fg_color #f2f2f2;
+@define-color thumbnail_fg_color #ffffff;
 @define-color shade_color rgba(0, 0, 0, 0.18);
 @define-color scrollbar_outline_color transparent;
 
 /* GTK 3 theme colors */
 @define-color theme_bg_color #1f1f1f;
-@define-color theme_fg_color #f2f2f2;
+@define-color theme_fg_color #ffffff;
 @define-color theme_base_color #191919;
-@define-color theme_text_color #f2f2f2;
+@define-color theme_text_color #ffffff;
 @define-color theme_selected_bg_color #206cf7;
 @define-color theme_selected_fg_color #ffffff;
 @define-color theme_unfocused_bg_color #1f1f1f;
-@define-color theme_unfocused_fg_color #c6c6c6;
+@define-color theme_unfocused_fg_color #dcdcdc;
 @define-color theme_unfocused_base_color #191919;
-@define-color theme_unfocused_text_color #c6c6c6;
+@define-color theme_unfocused_text_color #dcdcdc;
 @define-color theme_unfocused_selected_bg_color #3e3e3e;
-@define-color theme_unfocused_selected_fg_color #f2f2f2;
+@define-color theme_unfocused_selected_fg_color #ffffff;
 @define-color insensitive_bg_color #191919;
-@define-color insensitive_fg_color #7f7f7f;
+@define-color insensitive_fg_color #8a8a8a;
 @define-color insensitive_base_color #1f1f1f;
 @define-color borders #3e3e3e;
 @define-color unfocused_borders #3e3e3e;
@@ -109,6 +109,11 @@ window.csd:not(.popup):not(.maximized):not(.fullscreen):focused,
 window.csd:not(.popup):not(.maximized):not(.fullscreen):not(:focused) {
   border-radius: 0 0 12px 12px;
 }
+/* The top ones are the header bar's. */
+window.csd:not(.popup):not(.maximized):not(.fullscreen):focused > headerbar.titlebar,
+window.csd:not(.popup):not(.maximized):not(.fullscreen):not(:focused) > headerbar.titlebar {
+  border-radius: 12px 12px 0 0;
+}
 /* The window behind a GTK 3 menu: nothing outside the menu's own corners. */
 window.popup.background,
 window.popup.background:backdrop {
@@ -116,13 +121,15 @@ window.popup.background:backdrop {
 }
 
 /* GTK 4 / libadwaita: the round part is the button's image. */
+/* The beads are the title bar's (kdecoration/tahoe.h): 14 px, 9 px apart. */
 windowcontrols {
-  border-spacing: 4px;
+  margin-left: 6px;
+  border-spacing: 9px;
 }
 windowcontrols > button {
-  min-width: 16px;
-  min-height: 16px;
-  padding: 2px;
+  min-width: 14px;
+  min-height: 14px;
+  padding: 0;
   margin: 0;
   border: none;
   background: none;
@@ -139,7 +146,7 @@ headerbar windowcontrols > button > image {
   padding: 0;
   border-radius: 100%;
   color: transparent;
-  -gtk-icon-transform: scale(0.75);
+  -gtk-icon-transform: scale(0.65);
   background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.175), transparent 55%);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14), inset 0 1px rgba(255, 255, 255, 0.4);
   transition: color 120ms ease-out;
@@ -173,14 +180,14 @@ windowcontrols:hover > button:disabled > image {
 headerbar button.titlebutton.close,
 headerbar button.titlebutton.minimize,
 headerbar button.titlebutton.maximize {
-  min-width: 16px;
-  min-height: 16px;
+  min-width: 14px;
+  min-height: 14px;
   padding: 0;
-  margin: 0 2px;
+  margin: 0 5px 0 4px;
   border: none;
   border-radius: 100%;
   color: transparent;
-  -gtk-icon-transform: scale(0.75);
+  -gtk-icon-transform: scale(0.65);
   background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.175), transparent 55%);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14), inset 0 1px rgba(255, 255, 255, 0.4);
 }
@@ -511,27 +518,27 @@ row.spin.success {
 }
 
 /* ── Golden Gate sidebars, every libadwaita app ────────────────────────────
- * Edge to edge: no inset card, no margin, no shadow (MacTahoe floats every
- * .sidebar-pane as a rounded card and paints the content area with a 9000px
- * box-shadow spread), a hairline toward the content, the theme's sidebar color,
- * and macOS rows: a soft pill for the selection, text in the text color, icons
- * in the accent. Opaque here: only the apps below are glass. */
+ * A pane of its own floating in the window, as macOS 26's: inset, round, a
+ * hairline that is bright along the top and a soft shadow, and macOS rows: a
+ * soft pill for the selection, text in the text color, icons in the accent.
+ * Opaque here (raised over the window's color): only the apps below are glass.
+ * The :not()s lift it over MacTahoe's own floating card, whose content area
+ * paints a 9000px box-shadow spread. */
 window .sidebar-pane:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e) {
-  margin: 0;
-  border-radius: 0;
-  border: none;
-  box-shadow: none;
+  margin: 8px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.149);
+  border-top-color: rgba(255, 255, 255, 0.42);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
   background-image: none;
   background-color: @sidebar_bg_color;
   color: @sidebar_fg_color;
 }
-window .sidebar-pane:dir(ltr):not(.end):not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d),
-window .sidebar-pane.end:dir(rtl):not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d) {
-  box-shadow: inset -1px 0 rgba(255, 255, 255, 0.129);
-}
-window .sidebar-pane:dir(rtl):not(.end):not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d),
-window .sidebar-pane.end:dir(ltr):not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d) {
-  box-shadow: inset 1px 0 rgba(255, 255, 255, 0.129);
+window .sidebar-pane headerbar,
+window .sidebar-pane toolbarview > .top-bar,
+window .sidebar-pane .navigation-sidebar {
+  background: none;
+  box-shadow: none;
 }
 .sidebar-pane banner > revealer > widget,
 .content-pane .sidebar-pane banner > revealer > widget,
@@ -571,9 +578,9 @@ filechooser paned.horizontal > separator {
 }
 
 /* ── Golden Gate glass sidebar: Nautilus (Files) and its file chooser ──────
- * The window is transparent, the sidebar a tint of the theme's glass over the
- * blur niri draws behind the window (the window rule in niri.kdl, by app id),
- * and the file view opaque. GTK CSS can't match an app id and libadwaita gives
+ * The window is a tint of the theme's glass over the blur niri draws behind it
+ * (the window rule in niri.kdl, by app id), the sidebar a lighter pane floating
+ * in it, and the file view opaque. GTK CSS can't match an app id and libadwaita gives
  * windows no per-app class, so glass is opt-in per window class here plus the
  * same app in niri.kdl. The file chooser GTK apps get through the portal
  * (xdg-desktop-portal-gnome hands it to Nautilus: .nautilus-file-chooser) is a
@@ -586,11 +593,11 @@ window.nautilus-window.background:backdrop,
 window.nautilus-file-chooser,
 window.nautilus-file-chooser.background,
 window.nautilus-file-chooser.background:backdrop {
-  background-color: transparent;
+  background-color: rgba(24, 24, 24, 0.747);
 }
 window.nautilus-window .sidebar-pane:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e),
 window.nautilus-file-chooser .sidebar-pane:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e) {
-  background-color: rgba(38, 38, 38, 0.851);
+  background-color: rgba(74, 74, 74, 0.259);
 }
 /* Narrow window: libadwaita collapses the split view and drops the pane
  * classes, so paint its children (the sidebar then slides over the file view,
@@ -679,16 +686,77 @@ button:not(.flat):not(.suggested-action):not(.destructive-action):not(.titlebutt
   border-color: transparent;
   background-image: none;
   background-color: rgba(255, 255, 255, 0.1);
-  box-shadow: none;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 button:not(.flat):not(.suggested-action):not(.destructive-action):not(.titlebutton):not(:checked):not(.link):hover:not(.loft-a) {
-  background-color: rgba(255, 255, 255, 0.15);
+  background-color: rgba(255, 255, 255, 0.13);
 }
 button:not(.flat):not(.suggested-action):not(.destructive-action):not(.titlebutton):not(:checked):not(.link):active:not(.loft-a) {
-  background-color: rgba(255, 255, 255, 0.21);
+  background-color: rgba(255, 255, 255, 0.16);
 }
 windowcontrols > button:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e):not(.loft-f):not(.loft-g):not(.loft-h) {
   background-color: transparent;
+  box-shadow: none;
+}
+/* Capsules, as macOS 26's; in a linked group only its two ends are round. */
+button:not(.titlebutton):not(.loft-a) {
+  border-radius: 99px;
+}
+button.text-button:not(.titlebutton) {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+.linked:not(.vertical) > button:not(:only-child):not(.titlebutton):not(.loft-a) {
+  border-radius: 0;
+}
+.linked:not(.vertical) > button:first-child:not(:only-child):not(.titlebutton):not(.loft-a) {
+  border-radius: 99px 0 0 99px;
+}
+.linked:not(.vertical) > button:last-child:not(:only-child):not(.titlebutton):not(.loft-a) {
+  border-radius: 0 99px 99px 0;
+}
+.linked.vertical > button:not(:only-child):not(.titlebutton):not(.loft-a),
+spinbutton button:not(.titlebutton):not(.loft-a),
+entry button:not(.titlebutton):not(.loft-a),
+treeview button:not(.titlebutton):not(.loft-a),
+columnview button:not(.titlebutton):not(.loft-a) {
+  border-radius: 0;
+}
+entry:not(.flat),
+spinbutton:not(.flat) {
+  border-radius: 10px;
+}
+/* Quieter column headers, on the list's own surface. */
+treeview.view > header,
+columnview > header,
+treeview.view > header > button:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e):not(.loft-f):not(.loft-g):not(.loft-h),
+columnview > header > button:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e):not(.loft-f):not(.loft-g):not(.loft-h) {
+  border: none;
+  border-color: transparent;
+  background-color: @view_bg_color;
+  background-image: none;
+  box-shadow: none;
+}
+treeview.view > header > button:not(:hover),
+columnview > header > button:not(:hover) {
+  color: #a3a3a3;
+  font-weight: normal;
+}
+/* GTK 4 lists: inset, round rows with a solid selection (a GTK 3 tree view
+ * can't do either). */
+columnview {
+  padding: 4px 8px;
+}
+columnview > listview > row {
+  border-radius: 8px;
+}
+columnview > listview > row:selected:not(.loft-a) {
+  background-color: #206cf7;
+  color: #ffffff;
+}
+columnview > listview > row:selected:backdrop:not(.loft-a) {
+  background-color: rgba(255, 255, 255, 0.13);
+  color: #ffffff;
 }
 button:not(.suggested-action):not(.destructive-action):not(.titlebutton):not(:checked):not(.link):not(:disabled):not(.loft-a) {
   text-shadow: none;
@@ -699,7 +767,7 @@ button:not(.suggested-action):not(.destructive-action):not(.titlebutton):not(:ch
 window.background,
 .titlebar,
 headerbar {
-  color: #f2f2f2;
+  color: #ffffff;
 }
 headerbar:not(.selection-mode) {
   background-image: none;
@@ -707,15 +775,15 @@ headerbar:not(.selection-mode) {
 window.background button:not(.flat):not(.suggested-action):not(.destructive-action):not(.titlebutton):not(:checked):not(.link):not(:disabled):not(.loft-a),
 window.background checkbutton:not(:disabled),
 window.background radiobutton:not(:disabled) {
-  color: #f2f2f2;
+  color: #ffffff;
 }
 button:checked:not(.flat) {
   background-image: none;
   text-shadow: none;
 }
 .path-bar button:checked:not(.flat):not(.loft-a) {
-  background-color: rgba(255, 255, 255, 0.21);
-  color: #f2f2f2;
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
 }
 button.suggested-action:not(.flat),
 button.default:not(.flat):not(:disabled) {
@@ -736,10 +804,10 @@ entry:not(.flat) {
   border-color: transparent;
   background-image: none;
   background-color: rgba(255, 255, 255, 0.1);
-  color: #f2f2f2;
+  color: #ffffff;
 }
 entry:disabled {
-  color: #7f7f7f;
+  color: #8a8a8a;
 }
 scrollbar,
 scrollbar > range > trough,
@@ -761,8 +829,8 @@ scrollbar slider:active {
 
 /* ── Menus: the shell's own (src/menubar/MenuPanel.qml) ──────────────────
  * Context menus, menu bar menus and popover menus look like the bar's and the
- * desktop's menus: a 13 px neutral panel with one hairline and a bright
- * top edge, rows inset 5 px, the highlighted row an accent pill (radius
+ * desktop's menus: a 14 px neutral panel with one hairline and a bright
+ * top edge, rows inset 6 px, the highlighted row an accent pill (radius
  * 8 px, concentric), faint separators, shortcuts in the secondary
  * color. GTK can't ask the compositor for blur, so the panel is opaque: the
  * raised surface instead of glass.
@@ -779,27 +847,27 @@ menu,
 .background.csd > menu,
 .background.popup > menu {
   margin: 0;
-  padding: 5px;
+  padding: 6px;
   border: none;
-  border-radius: 13px;
+  border-radius: 14px;
   background-color: #2b2b2b;
-  color: #f2f2f2;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.149), inset 0 2px rgba(255, 255, 255, 0.102);
+  color: #ffffff;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.42), inset 0 0 0 1px rgba(255, 255, 255, 0.149), inset 0 2px rgba(255, 255, 255, 0.051);
 }
 .csd.popup decoration,
 .popup decoration {
-  border-radius: 13px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.341), 0 1px 5px rgba(0, 0, 0, 0.22);
+  border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42), 0 1px 5px rgba(0, 0, 0, 0.2);
   margin: 14px 18px 26px 18px;
 }
 menu > menuitem,
 .menu > menuitem,
 .context-menu > menuitem {
-  min-height: 20px;
+  min-height: 22px;
   min-width: 40px;
   padding: 3px 11px;
   border-radius: 8px;
-  color: #f2f2f2;
+  color: #ffffff;
   text-shadow: none;
 }
 menu > menuitem:hover,
@@ -817,13 +885,13 @@ menu > menuitem:disabled,
 menu > menuitem:disabled label,
 .menu > menuitem:disabled,
 .context-menu > menuitem:disabled {
-  color: #7f7f7f;
+  color: #8a8a8a;
 }
 menu > menuitem arrow {
-  color: #c6c6c6;
+  color: #dcdcdc;
 }
 menuitem accelerator {
-  color: #c6c6c6;
+  color: #dcdcdc;
 }
 menu > separator,
 .menu > separator,
@@ -835,7 +903,7 @@ menu > separator,
 }
 menu > arrow {
   background-color: #2b2b2b;
-  color: #c6c6c6;
+  color: #dcdcdc;
 }
 
 /* Popovers. GTK 4 draws the panel on `contents`; the popover node is only a
@@ -848,31 +916,32 @@ popover.background:backdrop {
 popover.background:focused,
 popover.background:not(:focused) {
   border: 1px solid rgba(255, 255, 255, 0.149);
-  border-radius: 13px;
+  border-radius: 14px;
   background-color: #2b2b2b;
-  color: #f2f2f2;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.341);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
 }
 
 /* GTK 4 / libadwaita: GtkPopoverMenu. */
 popover.menu > contents,
 popover.menu.background > contents:not(.loft-a) {
-  padding: 5px;
+  padding: 6px;
   border: 1px solid rgba(255, 255, 255, 0.149);
-  border-radius: 13px;
+  border-top-color: rgba(255, 255, 255, 0.42);
+  border-radius: 14px;
   background-color: #2b2b2b;
-  color: #f2f2f2;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.341), 0 1px 5px rgba(0, 0, 0, 0.22), inset 0 1px rgba(255, 255, 255, 0.102);
+  color: #ffffff;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42), 0 1px 5px rgba(0, 0, 0, 0.2), inset 0 1px rgba(255, 255, 255, 0.051);
 }
 popover.menu > arrow:not(.loft-a) {
   border-color: rgba(255, 255, 255, 0.149);
   background-color: #2b2b2b;
 }
 popover.menu modelbutton:not(.loft-a) {
-  min-height: 26px;
+  min-height: 28px;
   padding: 0 11px;
   border-radius: 8px;
-  color: #f2f2f2;
+  color: #ffffff;
 }
 popover.menu modelbutton:focus:not(.loft-a) {
   box-shadow: none;
@@ -890,10 +959,10 @@ popover.menu modelbutton:selected accelerator {
   color: #ffffff;
 }
 popover.menu modelbutton:disabled:not(.loft-a) {
-  color: #7f7f7f;
+  color: #8a8a8a;
 }
 popover.menu accelerator {
-  color: #c6c6c6;
+  color: #dcdcdc;
 }
 popover.menu separator:not(.loft-a),
 popover.menu.background separator:not(.loft-a) {

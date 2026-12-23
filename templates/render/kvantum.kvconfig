@@ -31,6 +31,8 @@ popup_blurring=true
 shadowless_popup=false
 menu_shadow_depth=${menu_shadow_depth}
 menu_separator_height=${menu_separator_height}
+remove_extra_frames=true
+spread_menuitems=true
 menu_blur_radius=${menu_blur_radius}
 tooltip_shadow_depth=0
 opaque=kaffeine,kmplayer,subtitlecomposer,kdenlive,vlc,smplayer,smplayer2,avidemux,kamoso,QtCreator,VirtualBox,VirtualBoxVM,dragon,digikam,lyx,haruna,mpv
@@ -63,12 +65,12 @@ toolbar_icon_size=16
 toolbar_interior_spacing=2
 toolbar_item_spacing=2
 toolbar_separator_thickness=1
-layout_spacing=6
-layout_margin=8
+layout_spacing=8
+layout_margin=12
 submenu_overlap=0
 submenu_delay=200
 tooltip_delay=-1
-spin_button_width=16
+spin_button_width=18
 inline_spin_indicators=true
 vertical_spin_indicators=false
 combo_as_lineedit=true
@@ -142,11 +144,11 @@ blur_only_active_window=false
 [PanelButtonCommand]
 frame=true
 frame.element=button
-frame.top=${ctl}
-frame.bottom=${ctl}
-frame.left=${ctl}
-frame.right=${ctl}
-frame.expansion=0
+frame.top=${btn}
+frame.bottom=${btn}
+frame.left=${btn}
+frame.right=${btn}
+frame.expansion=${pill}
 interior=true
 interior.element=button
 indicator.size=10
@@ -157,10 +159,10 @@ text.press.color=${text}
 text.toggle.color=${text}
 text.disabled.color=${disabled}
 text.shadow=false
-text.margin.top=2
-text.margin.bottom=2
-text.margin.left=8
-text.margin.right=8
+text.margin.top=1
+text.margin.bottom=1
+text.margin.left=10
+text.margin.right=10
 text.iconspacing=6
 min_width=+0.3font
 min_height=+0.3font
@@ -233,10 +235,11 @@ frame=true
 interior=false
 frame.element=common
 interior.element=common
-frame.top=1
-frame.bottom=1
-frame.left=1
-frame.right=1
+frame.top=${pane}
+frame.bottom=${pane}
+frame.left=${pane}
+frame.right=${pane}
+frame.expansion=0
 
 [LineEdit]
 inherits=PanelButtonCommand
@@ -244,6 +247,7 @@ frame.element=lineedit
 interior.element=lineedit
 text.margin.left=6
 text.margin.right=6
+frame.expansion=${field_round}
 
 [ToolbarLineEdit]
 inherits=LineEdit
@@ -275,8 +279,8 @@ text.focus.color=${text}
 text.toggle.color=${text}
 text.margin.left=12
 text.margin.right=12
-text.margin.top=4
-text.margin.bottom=4
+text.margin.top=1
+text.margin.bottom=1
 
 [TabFrame]
 inherits=PanelButtonCommand
@@ -304,14 +308,15 @@ frame.top=2
 frame.bottom=2
 frame.left=2
 frame.right=2
-text.normal.color=${subtext}
+text.normal.color=${quiet}
 text.focus.color=${text}
 text.press.color=${text}
-text.toggle.color=${subtext}
+text.toggle.color=${quiet}
 text.margin.left=6
 text.margin.right=6
 text.margin.top=2
 text.margin.bottom=2
+frame.expansion=0
 
 [SizeGrip]
 indicator.element=sizegrip
@@ -324,6 +329,7 @@ frame.top=2
 frame.bottom=2
 frame.left=2
 frame.right=2
+frame.expansion=0
 
 [SliderCursor]
 inherits=PanelButtonCommand
@@ -341,6 +347,7 @@ frame.right=2
 text.normal.color=${text}
 text.focus.color=${text}
 text.bold=false
+frame.expansion=0
 
 [ProgressbarContents]
 inherits=PanelButtonCommand
@@ -350,6 +357,7 @@ frame.top=2
 frame.bottom=2
 frame.left=2
 frame.right=2
+frame.expansion=0
 
 [ItemView]
 inherits=PanelButtonCommand
@@ -372,6 +380,7 @@ text.press.inactive.color=${text}
 text.toggle.inactive.color=${text}
 min_width=0
 min_height=0
+frame.expansion=0
 
 [Splitter]
 frame=false
@@ -401,6 +410,7 @@ frame.left=4
 frame.right=4
 indicator.element=grip
 indicator.size=0
+frame.expansion=0
 
 [ScrollbarTransientSlider]
 inherits=ScrollbarSlider
@@ -412,8 +422,8 @@ frame.element=menuitem
 interior.element=menuitem
 frame.top=${menu_row_frame}
 frame.bottom=${menu_row_frame}
-frame.left=${menu_row_frame}
-frame.right=${menu_row_frame}
+frame.left=${menu_row_side}
+frame.right=${menu_row_side}
 indicator.element=arrow
 min_width=0
 min_height=0
@@ -426,6 +436,7 @@ text.margin.top=0
 text.margin.bottom=0
 text.margin.left=${menu_row_inset}
 text.margin.right=${menu_row_inset}
+frame.expansion=0
 
 [MenuBarItem]
 inherits=PanelButtonCommand
@@ -433,6 +444,11 @@ frame.element=menubaritem
 interior.element=menubaritem
 text.margin.left=6
 text.margin.right=6
+frame.top=${ctl}
+frame.bottom=${ctl}
+frame.left=${ctl}
+frame.right=${ctl}
+frame.expansion=0
 
 [MenuBar]
 frame=false
@@ -457,9 +473,10 @@ frame.element=menu
 interior.element=menu
 frame.top=${menu_pad}
 frame.bottom=${menu_pad}
-frame.left=${menu_pad}
-frame.right=${menu_pad}
+frame.left=${menu_side}
+frame.right=${menu_side}
 text.normal.color=${text}
+frame.expansion=0
 
 [GroupBox]
 inherits=GenericFrame
@@ -467,10 +484,10 @@ frame=true
 frame.element=group
 interior=true
 interior.element=group
-frame.top=${ctl}
-frame.bottom=${ctl}
-frame.left=${ctl}
-frame.right=${ctl}
+frame.top=${pane}
+frame.bottom=${pane}
+frame.left=${pane}
+frame.right=${pane}
 text.normal.color=${text}
 text.bold=true
 
@@ -487,6 +504,7 @@ frame.right=${ctl}
 text.normal.color=${text}
 text.margin.left=4
 text.margin.right=4
+frame.expansion=0
 
 [StatusBar]
 frame=false

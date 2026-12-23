@@ -92,7 +92,8 @@ app.processEvents()
 
 shot = window.grab().toImage()
 dpr = shot.devicePixelRatio()
-FRAME = 8  # the largest control radius (render/qt.py _ctl)
+FRAME = 10  # past every corner of a field (render/qt.py FIELD)
+PILL = 20  # and of a button: a capsule as tall as these
 
 
 def line(points) -> int:
@@ -106,18 +107,23 @@ for name, w in widgets.items():
     if name == "group box":  # its frame starts under the title's row
         g.setTop(g.bottom() - 30)
     x0, y0, x1, y1 = (round(v * dpr) for v in (g.left(), g.top(), g.left() + g.width(), g.top() + g.height()))
-    f = round(FRAME * dpr) + 1
+    # Past the corner; a capsule has no straight side, so no left / right edge.
+    capsule = name.startswith("button") or name == "combo box"
+    f = round((PILL if capsule else FRAME) * dpr) + 1
     mid = (x0 + x1) // 2 if name == "combo box" else x1 - f  # its arrow is on the right
-    rows = {"bottom edge": range(y1 - f + 2, y1)}
+    depth_px = round(7 * dpr)
+    rows = {"bottom edge": range(y1 - depth_px, y1)}
     if name != "group box":
-        rows["top edge"] = range(y0, y0 + f - 2)
+        rows["top edge"] = range(y0, y0 + depth_px)
     for edge, ys in rows.items():
         worst = max(line([(x, y) for x in range(x0 + f, mid)]) for y in ys)
         if worst > 3:
             fails.append(f"{name}: {edge} is broken (differs by {worst})")
-    for edge, xs in {"left edge": range(x0, x0 + f - 2), "right edge": range(x1 - f + 2, x1)}.items():
+    if capsule:
+        continue
+    for edge, xs in {"left edge": range(x0, x0 + depth_px), "right edge": range(x1 - depth_px, x1)}.items():
         worst = max(line([(x, y) for y in range(y0 + f, y1 - f)]) for x in xs)
-        if worst > 3 and not (name == "combo box" and edge == "right edge"):
+        if worst > 3:
             fails.append(f"{name}: {edge} is broken (differs by {worst})")
 
 menu = QMenu(window)
@@ -129,7 +135,7 @@ app.processEvents()
 # on an opaque window, without the shadow parts (those: `bounds`, test_qt.py).
 widgets_shot, shot = shot, menu.grab().toImage()
 W, H = shot.width(), shot.height()
-f = round(12 * dpr)  # past the corner part (render/qt.py MENU_PAD, MENU_RADIUS)
+f = round(16 * dpr)  # past the corner part (render/qt.py MENU_SIDE, MENU_RADIUS)
 depth = range(round(7 * dpr))
 for edge, lines in {
     "top edge": [[(x, y) for x in range(f, W - f)] for y in depth],

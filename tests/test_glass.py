@@ -18,7 +18,7 @@ from pathlib import Path
 
 from loft import color as c
 from loft.cli import main
-from loft.render import look, qt
+from loft.render import kdecoration, look, qt
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE = {"bg": "#1a1b26", "surface": "#24283b", "overlay": "#414868", "text": "#c0caf5", "subtext": "#a9b1d6",
@@ -67,6 +67,11 @@ class Glass(unittest.TestCase):
                     self.readable(t, window, (case, "window", wall))
                 for veil in ("button", "button_hover", "button_press", "field", "hover", "press", "selection_inactive"):
                     self.readable(r["text"], over(r[veil], window), (case, veil, wall))
+                pane = over(r["pane"], window)  # a sidebar
+                for t in (r["text"], r["subtext"]):
+                    self.readable(t, pane, (case, "pane", wall))
+                for veil in ("hover", "press", "selection_inactive"):
+                    self.readable(r["text"], over(r[veil], pane), (case, veil, "pane", wall))
             self.readable(m["hover_fg"], m["hover"], (case, "selection"))
 
     def test_surfaces_are_neutral(self):
@@ -81,6 +86,25 @@ class Glass(unittest.TestCase):
             got = [look.gtk_glass_alpha({"glass": {"opacity": 0.45}}, polarity == "dark", {"level": x / 10}) for x in range(11)]
             self.assertEqual(got, sorted(got, reverse=True))
             self.assertEqual(len(set(got)), 11, "no dead stretch")
+
+    def test_the_slider_drives_native_apps(self):
+        # `glass` (the Liquid Glass slider) wins over the theme and the dial.
+        for polarity in ("dark", "light"):
+            m, d = {"glass": {"opacity": 0.45}}, polarity == "dark"
+            got = [look.gtk_glass_alpha(m, d, {"glass": x / 10, "level": 1.0}) for x in range(11)]
+            self.assertEqual(got, sorted(got))
+            self.assertEqual((got[0], got[-1]), (look.floor_alpha(look.NEUTRAL[d]["tint"], look.NEUTRAL[d]["text"], look.NEUTRAL[d]["secondary"]), 0.97))
+
+    def test_the_title_bar_is_the_window(self):
+        for case, colors, material, tr, a11y in cases():
+            sf = look.surfaces(colors, material, tr, a11y)
+            wa = look.window_alpha(material, colors["polarity"] == "dark", tr, a11y)
+            v = kdecoration.variables({"name": "x", "dark": colors["polarity"] == "dark", "surfaces": sf, "windowAlpha": wa})
+            r = qt.roles({"colors": colors, "surfaces": sf, "windowAlpha": wa})
+            self.assertEqual((v["bar"], v["bar_inactive"]), (r["glass"], r["glass_inactive"]), case)
+            for wall in WALLPAPERS:
+                self.readable(v["text"], over(v["bar"], wall), (case, "title"))
+                self.readable(v["text_inactive"], over(v["bar_inactive"], wall), (case, "title in the background"))
 
     def test_solid(self):
         _, colors, material, _, _ = next(cases())
@@ -98,7 +122,7 @@ class Glass(unittest.TestCase):
         # Theme.menuFill is look.glass_alpha in QML; both must move together.
         qml = (ROOT / "src" / "services" / "Theme.qml").read_text()
         line = re.search(r"property color menuFill:.*", qml).group()
-        self.assertIn("neutral.floor + (0.97 - neutral.floor) * Math.pow(glass, 1.5)", line)
+        self.assertIn("neutral.floor + (0.97 - neutral.floor) * Math.pow(glass, 2)", line)
         self.assertIn(f"blur ? 0 : {look.UNBLURRED}", line)
         self.assertAlmostEqual(look.glass_alpha(1.0, 0.8), 0.97)
 

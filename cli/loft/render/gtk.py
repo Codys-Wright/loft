@@ -57,9 +57,13 @@ def variables(i: dict) -> dict[str, str]:
             "n_chrome": c.mix(n["window"], n["raised"], 0.5),  # header bars
             "n_selection": n["selection"],
             "n_on_selection": n["onSelection"],
+            "n_quiet": n["quiet"],
+            # A control's outline: the light along its top, a faint line round it.
+            "n_edge_top": c.rgba("#ffffff", 0.2 if dark else 0.6),
+            "n_edge": c.rgba(ink, 0.06),
             "n_button": c.rgba(ink, 0.1 if dark else 0.06),
-            "n_button_hover": c.rgba(ink, 0.15 if dark else 0.09),
-            "n_button_press": c.rgba(ink, 0.21 if dark else 0.14),
+            "n_button_hover": c.rgba(ink, 0.13 if dark else 0.09),
+            "n_button_press": c.rgba(ink, 0.16 if dark else 0.14),
             "n_scroll": c.rgba(ink, 0.34 if dark else 0.28),
             "n_scroll_hover": c.rgba(ink, 0.55 if dark else 0.48),
         }
@@ -80,6 +84,9 @@ def variables(i: dict) -> dict[str, str]:
             # alpha (look.gtk_glass_alpha) is dense enough that sidebar text
             # reads over any wallpaper at the theme's level, then the dial's.
             "gtk_sidebar_glass": c.rgba(n["tint"], alpha) if alpha < 1 else n["raised"],
+            "gtk_pane": _css(n["pane"]),
+            "pane_margin": str(look.SIDEBAR["margin"]),
+            "pane_radius": str(look.SIDEBAR["radius"]),
             "gtk_sidebar_hover": c.rgba(ink, 0.07),
             "gtk_sidebar_selected": c.rgba(ink, 0.13 if dark else 0.1),
             "gtk_hairline": _css(n["separator"]),

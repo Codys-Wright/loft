@@ -10,13 +10,15 @@ import Quickshell.Io
 //   level      0 Solid … 0.5 the theme's own look … 1 Clear: windows (niri
 //              opacity), terminals (background-opacity), GTK glass sidebars
 //              and the shell's own glass, together
+//   glass      the Liquid Glass slider, 0 clear … 1 dense: the shell's glass
+//              (Settings.appearance.glass, live) and native windows, menus and
+//              title bars (forwarded from here); null = follow `level`
 //   blur       0 Clear (niri's blur off; windows stay translucent) … 1 Frosted
 //   terminals  / gtk: absolute overrides (Advanced); null = follow `level`
 //
 // Stored in appearance.json (the user layer); the theme's material facet is
 // what they scale from. The window overrides (Advanced) are loft-niri's
-// `window-glass` (WindowRules.setGlass), the shell glass override the
-// Liquid Glass slider (Settings.appearance.glass).
+// `window-glass` (WindowRules.setGlass).
 //
 // Dragging: the shell's glass previews at once (Theme.transparencyPreview);
 // the rest is applied at most every `throttle` ms, one `loft` at a time, the
@@ -50,7 +52,22 @@ Singleton {
     property var pending: ({})
     property bool again: false
 
-    // "transparency" (= level) | "blur" | "terminals" | "gtk"; v: 0..1 or null.
+    // One Liquid Glass slider: whatever writes Settings.appearance.glass (Settings,
+    // the desktop menu), the native apps' themes follow. Also once at start,
+    // for a value set before they did.
+    readonly property real shellGlass: Settings.appearance.glass
+    onShellGlassChanged: syncGlass()
+    Component.onCompleted: syncGlass()
+    function syncGlass() {
+        const want = shellGlass >= 0 ? Math.round(Math.min(1, shellGlass) * 100) / 100 : null;
+        const queued = pending.glass !== undefined;
+        const have = queued ? pending.glass : sent !== undefined ? sent : (info.glass ?? null);
+        if (want !== have)
+            set("glass", want);
+    }
+    property var sent: undefined // the last `glass` applied; theme.json follows a moment later
+
+    // "transparency" (= level) | "glass" | "blur" | "terminals" | "gtk"; v: 0..1 or null.
     function set(key, v) {
         const p = Object.assign({}, pending);
         p[key] = v;
@@ -90,6 +107,8 @@ Singleton {
             return;
         }
         proc.command = ["loft", "appearance", "set"].concat(keys.map(k => `${k}=${pending[k] === null ? "theme" : pending[k]}`));
+        if (pending.glass !== undefined)
+            sent = pending.glass;
         pending = {};
         error = "";
         proc.running = true;

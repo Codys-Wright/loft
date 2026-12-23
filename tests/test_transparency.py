@@ -53,7 +53,7 @@ class Curves(unittest.TestCase):
         self.assertEqual(look.windows(MATERIAL, clear)["opacity"], {"focused": 0.55, "unfocused": 0.4})
         self.assertEqual(look.terminal_opacity(MATERIAL, clear), 0.3)
         self.assertEqual(look.terminal_opacity(MATERIAL, {"level": 1.0, "terminals": 0.6}), 0.6)
-        self.assertEqual(look.gtk_glass_alpha(MATERIAL, True, clear), 0.8)  # the legible floor
+        self.assertEqual(look.gtk_glass_alpha(MATERIAL, True, clear), 0.69)  # the legible floor
         self.assertEqual(look.gtk_glass_alpha(MATERIAL, True, {"level": 0.0}), 0.97)
         self.assertEqual(look.windows(MATERIAL)["opacity"], {"focused": 0.9, "unfocused": 0.8})
 
@@ -124,6 +124,19 @@ class Cli(unittest.TestCase):
         self.assertEqual(len(self.ran), 1)
         self.assertNotIn("wallpapers", self.ran[0])
         self.assertTrue({"shell", "niri", "ghostty", "kitty", "gtk"} <= set(self.ran[0]))
+
+    def test_glass_reaches_native_apps(self):
+        rc, _, err = loft("appearance", "glass", "0")
+        self.assertEqual(rc, 0, err)
+        clear = self.current("kdecoration.ini"), self.current("kvantum.svg"), self.current("gtk.css")
+        rc, _, err = loft("appearance", "glass", "100%")
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(json.loads((self.tmp / "state" / "appearance.json").read_text())["transparency"], {"glass": 1.0})
+        self.assertEqual(json.loads(self.current("theme.json"))["transparency"]["glass"], 1.0)
+        for old, name in zip(clear, ("kdecoration.ini", "kvantum.svg", "gtk.css")):
+            self.assertNotEqual(old, self.current(name), name)
+        loft("appearance", "glass", "theme")
+        self.assertNotIn("glass", json.loads((self.tmp / "state" / "appearance.json").read_text()).get("transparency", {}))
 
     def test_blur_clear_keeps_windows_translucent(self):
         rc, _, err = loft("appearance", "blur", "0")

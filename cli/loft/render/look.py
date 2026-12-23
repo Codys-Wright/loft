@@ -84,6 +84,8 @@ def shadow_inactive(shape: dict) -> str:
 #
 # `blur` (0 Clear … 1 Frosted) replaces the theme's blur radius: 0 turns
 # niri's blur off everywhere (windows stay translucent, just unblurred).
+# `glass` is the Liquid Glass slider itself (0 clear … 1 dense), for the
+# shell's surfaces and native windows and menus alike.
 # `terminals` / `gtk` are absolute overrides (Settings → Appearance →
 # Advanced); the window overrides are loft-niri's own (`window-glass`).
 
@@ -118,26 +120,28 @@ def dial(theme_value: float, level: float | None, clear: float, curve: float = 1
 
 NEUTRAL = {
     True: {  # dark
-        "tint": "#262626",  # glass: menus, panels, window chrome
+        "tint": "#181818",  # glass: menus, panels, window chrome
         "window": "#1f1f1f",  # the same, opaque
         "view": "#191919",  # file lists, text views
         "raised": "#2b2b2b",  # cards, dialogs, opaque popovers
         "control": "#3d3d3d",
         "field": "#141414",
-        "text": "#f2f2f2",
-        "secondary": "#c6c6c6",
-        "disabled": "#7f7f7f",
+        "text": "#ffffff",
+        "secondary": "#dcdcdc",  # on glass; the brighter, the clearer the glass
+        "quiet": "#a3a3a3",  # secondary on an opaque view (column headers)
+        "disabled": "#8a8a8a",
     },
     False: {
-        "tint": "#f8f8f8",
+        "tint": "#ffffff",
         "window": "#f3f3f3",
         "view": "#ffffff",
         "raised": "#fbfbfb",
         "control": "#ffffff",
         "field": "#ffffff",
-        "text": "#1f1f1f",
-        "secondary": "#535353",
-        "disabled": "#a2a2a2",
+        "text": "#1a1a1a",
+        "secondary": "#3c3c3c",
+        "quiet": "#6b6b6b",
+        "disabled": "#8f8f8f",
     },
 }
 READABLE = 4.5  # WCAG AA; text on glass, over any wallpaper
@@ -172,10 +176,17 @@ def dial_glass(opacity: float, level: float | None) -> float:
     return opacity + (1 - opacity) * (0.5 - lv) / 0.5 if lv <= 0.5 else opacity * (1 - (lv - 0.5) / 0.5)
 
 
-def glass_alpha(opacity: float, floor: float, level: float | None = None) -> float:
-    """The fill of menus and windows. The slider (glass.opacity through the
-    dial) covers the legible range: 0 = `floor`, 1 = 0.97 (Theme.menuFill)."""
-    return floor + (0.97 - floor) * dial_glass(opacity, level) ** 1.5
+def slider(material: dict, tr: dict | None = None) -> float:
+    """Where the Liquid Glass slider stands, 0 clear … 1 dense (Theme.glass):
+    the user's own value (`glass`), else the theme's moved by the dial."""
+    tr = tr or {}
+    return float(tr["glass"]) if "glass" in tr else dial_glass(float(material["glass"]["opacity"]), _level(tr))
+
+
+def glass_alpha(slider_: float, floor: float) -> float:
+    """The fill of menus and windows. The slider covers the legible range:
+    0 = `floor`, 1 = 0.97 (Theme.menuFill)."""
+    return floor + (0.97 - floor) * slider_**2
 
 
 def surfaces(colors: dict, material: dict, tr: dict | None = None, a11y: dict | None = None) -> dict:
@@ -184,12 +195,12 @@ def surfaces(colors: dict, material: dict, tr: dict | None = None, a11y: dict | 
     n = dict(NEUTRAL[d])
     more, g = bool((a11y or {}).get("increaseContrast")), material["glass"]
     if more:
-        n.update({"text": "#ffffff", "secondary": "#e6e6e6", "disabled": "#9a9a9a"} if d else {"text": "#000000", "secondary": "#333333", "disabled": "#7a7a7a"})
-    blurred = blur(material, tr)["on"]
-    solid = bool((a11y or {}).get("reduceTransparency")) or float(g["opacity"]) >= 1
+        n.update({"text": "#ffffff", "secondary": "#e6e6e6", "quiet": "#d0d0d0", "disabled": "#9a9a9a"} if d else {"text": "#000000", "secondary": "#333333", "quiet": "#444444", "disabled": "#7a7a7a"})
+    blurred, at = blur(material, tr)["on"], slider(material, tr)
+    solid = bool((a11y or {}).get("reduceTransparency")) or at >= 1
     ink = "#ffffff" if d else "#000000"
     floor = floor_alpha(n["tint"], n["text"], n["secondary"])
-    alpha = max(glass_alpha(float(g["opacity"]), floor, _level(tr)), 0.0 if blurred else UNBLURRED, 0.94 if more else 0.0)
+    alpha = max(glass_alpha(at, floor), 0.0 if blurred else UNBLURRED, 0.94 if more else 0.0)
     accent = palette(colors)["accent"]
     fill, on = selection(accent)
     edge, spec = float(g.get("edgeDarken", 0.35 if d else 0.18)), float(g.get("specular", 0.5 if d else 0.75))
@@ -201,15 +212,22 @@ def surfaces(colors: dict, material: dict, tr: dict | None = None, a11y: dict | 
         "separator": c.with_alpha(ink, 0.4 if more else 0.13 if d else 0.11),
         # One hairline, light on dark glass and dark on light glass.
         "hairline": c.with_alpha(ink, 0.6 if more else 0.15 if d else 0.13),
+        # The same line along the top, where glass catches the light: bright on
+        # dark glass; light glass has its highlight just inside (`specular`).
+        "edgeTop": c.with_alpha(ink, 0.6 if more else 0.15 if solid and d else min(1.0, spec * 0.84) if d else 0.13),
         # Depth, glass only: a darker rim inside the hairline, a bright line
         # and a soft sheen at the top.
         "rim": c.with_alpha("#000000", 0 if solid else edge * (0.5 if d else 0.17)),
-        "specular": c.with_alpha("#ffffff", 0 if solid else min(1.0, spec * (0.2 if d else 1.2))),
+        "specular": c.with_alpha("#ffffff", 0 if solid else min(1.0, spec * (0.1 if d else 1.2))),
         "sheen": c.with_alpha("#ffffff", 0 if solid else spec * (0.09 if d else 0.4)),
+        # A sidebar: its own pane floating in the window, a veil over the glass.
+        # Dark: mid grey, lighter than dark glass but never brighter than glass
+        # over a white wallpaper, where text has no contrast to spare.
+        "pane": c.with_alpha("#4a4a4a", 0.26) if d else c.with_alpha("#ffffff", 0.42),
         # Soft ambient first, then the contact shadow.
         "shadows": [
-            {"color": c.with_alpha("#000000", 0.34 if d else 0.16), "blur": 28, "y": 8},
-            {"color": c.with_alpha("#000000", 0.22 if d else 0.10), "blur": 5, "y": 1},
+            {"color": c.with_alpha("#000000", 0.42 if d else 0.2), "blur": 36, "y": 12},
+            {"color": c.with_alpha("#000000", 0.2 if d else 0.08), "blur": 4, "y": 1},
         ],
         "selection": fill,
         "onSelection": on,
@@ -292,7 +310,7 @@ def gtk_glass_alpha(material: dict, dark_: bool, tr: dict | None = None) -> floa
     clearer than its text can stand, whatever is behind."""
     n, tr = NEUTRAL[dark_], tr or {}
     floor = floor_alpha(n["tint"], n["text"], n["secondary"])
-    a = float(tr["gtk"]) if "gtk" in tr else glass_alpha(float(material["glass"]["opacity"]), floor, _level(tr))
+    a = float(tr["gtk"]) if "gtk" in tr else glass_alpha(slider(material, tr), floor)
     return round(max(floor, a), 3)
 
 
@@ -306,6 +324,14 @@ def window_alpha(material: dict, dark_: bool, tr: dict | None = None, a11y: dict
     return gtk_glass_alpha(material, dark_, tr)
 
 
+def window_fill(sf: dict, alpha: float) -> tuple[str, str]:
+    """(focused, in the background): a native window's fill, for Kvantum and
+    for the title bar over it. A window behind is a little denser."""
+    if alpha >= 1:
+        return sf["window"], sf["window"]
+    return c.with_alpha(sf["tint"], alpha), c.with_alpha(sf["tint"], min(1.0, alpha + 0.04))
+
+
 def transparency(material: dict, tr: dict | None, a11y: dict | None, dark_: bool) -> dict:
     """theme.json `transparency`: the dials and what they produced, for the
     shell (Theme.qml applies `level` to its own glass) and Settings."""
@@ -313,18 +339,21 @@ def transparency(material: dict, tr: dict | None, a11y: dict | None, dark_: bool
     bl = blur(material, tr)
     return {
         "level": tr.get("level"),
+        "glass": tr.get("glass"),
         "blur": tr.get("blur"),
         "terminals": tr.get("terminals"),
         "gtk": tr.get("gtk"),
         "reduced": bool((a11y or {}).get("reduceTransparency")),
         "effective": {
             "level": tr.get("level", LEVEL_THEME),
+            "glass": round(slider(material, tr), 3),
             "blur": bl["strength"],
             "blurOn": bl["on"],
             "terminals": terminal_opacity(material, tr),
             "gtk": gtk_glass_alpha(material, dark_, tr),
         },
         "theme": {
+            "glass": round(slider(material), 3),
             "blur": blur_strength(material["blur"].get("passes", 3), material["blur"].get("offset", 4)) if material["blur"]["enabled"] else 0.0,
             "terminals": terminal_opacity(material),
             "gtk": gtk_glass_alpha(material, dark_),
@@ -370,14 +399,18 @@ def fonts(typography: dict) -> dict:
 # Electron context menus (which take their colors from GTK's `menu` CSS nodes)
 # and Qt menus (Kvantum, which can't do `pad` under `radius`: qt.py).
 MENU = {
-    "radius": 13,
-    "pad": 5,  # the rows' inset from the edge
+    "radius": 14,
+    "pad": 6,  # the rows' inset from the edge
     "row_radius": 8,  # concentric: radius - pad
-    "row_height": 26,
+    "row_height": 28,
     "row_inset": 11,  # text from the row's edge
     "separator_inset": 11,
     "separator_height": 11,  # the separator row, a 1 px line in its middle
 }
+
+
+# A sidebar pane: inset in the window, concentric with its corners.
+SIDEBAR = {"margin": 8, "radius": 16}
 
 
 def menu(sf: dict) -> dict[str, str]:
@@ -391,6 +424,7 @@ def menu(sf: dict) -> dict[str, str]:
         "fill": c.with_alpha(sf["tint"], sf["menuAlpha"]) if sf["menuAlpha"] < 1 else solid,
         "solid": solid,
         "border": sf["hairline"],
+        "border_top": sf["edgeTop"],
         "rim": sf["rim"],
         "specular": sf["specular"],
         "sheen": sf["sheen"],

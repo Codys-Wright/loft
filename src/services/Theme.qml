@@ -139,27 +139,28 @@ Singleton {
     // Liquid Glass slider with look.py's formula. All of them already honour
     // Reduce transparency, Increase contrast and blur being off.
     readonly property var neutral: Object.assign({
-        "tint": dark ? "#262626" : "#f8f8f8",
+        "tint": dark ? "#181818" : "#ffffff",
         "window": dark ? "#1f1f1f" : "#f3f3f3",
         "raised": dark ? "#2b2b2b" : "#fbfbfb",
-        "text": dark ? "#f2f2f2" : "#1f1f1f",
-        "secondary": dark ? "#c6c6c6" : "#535353",
-        "disabled": dark ? "#7f7f7f" : "#a2a2a2",
-        "floor": 0.8,
+        "text": dark ? "#ffffff" : "#1a1a1a",
+        "secondary": dark ? "#dcdcdc" : "#3c3c3c",
+        "disabled": dark ? "#8a8a8a" : "#8f8f8f",
+        "floor": 0.7,
         "separator": dark ? "#ffffff21" : "#0000001c",
         "hairline": dark ? "#ffffff26" : "#00000021",
+        "edgeTop": dark ? "#ffffff6b" : "#00000021",
         "rim": dark ? "#0000002d" : "#00000008",
-        "specular": dark ? "#ffffff1a" : "#ffffffe6",
+        "specular": dark ? "#ffffff0d" : "#ffffffe6",
         "sheen": dark ? "#ffffff0b" : "#ffffff4d",
         "shadows": [],
         "selection": theme.palette.accent,
         "onSelection": "#ffffff"
     }, theme.glass.neutral ?? {})
     readonly property var menuShape: Object.assign({
-        "radius": 13,
-        "pad": 5,
+        "radius": 14,
+        "pad": 6,
         "row_radius": 8,
-        "row_height": 26,
+        "row_height": 28,
         "row_inset": 11,
         "separator_inset": 11,
         "separator_height": 11
@@ -169,8 +170,10 @@ Singleton {
     // Fill: never clearer than text and secondary text need for 4.5:1 over
     // any wallpaper (`floor`), so don't lower it or add opacity on top.
     readonly property bool menuBlur: blur
-    readonly property color menuFill: reduceTransparency ? Qt.color(neutral.raised) : withAlpha(neutral.tint, Math.max(neutral.floor + (0.97 - neutral.floor) * Math.pow(glass, 1.5), blur ? 0 : 0.94, increaseContrast ? 0.94 : 0))
+    readonly property color menuFill: reduceTransparency ? Qt.color(neutral.raised) : withAlpha(neutral.tint, Math.max(neutral.floor + (0.97 - neutral.floor) * Math.pow(glass, 2), blur ? 0 : 0.94, increaseContrast ? 0.94 : 0))
     readonly property color menuHairline: css(neutral.hairline)
+    // The hairline along the top edge, fading into menuHairline round the corners.
+    readonly property color menuEdgeTop: css(neutral.edgeTop)
     readonly property color menuRim: reduceTransparency ? "transparent" : css(neutral.rim)
     readonly property color menuSpecular: reduceTransparency ? "transparent" : css(neutral.specular)
     readonly property color menuSheen: reduceTransparency ? "transparent" : css(neutral.sheen)

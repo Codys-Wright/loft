@@ -58,6 +58,7 @@ protected:
 
 private:
     void updateLayout();
+    void updateBlur(bool again = false);
     void updateShadow();
     void setButtonsHovered(bool hovered);
     qreal radius() const;
@@ -65,6 +66,7 @@ private:
 
     KDecoration3::DecorationButtonGroup *m_buttons = nullptr;
     bool m_buttonsHovered = false;
+    QSizeF m_blurredSize; // what updateBlur(true) last ran for
     QElapsedTimer m_lastPress; // double-click on the bar → zoom
     QPointF m_lastPressPos;
 };

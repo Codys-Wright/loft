@@ -109,6 +109,11 @@ window.csd:not(.popup):not(.maximized):not(.fullscreen):focused,
 window.csd:not(.popup):not(.maximized):not(.fullscreen):not(:focused) {
   border-radius: 0 0 ${window_radius}px ${window_radius}px;
 }
+/* The top ones are the header bar's. */
+window.csd:not(.popup):not(.maximized):not(.fullscreen):focused > headerbar.titlebar,
+window.csd:not(.popup):not(.maximized):not(.fullscreen):not(:focused) > headerbar.titlebar {
+  border-radius: ${window_radius}px ${window_radius}px 0 0;
+}
 /* The window behind a GTK 3 menu: nothing outside the menu's own corners. */
 window.popup.background,
 window.popup.background:backdrop {
@@ -116,13 +121,15 @@ window.popup.background:backdrop {
 }
 
 /* GTK 4 / libadwaita: the round part is the button's image. */
+/* The beads are the title bar's (kdecoration/tahoe.h): 14 px, 9 px apart. */
 windowcontrols {
-  border-spacing: 4px;
+  margin-left: 6px;
+  border-spacing: 9px;
 }
 windowcontrols > button {
-  min-width: 16px;
-  min-height: 16px;
-  padding: 2px;
+  min-width: 14px;
+  min-height: 14px;
+  padding: 0;
   margin: 0;
   border: none;
   background: none;
@@ -139,7 +146,7 @@ headerbar windowcontrols > button > image {
   padding: 0;
   border-radius: 100%;
   color: transparent;
-  -gtk-icon-transform: scale(0.75);
+  -gtk-icon-transform: scale(0.65);
   background-image: linear-gradient(to bottom, ${specular}, transparent 55%);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14), inset 0 1px rgba(255, 255, 255, 0.4);
   transition: color 120ms ease-out;
@@ -173,14 +180,14 @@ windowcontrols:hover > button:disabled > image {
 headerbar button.titlebutton.close,
 headerbar button.titlebutton.minimize,
 headerbar button.titlebutton.maximize {
-  min-width: 16px;
-  min-height: 16px;
+  min-width: 14px;
+  min-height: 14px;
   padding: 0;
-  margin: 0 2px;
+  margin: 0 5px 0 4px;
   border: none;
   border-radius: 100%;
   color: transparent;
-  -gtk-icon-transform: scale(0.75);
+  -gtk-icon-transform: scale(0.65);
   background-image: linear-gradient(to bottom, ${specular}, transparent 55%);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14), inset 0 1px rgba(255, 255, 255, 0.4);
 }
@@ -511,27 +518,27 @@ row.spin.success {
 }
 
 /* ── Golden Gate sidebars, every libadwaita app ────────────────────────────
- * Edge to edge: no inset card, no margin, no shadow (MacTahoe floats every
- * .sidebar-pane as a rounded card and paints the content area with a 9000px
- * box-shadow spread), a hairline toward the content, the theme's sidebar color,
- * and macOS rows: a soft pill for the selection, text in the text color, icons
- * in the accent. Opaque here: only the apps below are glass. */
+ * A pane of its own floating in the window, as macOS 26's: inset, round, a
+ * hairline that is bright along the top and a soft shadow, and macOS rows: a
+ * soft pill for the selection, text in the text color, icons in the accent.
+ * Opaque here (raised over the window's color): only the apps below are glass.
+ * The :not()s lift it over MacTahoe's own floating card, whose content area
+ * paints a 9000px box-shadow spread. */
 window .sidebar-pane:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e) {
-  margin: 0;
-  border-radius: 0;
-  border: none;
-  box-shadow: none;
+  margin: ${pane_margin}px;
+  border-radius: ${pane_radius}px;
+  border: 1px solid ${menu_border};
+  border-top-color: ${menu_border_top};
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
   background-image: none;
   background-color: @sidebar_bg_color;
   color: @sidebar_fg_color;
 }
-window .sidebar-pane:dir(ltr):not(.end):not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d),
-window .sidebar-pane.end:dir(rtl):not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d) {
-  box-shadow: inset -1px 0 ${gtk_hairline};
-}
-window .sidebar-pane:dir(rtl):not(.end):not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d),
-window .sidebar-pane.end:dir(ltr):not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d) {
-  box-shadow: inset 1px 0 ${gtk_hairline};
+window .sidebar-pane headerbar,
+window .sidebar-pane toolbarview > .top-bar,
+window .sidebar-pane .navigation-sidebar {
+  background: none;
+  box-shadow: none;
 }
 .sidebar-pane banner > revealer > widget,
 .content-pane .sidebar-pane banner > revealer > widget,
@@ -571,9 +578,9 @@ filechooser paned.horizontal > separator {
 }
 
 /* ── Golden Gate glass sidebar: Nautilus (Files) and its file chooser ──────
- * The window is transparent, the sidebar a tint of the theme's glass over the
- * blur niri draws behind the window (the window rule in niri.kdl, by app id),
- * and the file view opaque. GTK CSS can't match an app id and libadwaita gives
+ * The window is a tint of the theme's glass over the blur niri draws behind it
+ * (the window rule in niri.kdl, by app id), the sidebar a lighter pane floating
+ * in it, and the file view opaque. GTK CSS can't match an app id and libadwaita gives
  * windows no per-app class, so glass is opt-in per window class here plus the
  * same app in niri.kdl. The file chooser GTK apps get through the portal
  * (xdg-desktop-portal-gnome hands it to Nautilus: .nautilus-file-chooser) is a
@@ -586,11 +593,11 @@ window.nautilus-window.background:backdrop,
 window.nautilus-file-chooser,
 window.nautilus-file-chooser.background,
 window.nautilus-file-chooser.background:backdrop {
-  background-color: transparent;
+  background-color: ${gtk_sidebar_glass};
 }
 window.nautilus-window .sidebar-pane:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e),
 window.nautilus-file-chooser .sidebar-pane:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e) {
-  background-color: ${gtk_sidebar_glass};
+  background-color: ${gtk_pane};
 }
 /* Narrow window: libadwaita collapses the split view and drops the pane
  * classes, so paint its children (the sidebar then slides over the file view,
@@ -679,7 +686,7 @@ button:not(.flat):not(.suggested-action):not(.destructive-action):not(.titlebutt
   border-color: transparent;
   background-image: none;
   background-color: ${n_button};
-  box-shadow: none;
+  box-shadow: inset 0 1px ${n_edge_top}, inset 0 0 0 1px ${n_edge};
 }
 button:not(.flat):not(.suggested-action):not(.destructive-action):not(.titlebutton):not(:checked):not(.link):hover:not(.loft-a) {
   background-color: ${n_button_hover};
@@ -689,6 +696,67 @@ button:not(.flat):not(.suggested-action):not(.destructive-action):not(.titlebutt
 }
 windowcontrols > button:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e):not(.loft-f):not(.loft-g):not(.loft-h) {
   background-color: transparent;
+  box-shadow: none;
+}
+/* Capsules, as macOS 26's; in a linked group only its two ends are round. */
+button:not(.titlebutton):not(.loft-a) {
+  border-radius: 99px;
+}
+button.text-button:not(.titlebutton) {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+.linked:not(.vertical) > button:not(:only-child):not(.titlebutton):not(.loft-a) {
+  border-radius: 0;
+}
+.linked:not(.vertical) > button:first-child:not(:only-child):not(.titlebutton):not(.loft-a) {
+  border-radius: 99px 0 0 99px;
+}
+.linked:not(.vertical) > button:last-child:not(:only-child):not(.titlebutton):not(.loft-a) {
+  border-radius: 0 99px 99px 0;
+}
+.linked.vertical > button:not(:only-child):not(.titlebutton):not(.loft-a),
+spinbutton button:not(.titlebutton):not(.loft-a),
+entry button:not(.titlebutton):not(.loft-a),
+treeview button:not(.titlebutton):not(.loft-a),
+columnview button:not(.titlebutton):not(.loft-a) {
+  border-radius: 0;
+}
+entry:not(.flat),
+spinbutton:not(.flat) {
+  border-radius: 10px;
+}
+/* Quieter column headers, on the list's own surface. */
+treeview.view > header,
+columnview > header,
+treeview.view > header > button:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e):not(.loft-f):not(.loft-g):not(.loft-h),
+columnview > header > button:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e):not(.loft-f):not(.loft-g):not(.loft-h) {
+  border: none;
+  border-color: transparent;
+  background-color: @view_bg_color;
+  background-image: none;
+  box-shadow: none;
+}
+treeview.view > header > button:not(:hover),
+columnview > header > button:not(:hover) {
+  color: ${n_quiet};
+  font-weight: normal;
+}
+/* GTK 4 lists: inset, round rows with a solid selection (a GTK 3 tree view
+ * can't do either). */
+columnview {
+  padding: 4px 8px;
+}
+columnview > listview > row {
+  border-radius: 8px;
+}
+columnview > listview > row:selected:not(.loft-a) {
+  background-color: ${n_selection};
+  color: ${n_on_selection};
+}
+columnview > listview > row:selected:backdrop:not(.loft-a) {
+  background-color: ${gtk_sidebar_selected};
+  color: ${n_text};
 }
 button:not(.suggested-action):not(.destructive-action):not(.titlebutton):not(:checked):not(.link):not(:disabled):not(.loft-a) {
   text-shadow: none;
@@ -784,7 +852,7 @@ menu,
   border-radius: ${menu_radius}px;
   background-color: ${menu_solid};
   color: ${menu_text};
-  box-shadow: inset 0 0 0 1px ${menu_border}, inset 0 2px ${menu_specular};
+  box-shadow: inset 0 1px ${menu_border_top}, inset 0 0 0 1px ${menu_border}, inset 0 2px ${menu_specular};
 }
 .csd.popup decoration,
 .popup decoration {
@@ -859,6 +927,7 @@ popover.menu > contents,
 popover.menu.background > contents:not(.loft-a) {
   padding: ${menu_pad}px;
   border: 1px solid ${menu_border};
+  border-top-color: ${menu_border_top};
   border-radius: ${menu_radius}px;
   background-color: ${menu_solid};
   color: ${menu_text};

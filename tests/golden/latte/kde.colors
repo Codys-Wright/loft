@@ -35,8 +35,8 @@ IntensityEffect=0
 [Colors:Window]
 BackgroundNormal=243,243,243
 BackgroundAlternate=251,251,251
-ForegroundNormal=31,31,31
-ForegroundInactive=83,83,83
+ForegroundNormal=26,26,26
+ForegroundInactive=60,60,60
 ForegroundActive=30,102,245
 ForegroundLink=30,102,245
 ForegroundVisited=136,57,239
@@ -49,8 +49,8 @@ DecorationHover=30,102,245
 [Colors:Header]
 BackgroundNormal=243,243,243
 BackgroundAlternate=251,251,251
-ForegroundNormal=31,31,31
-ForegroundInactive=83,83,83
+ForegroundNormal=26,26,26
+ForegroundInactive=60,60,60
 ForegroundActive=30,102,245
 ForegroundLink=30,102,245
 ForegroundVisited=136,57,239
@@ -62,9 +62,9 @@ DecorationHover=30,102,245
 
 [Colors:View]
 BackgroundNormal=255,255,255
-BackgroundAlternate=247,247,247
-ForegroundNormal=31,31,31
-ForegroundInactive=83,83,83
+BackgroundAlternate=255,255,255
+ForegroundNormal=26,26,26
+ForegroundInactive=60,60,60
 ForegroundActive=30,102,245
 ForegroundLink=30,102,245
 ForegroundVisited=136,57,239
@@ -77,8 +77,8 @@ DecorationHover=30,102,245
 [Colors:Button]
 BackgroundNormal=255,255,255
 BackgroundAlternate=251,251,251
-ForegroundNormal=31,31,31
-ForegroundInactive=83,83,83
+ForegroundNormal=26,26,26
+ForegroundInactive=60,60,60
 ForegroundActive=30,102,245
 ForegroundLink=30,102,245
 ForegroundVisited=136,57,239
@@ -105,8 +105,8 @@ DecorationHover=30,102,245
 [Colors:Tooltip]
 BackgroundNormal=251,251,251
 BackgroundAlternate=251,251,251
-ForegroundNormal=31,31,31
-ForegroundInactive=83,83,83
+ForegroundNormal=26,26,26
+ForegroundInactive=60,60,60
 ForegroundActive=30,102,245
 ForegroundLink=30,102,245
 ForegroundVisited=136,57,239
@@ -119,8 +119,8 @@ DecorationHover=30,102,245
 [Colors:Complementary]
 BackgroundNormal=251,251,251
 BackgroundAlternate=220,220,220
-ForegroundNormal=31,31,31
-ForegroundInactive=83,83,83
+ForegroundNormal=26,26,26
+ForegroundInactive=60,60,60
 ForegroundActive=30,102,245
 ForegroundLink=30,102,245
 ForegroundVisited=136,57,239
@@ -133,7 +133,7 @@ DecorationHover=30,102,245
 [WM]
 activeBackground=243,243,243
 activeBlend=243,243,243
-activeForeground=31,31,31
+activeForeground=26,26,26
 inactiveBackground=243,243,243
 inactiveBlend=243,243,243
-inactiveForeground=83,83,83
+inactiveForeground=60,60,60

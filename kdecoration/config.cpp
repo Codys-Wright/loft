@@ -34,12 +34,19 @@ Look tahoeLook(bool dark)
     look.dark = dark;
     look.titleBarActive = p.bar;
     look.titleBarInactive = p.barInactive;
+    look.edgeActive = look.edgeTopActive = p.highlight;
+    look.edgeInactive = look.edgeTopInactive = p.highlightInactive;
     look.textActive = p.text;
     look.textInactive = p.textInactive;
     look.cornerRadius = Tahoe::CornerRadius;
     look.titleBarHeight = Tahoe::TitleBarHeight;
     look.fontSize = Tahoe::TitleFontSize;
     return look;
+}
+
+bool Look::themed() const
+{
+    return titleBarActive != Tahoe::palette(dark).bar;
 }
 
 Look parseLook(const QString &ini)
@@ -71,6 +78,10 @@ Look parseLook(const QString &ini)
     static const QList<std::pair<const char *, QColor Look::*>> colors = {
         {"TitleBarActive", &Look::titleBarActive},
         {"TitleBarInactive", &Look::titleBarInactive},
+        {"EdgeTopActive", &Look::edgeTopActive},
+        {"EdgeTopInactive", &Look::edgeTopInactive},
+        {"EdgeActive", &Look::edgeActive},
+        {"EdgeInactive", &Look::edgeInactive},
         {"TextActive", &Look::textActive},
         {"TextInactive", &Look::textInactive},
     };

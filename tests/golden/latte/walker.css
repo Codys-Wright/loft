@@ -16,6 +16,6 @@
 @define-color loft_warn #df8e1d;
 
 /* The launcher is a more opaque glass sheet than the bar. */
-@define-color loft_glass rgba(248, 248, 248, 0.8);
+@define-color loft_glass rgba(255, 255, 255, 0.8);
 @define-color loft_glass_border rgba(255, 255, 255, 0.6);
 @define-color loft_selection rgba(76, 79, 105, 0.12);

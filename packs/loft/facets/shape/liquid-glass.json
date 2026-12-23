@@ -1,0 +1,12 @@
+{
+  "$schema": "https://loft.dev/schema/facet-1.json",
+  "kind": "shape",
+  "id": "liquid-glass",
+  "name": "Liquid Glass",
+  "description": "macOS 26: windows as round as Loft's KWin title bar",
+  "data": {
+    "radius": {
+      "window": 24
+    }
+  }
+}

@@ -14,7 +14,7 @@
     "colors": "colors:graphite",
     "material": "material:liquid-glass",
     "motion": "motion:loft",
-    "shape": "shape:loft",
+    "shape": "shape:liquid-glass",
     "typography": "typography:loft",
     "icons": "icons:system",
     "lock": "lock:loft",

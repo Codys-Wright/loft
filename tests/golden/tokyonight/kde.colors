@@ -35,8 +35,8 @@ IntensityEffect=0
 [Colors:Window]
 BackgroundNormal=31,31,31
 BackgroundAlternate=43,43,43
-ForegroundNormal=242,242,242
-ForegroundInactive=198,198,198
+ForegroundNormal=255,255,255
+ForegroundInactive=220,220,220
 ForegroundActive=122,162,247
 ForegroundLink=122,162,247
 ForegroundVisited=187,154,247
@@ -49,8 +49,8 @@ DecorationHover=122,162,247
 [Colors:Header]
 BackgroundNormal=31,31,31
 BackgroundAlternate=43,43,43
-ForegroundNormal=242,242,242
-ForegroundInactive=198,198,198
+ForegroundNormal=255,255,255
+ForegroundInactive=220,220,220
 ForegroundActive=122,162,247
 ForegroundLink=122,162,247
 ForegroundVisited=187,154,247
@@ -62,9 +62,9 @@ DecorationHover=122,162,247
 
 [Colors:View]
 BackgroundNormal=25,25,25
-BackgroundAlternate=32,32,32
-ForegroundNormal=242,242,242
-ForegroundInactive=198,198,198
+BackgroundAlternate=25,25,25
+ForegroundNormal=255,255,255
+ForegroundInactive=220,220,220
 ForegroundActive=122,162,247
 ForegroundLink=122,162,247
 ForegroundVisited=187,154,247
@@ -77,8 +77,8 @@ DecorationHover=122,162,247
 [Colors:Button]
 BackgroundNormal=61,61,61
 BackgroundAlternate=43,43,43
-ForegroundNormal=242,242,242
-ForegroundInactive=198,198,198
+ForegroundNormal=255,255,255
+ForegroundInactive=220,220,220
 ForegroundActive=122,162,247
 ForegroundLink=122,162,247
 ForegroundVisited=187,154,247
@@ -105,8 +105,8 @@ DecorationHover=122,162,247
 [Colors:Tooltip]
 BackgroundNormal=43,43,43
 BackgroundAlternate=43,43,43
-ForegroundNormal=242,242,242
-ForegroundInactive=198,198,198
+ForegroundNormal=255,255,255
+ForegroundInactive=220,220,220
 ForegroundActive=122,162,247
 ForegroundLink=122,162,247
 ForegroundVisited=187,154,247
@@ -119,8 +119,8 @@ DecorationHover=122,162,247
 [Colors:Complementary]
 BackgroundNormal=43,43,43
 BackgroundAlternate=61,61,61
-ForegroundNormal=242,242,242
-ForegroundInactive=198,198,198
+ForegroundNormal=255,255,255
+ForegroundInactive=220,220,220
 ForegroundActive=122,162,247
 ForegroundLink=122,162,247
 ForegroundVisited=187,154,247
@@ -133,7 +133,7 @@ DecorationHover=122,162,247
 [WM]
 activeBackground=31,31,31
 activeBlend=31,31,31
-activeForeground=242,242,242
+activeForeground=255,255,255
 inactiveBackground=31,31,31
 inactiveBlend=31,31,31
-inactiveForeground=198,198,198
+inactiveForeground=220,220,220

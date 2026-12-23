@@ -42,11 +42,13 @@ palette stays in terminals, wallpapers and editors. `cli/loft/render/look.py`
 
 | Shell (`Theme.`) | theme.json | What |
 |---|---|---|
-| `menuFill` | `glass.neutral.tint`, `floor`, `menuAlpha` | the fill. Alpha: the slider covers the legible range, 0 = `floor`, 1 = 0.97; opaque `raised` under Reduce transparency; ≥ 0.94 without blur or with Increase contrast |
+| `menuFill` | `glass.neutral.tint`, `floor`, `menuAlpha` | the fill. Alpha: the Liquid Glass slider covers the legible range, 0 = `floor`, 1 = 0.97, squared so most of it is clear; opaque `raised` under Reduce transparency; ≥ 0.94 without blur or with Increase contrast |
 | `menuBlur` | `glass.blur` | ask the compositor for blur |
 | `menuHairline` | `hairline` | the one outline, 1 px: light on dark glass, dark on light glass |
+| `menuEdgeTop` | `edgeTop` | the same line along the top, where the light falls: bright on dark glass |
 | `menuRim` | `rim` | 1 px just inside it, a little darker |
 | `menuSpecular`, `menuSheen` | `specular`, `sheen` | a 1 px highlight along the top, and a soft gradient down from it |
+| (native only) | `pane` | a sidebar: a veil over the window's glass |
 | `menuShadows` | `shadows` | `[{color, blur, y}]`: soft ambient, then contact |
 | `menuText`, `menuSecondary`, `menuDisabled` | `text`, `secondary`, `disabled` | rows; shortcuts, headers and chevrons; unavailable rows |
 | `menuSeparator` | `separator` | 1 px, centred in a `menuSeparatorHeight` row |
@@ -60,10 +62,20 @@ that covers every wallpaper, with blur or without. No dial goes below it, and th
 veils controls add on top stay thin enough for their text too (`tests/test_glass.py`
 tries every dial position over both).
 
-**What native toolkits can't do.** Refraction is the shell's only. Qt (Kvantum) blurs
-its menus through KWin, but its corner has to fit the frame that also pads the rows, so
-Qt menus are 10.5 px round with a 9 px inset instead of 13 and 5, and their shadow has no
-downward offset. GTK, Chromium and Electron can't ask for blur: their menus are opaque.
+**One slider.** Settings → Appearance → Liquid Glass drives native apps too: the shell
+passes it on as the `glass` dial (`loft appearance glass`, `Transparency.qml`), and
+Kvantum, GTK and the KWin title bar are rendered with the same `glass_alpha()`.
+
+**Native windows.** The title bar is the window's own glass, traffic lights at the left.
+Buttons are capsules, fields 10 px round, lists rounded panes with inset, rounded
+selected rows, column headers quiet. Sidebars float in the window as their own pane
+(`look.SIDEBAR`: 8 px in, 16 px round); in the shell they stay edge to edge.
+
+**What native toolkits can't do.** Refraction is the shell's only. Qt's menu shadow has
+no downward offset, and in a light theme the default Qt button is a tint with an accent
+ring: Kvantum has one text color for default and plain buttons, and white on both can't
+be read. GTK 3, Chromium and Electron can't ask for blur, and KWin has no rule that adds
+it to a popup, so their menus are opaque. GTK 3 lists can't be inset.
 
 **Built in.** `liquid-glass` (dark) and `liquid-glass@light` pair this material with
 neutral palettes and one blue accent. Every other theme gets the same material.
@@ -115,16 +127,15 @@ neutral palettes and one blue accent. Every other theme gets the same material.
   `programs.loft.gtk` (default on) imports it from `~/.config/gtk-{3,4}.0/gtk.css`
   and puts the window buttons on the left (settings.ini + GNOME's `button-layout`
   key, which libadwaita reads through the portal).
-- **Golden Gate sidebars (every libadwaita app)** — any `.sidebar-pane` is
-  edge to edge (no inset card, margin or shadow), the theme's sidebar color, a
-  hairline toward the content, rows in the text color with accent icons and a
+- **Sidebars (every libadwaita app)** — any `.sidebar-pane` floats in the window,
+  inset and rounded (`look.SIDEBAR`), with a faint outline lit from above, rows in the text color with accent icons and a
   soft selection pill (Settings-like apps, Characters, …). GTK's own file
   chooser gets the same rows.
 - **Glass sidebars (Nautilus and its file chooser)** — the same `gtk.css` makes
   Files' window (`.nautilus-window`) and the portal file chooser GTK apps get
   (`.nautilus-file-chooser`: xdg-desktop-portal-gnome hands it to Nautilus)
-  transparent, the `.sidebar-pane` a tint of the theme's glass
-  (`gtk_sidebar_glass`, dense enough to read over any wallpaper; opaque when the
+  a tint of the theme's glass, the `.sidebar-pane` a veil on it
+  (`gtk_sidebar_glass`, `gtk_pane`, dense enough to read over any wallpaper; opaque when the
   theme turns blur off) and the file view opaque; a niri window rule
   (`templates/render/niri.kdl`, `org.gnome.Nautilus`) blurs behind it. Narrow
   windows (collapsed split view) go opaque. Selected files are an accent tint,
@@ -141,7 +152,7 @@ neutral palettes and one blue accent. Every other theme gets the same material.
   layout), and there are no traffic lights: Qt apps draw no window buttons on
   niri. Assigned to Dolphin only (Kvantum `[Applications]`, dolphinrc keys),
   never as a global Qt style.
-  Places rows sit 10 px inside the sidebar with inset hover / selection pills,
+  Places is a floating pane with inset hover / selection pills,
   through `dolphin.qss` (a style sheet the `dolphin` launcher passes; the
   only lever that moves KIO's Places viewport).
 - **GTK 4 base theme (optional)** — `programs.loft.gtkBase.{dark,light}`: a full
