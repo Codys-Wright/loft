@@ -48,6 +48,10 @@
 #   loft-kdecoration  Loft's KWin decoration plugin builds against KDecoration3 and its
 #                   ctest passes (kdecoration.ini parsing: appearance, Tahoe defaults,
 #                   #rrggbbaa overrides, clamps)
+#   qml-syntax      every QML/JS file under src/ and lock/ parses (qmllint; unresolved
+#                   types and imports are ignored), and a broken file is caught
+#   kwin-bridge     the KWin script (crates/loft-kwin/src/bridge.js) against a fake
+#                   workspace: snapshots, name lookup, window rules, expected windows
 #   spicetify-live  Spotify's live recolor extension (spicetify/loft-live.js): colors.css
 #                   re-read cache-busted and swapped in at the same cascade slot
 #   loft-input      the test driver builds and its tests pass (keymaps, combos,
@@ -200,6 +204,22 @@
 
         clipboard-urlclean = check "clipboard-urlclean" [ pkgs.nodejs-slim ] ''
           node ${../tests/urlclean.test.js} ${../src/services/urlclean.js}
+          touch $out
+        '';
+
+        qml-syntax = check "qml-syntax" [ pkgs.python3 ] ''
+          lint="python3 ${../tests/qml_syntax.py} --qmllint ${lib.getExe' pkgs.kdePackages.qtdeclarative "qmllint"}"
+          $lint ${../src} ${../lock}
+          printf 'import QtQuick\nItem { width: (1 + ; }\n' > Broken.qml
+          if $lint Broken.qml; then
+            echo "qml-syntax: a broken file passed" >&2
+            exit 1
+          fi
+          touch $out
+        '';
+
+        kwin-bridge = check "kwin-bridge" [ pkgs.nodejs-slim ] ''
+          node ${../tests/kwin-bridge.test.js} ${../crates/loft-kwin/src/bridge.js}
           touch $out
         '';
 

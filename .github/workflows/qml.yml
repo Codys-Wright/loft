@@ -1,0 +1,33 @@
+# The fast shell checks on every pull request: all QML/JS under src/ and lock/
+# parses, and the KWin bridge script's unit tests pass. Both are also part of
+# `nix flake check` (checks.yml), which is too slow for pull requests. Hosted,
+# since the self-hosted runner refuses pull requests; nothing of Loft's is
+# compiled, Qt and Node come from cache.nixos.org.
+name: QML
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qml-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qml:
+    name: QML syntax and KWin bridge
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: DeterminateSystems/nix-installer-action@main
+      - name: Check
+        run: >-
+          nix build --no-link --no-update-lock-file --print-build-logs --keep-going
+          .#checks.x86_64-linux.qml-syntax
+          .#checks.x86_64-linux.kwin-bridge
