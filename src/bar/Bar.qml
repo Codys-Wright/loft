@@ -358,6 +358,7 @@ PanelWindow {
 
         HermesPill {
             id: hermes
+            barHeight: root.barHeight
             visible: Hermes.enabled && Hermes.screen === root.modelData && room >= 150
             anchors.verticalCenter: parent.verticalCenter
             readonly property real endX: face.wsPosition === "right" && workspaces.visible ? workspaces.x - 8 : statusRow.visible ? statusRow.x - 8 : parent.width - 10

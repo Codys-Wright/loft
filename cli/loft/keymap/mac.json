@@ -118,7 +118,7 @@
       "section": "modmap",
       "on": false,
       "remap": {
-        "Ctrl_R": "F23"
+        "Ctrl_R": "F19"
       }
     },
     {

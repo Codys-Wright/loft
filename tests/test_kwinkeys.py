@@ -80,7 +80,12 @@ class FromShellBinds(unittest.TestCase):
 
     def test_hermes_uses_kwin_key_edges(self):
         action = self.by_id["hermes"]
-        self.assertEqual((kwinkeys.name_of(action), action.keys), ("loft-hermes", "F23"))
+        # The default evdev XKB map turns FK23 into a touchpad key, not F23.
+        self.assertEqual((kwinkeys.name_of(action), action.keys), ("loft-hermes", "F19"))
+        groups = json.loads((REPO / "cli/loft/keymap/mac.json").read_text())["groups"]
+        group = next(g for g in groups if g["id"] == "hermes-voice")
+        self.assertFalse(group["on"])
+        self.assertEqual(group["remap"], {"Ctrl_R": action.keys})
         self.assertIsNone(action.command)
 
     def test_ipc_actions_run_the_command(self):

@@ -25,6 +25,9 @@ function parse(line, previous) {
         return null;
     if (![s.transcript, s.reply, s.tool, s.error].every(x => typeof x === "string"))
         return null;
+    if ((s.active !== undefined && typeof s.active !== "boolean") ||
+        [s.engine, s.agent].some(x => x !== undefined && typeof x !== "string"))
+        return null;
     return s;
 }
 
@@ -33,7 +36,7 @@ function detail(s) {
     case "error": return s.error;
     case "working": return s.tool;
     case "idle":
-    case "speaking": return s.reply.trim().split(/\r?\n/)[0].slice(0, 180);
+    case "speaking": return s.reply.trim();
     default: return s.transcript || s.reply;
     }
 }

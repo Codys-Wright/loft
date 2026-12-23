@@ -766,8 +766,9 @@ def build(binds_text: str, overrides: dict | None = None) -> tuple[list[Action],
         actions.append(wm)
     # Modifier-only shortcuts lose handedness. The opt-in xremap group
     # gives Right Ctrl a distinct key; loft-kwin forwards both edges.
-    if not any(a.keys == "F23" or a.id == "hermes" for a in actions):
-        actions.append(Action(id="hermes", keys="F23", text="Loft: Hermes voice", kind="kwin", js=""))
+    # FK23 is XF86TouchpadOff on evdev; FK19 actually reaches KWin as F19.
+    if not any(a.keys == "F19" or a.id == "hermes" for a in actions):
+        actions.append(Action(id="hermes", keys="F19", text="Loft: Hermes voice", kind="kwin", js=""))
     return actions, kde + skipped
 
 

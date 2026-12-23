@@ -65,10 +65,17 @@ ColumnLayout {
         }
         SettingsRow {
             visible: Hermes.enabled
+            id: ctrlRow
             label: "Use Right Ctrl"
-            hint: "Reserves this key for Hermes through Loft’s Plasma keyboard layer (F23), even when muted."
+            readonly property bool available: KeyRemaps.groups.some(g => g.id === "hermes-voice" && g.remap?.Ctrl_R === "F19")
+            readonly property bool conflict: KeyRemaps.groups.some(g => g.id !== "hermes-voice" && g.on && g.remap?.Ctrl_R !== undefined)
+            hint: !available ? "Requires the updated Loft keyboard package (hermes-voice → F19) and the loft-hermes KWin shortcut."
+                : conflict ? "Turn off the other Right Ctrl remap in Keyboard Remaps first."
+                : !KeyRemaps.following ? "Loft’s Plasma keyboard service is not reading the remaps."
+                : "Reserves Right Ctrl for Hermes via F19, even when muted. Requires the loft-hermes KWin shortcut."
             SettingsSwitch {
                 checked: KeyRemaps.groups.some(g => g.id === "hermes-voice" && g.on)
+                enabled: !KeyRemaps.busy && (checked || (ctrlRow.available && !ctrlRow.conflict))
                 onToggled: on => KeyRemaps.setGroup("hermes-voice", on ? "on" : "off")
             }
         }

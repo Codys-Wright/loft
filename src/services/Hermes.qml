@@ -60,8 +60,31 @@ Singleton {
         sock.connected = false;
         reset();
     }
+    // KWin registers F19 for the session even when the remap is off. Only
+    // accept it while the switch's rendered Right Ctrl mapping is present.
+    FileView {
+        id: keymap
+        property bool mapped: false
+        path: root.enabled ? `${Settings.stateDir}/xremap/config.json` : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoadFailed: mapped = false
+        onLoaded: {
+            try {
+                mapped = JSON.parse(text()).modmap.some(m => m.remap?.Ctrl_R === "F19");
+            } catch (_) {
+                mapped = false;
+            }
+        }
+        onMappedChanged: if (!mapped) {
+            holdTimer.stop();
+            if (root.gesture.held) root.send("ptt", false);
+            root.gesture = {};
+        }
+    }
     Connections {
-        target: root.online ? KWin : null
+        target: root.online && keymap.mapped ? KWin : null
         function onShortcutKey(id, state) {
             if (id !== "hermes" || (state !== "pressed" && state !== "released")) return;
             const down = state === "pressed";
