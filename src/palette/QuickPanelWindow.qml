@@ -37,10 +37,9 @@ PanelWindow {
 
     // Only once the panel stops scaling: the region follows geometry, not scale.
     BackgroundEffect.blurRegion: blur
-    Region {
+    GlassBlur {
         id: blur
-        item: Theme.blur && shown && panel.scale === 1 ? panel : null
-        radius: panel.radius
+        glass: Theme.menuBlur && shown && panel.scale === 1 ? panel : null
     }
 
     property string query: ""
@@ -191,21 +190,22 @@ PanelWindow {
         x: Math.round(Math.max(12, Math.min(root.width - width - 12, (root.atPointer ? px : root.width / 2) - width / 2)))
         y: Math.round(Math.max(40, Math.min(root.height - height - 12, root.atPointer && QuickPanel.pointerY >= 0 ? py - 34 : root.height * 0.38 - height / 2)))
         radius: Theme.panelRadius + 8
-        strength: 1.6
+        menu: true
+        density: 0.88
         transformOrigin: Item.Top
 
         opacity: root.shown && root.placed ? 1 : 0
-        scale: root.shown && root.placed ? 1 : 0.94
+        scale: Motion.reduce || (root.shown && root.placed) ? 1 : 0.96
         Behavior on opacity {
             NumberAnimation {
                 id: fade
-                duration: root.shown ? 200 : 140
+                duration: Motion.reduce ? 0 : root.shown ? 160 : Motion.menuFade
                 easing.type: Easing.OutQuart
             }
         }
         Behavior on scale {
             NumberAnimation {
-                duration: 200
+                duration: 160
                 easing.type: Easing.OutQuart
             }
         }
@@ -233,14 +233,14 @@ PanelWindow {
                 Icon {
                     text: "󰍉"
                     size: 17
-                    color: Theme.subtext
+                    color: Theme.menuSecondary
                 }
 
                 TextInput {
                     id: search
                     Layout.fillWidth: true
-                    color: Theme.text
-                    selectionColor: Theme.withAlpha(Theme.accent, 0.5)
+                    color: Theme.menuText
+                    selectionColor: Theme.withAlpha(Theme.menuSelection, 0.5)
                     font.family: Theme.fontUi
                     font.pixelSize: 16
                     clip: true
@@ -253,7 +253,7 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: search.text === ""
                         text: "Search tools, clipboard, snippets"
-                        color: Theme.withAlpha(Theme.subtext, 0.7)
+                        color: Theme.withAlpha(Theme.menuSecondary, 0.7)
                         font: search.font
                     }
 
@@ -286,12 +286,12 @@ PanelWindow {
                     implicitWidth: 26
                     implicitHeight: 26
                     radius: 13
-                    color: gear.containsMouse ? Theme.withAlpha(Theme.text, 0.14) : "transparent"
+                    color: gear.containsMouse ? Theme.withAlpha(Theme.menuText, 0.14) : "transparent"
                     Icon {
                         anchors.centerIn: parent
                         text: "󰒓"
                         size: 14
-                        color: Theme.subtext
+                        color: Theme.menuSecondary
                     }
                     MouseArea {
                         id: gear
@@ -306,7 +306,7 @@ PanelWindow {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 1
-                color: Theme.glassBorder
+                color: Theme.menuSeparator
             }
 
             Text {
@@ -316,7 +316,7 @@ PanelWindow {
                 visible: root.count === 0
                 horizontalAlignment: Text.AlignHCenter
                 text: root.query ? "No matches" : "Add tools in Settings → Desktop & Dock → Quick Panel"
-                color: Theme.subtext
+                color: Theme.menuSecondary
                 font.family: Theme.fontUi
                 font.pixelSize: 13
             }
@@ -334,7 +334,7 @@ PanelWindow {
                         visible: sec.modelData.title !== ""
                         Layout.leftMargin: 6
                         text: sec.modelData.title
-                        color: Theme.subtext
+                        color: Theme.menuSecondary
                         font.family: Theme.fontUi
                         font.pixelSize: 11
                         font.weight: Font.DemiBold
@@ -378,9 +378,9 @@ PanelWindow {
                 Layout.leftMargin: 6
                 Layout.topMargin: 2
                 text: "↵ run   ⇥ next   ⌃, edit   esc close"
-                color: Theme.withAlpha(Theme.subtext, 0.8)
+                color: Theme.menuSecondary
                 font.family: Theme.fontUi
-                font.pixelSize: 10
+                font.pixelSize: 11
             }
         }
     }
@@ -401,7 +401,7 @@ PanelWindow {
             anchors.fill: parent
             anchors.margins: 2
             radius: 14
-            color: tile.selected ? Theme.withAlpha(Theme.accent, 0.24) : hit.containsMouse ? Theme.withAlpha(Theme.text, 0.07) : "transparent"
+            color: tile.selected ? Theme.withAlpha(Theme.menuText, 0.13) : hit.containsMouse ? Theme.withAlpha(Theme.menuText, 0.07) : "transparent"
             Behavior on color {
                 ColorAnimation {
                     duration: 120
@@ -416,7 +416,7 @@ PanelWindow {
             width: 42
             height: 42
             radius: 21
-            color: tile.on ? Theme.accent : Theme.withAlpha(Theme.text, tile.entry.kind === "app" ? 0 : 0.13)
+            color: tile.on ? Theme.menuSelection : Theme.withAlpha(Theme.menuText, tile.entry.kind === "app" ? 0 : 0.13)
             scale: hit.pressed ? 0.92 : 1
             Behavior on scale {
                 NumberAnimation {
@@ -434,7 +434,7 @@ PanelWindow {
                 anchors.centerIn: parent
                 text: Actions.icon(tile.item.id)
                 size: 19
-                color: tile.on ? Theme.bg : Theme.text
+                color: tile.on ? Theme.menuOnSelection : Theme.menuText
             }
             AppIcon {
                 visible: tile.entry.kind === "app"
@@ -459,7 +459,7 @@ PanelWindow {
             wrapMode: Text.Wrap
             maximumLineCount: 2
             elide: Text.ElideRight
-            color: Theme.text
+            color: Theme.menuText
             font.family: Theme.fontUi
             font.pixelSize: 10
             lineHeight: 0.95
@@ -485,8 +485,8 @@ PanelWindow {
         readonly property string image: isClip && item.clip.image ? (Clipboard.images[item.clip.id] ?? "") : ""
 
         implicitHeight: 34
-        radius: 10
-        color: selected ? Theme.withAlpha(Theme.accent, 0.24) : lineHit.containsMouse ? Theme.withAlpha(Theme.text, 0.07) : "transparent"
+        radius: Theme.menuRowRadius + 2
+        color: selected ? Theme.menuSelection : lineHit.containsMouse ? Theme.withAlpha(Theme.menuText, 0.07) : "transparent"
 
         Component.onCompleted: if (isClip && item.clip.image)
             Clipboard.decodeImage(item.clip)
@@ -507,7 +507,7 @@ PanelWindow {
                     visible: line.image === ""
                     text: line.isClip ? (line.item.clip.image ? "󰋩" : "󰅍") : "󱐋"
                     size: 14
-                    color: Theme.subtext
+                    color: line.selected ? Theme.menuOnSelection : Theme.menuSecondary
                 }
                 Image {
                     anchors.fill: parent
@@ -522,7 +522,7 @@ PanelWindow {
             Text {
                 Layout.fillWidth: true
                 text: line.isClip ? line.item.clip.text.replace(/\s+/g, " ").trim() : (line.item.snippet.name || "Snippet")
-                color: Theme.text
+                color: line.selected ? Theme.menuOnSelection : Theme.menuText
                 font.family: Theme.fontUi
                 font.pixelSize: 12
                 elide: Text.ElideRight
@@ -531,7 +531,7 @@ PanelWindow {
             Text {
                 visible: !line.isClip && (line.item.snippet.trigger ?? "") !== ""
                 text: line.isClip ? "" : (line.item.snippet.trigger ?? "")
-                color: Theme.subtext
+                color: line.selected ? Theme.menuOnSelection : Theme.menuSecondary
                 font.family: "monospace"
                 font.pixelSize: 11
             }

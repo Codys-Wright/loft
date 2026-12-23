@@ -15,6 +15,8 @@ import qs.services
 GlassSurface {
     id: mod
 
+    card: true
+
     required property string controlId
     required property string size
     property bool editing: false
@@ -69,13 +71,13 @@ GlassSurface {
         width: 20
         height: 20
         radius: 10
-        color: Theme.overlay
+        color: Theme.neutral.raised
         border.width: 1
-        border.color: Theme.glassBorder
+        border.color: Theme.menuHairline
         Text {
             anchors.centerIn: parent
             text: "−"
-            color: Theme.text
+            color: Theme.menuText
             font.pixelSize: 15
             font.weight: Font.Bold
         }
@@ -97,13 +99,14 @@ GlassSurface {
         width: 20
         height: 20
         radius: 10
-        color: Theme.overlay
+        color: Theme.neutral.raised
         border.width: 1
-        border.color: Theme.glassBorder
+        border.color: Theme.menuHairline
         Icon {
             anchors.centerIn: parent
             text: "󰩨"
             size: 11
+            color: Theme.menuText
         }
         MouseArea {
             anchors.fill: parent
@@ -138,7 +141,7 @@ GlassSurface {
             radius: 12
             color: "transparent"
             border.width: 2
-            border.color: Theme.accent
+            border.color: Theme.menuSelection
             visible: Nav.ccFocus === f
         }
     }
@@ -153,7 +156,7 @@ GlassSurface {
         implicitWidth: d
         implicitHeight: d
         radius: d / 2
-        color: on ? Theme.accent : Theme.withAlpha(Theme.text, discMouse.containsMouse ? 0.22 : 0.14)
+        color: on ? Theme.menuSelection : Theme.withAlpha(Theme.menuText, discMouse.containsMouse ? 0.22 : 0.14)
         Behavior on color {
             ColorAnimation {
                 duration: 150
@@ -163,7 +166,7 @@ GlassSurface {
             anchors.centerIn: parent
             text: disc.glyph
             size: disc.d * 0.45
-            color: disc.on ? Theme.bg : Theme.text
+            color: disc.on ? Theme.menuOnSelection : Theme.menuText
         }
         MouseArea {
             id: discMouse
@@ -211,7 +214,7 @@ GlassSurface {
                             Text {
                                 Layout.fillWidth: true
                                 text: line.ccLabel
-                                color: Theme.text
+                                color: Theme.menuText
                                 font.family: Theme.fontUi
                                 font.pixelSize: 13
                                 font.weight: Font.DemiBold
@@ -220,7 +223,7 @@ GlassSurface {
                             Text {
                                 Layout.fillWidth: true
                                 text: line.isNearby ? "Open" : Controls.status(line.modelData.id)
-                                color: Theme.subtext
+                                color: Theme.menuSecondary
                                 font.family: Theme.fontUi
                                 font.pixelSize: 11
                                 elide: Text.ElideRight
@@ -273,7 +276,7 @@ GlassSurface {
                     Text {
                         Layout.fillWidth: true
                         text: sl.isSound ? (sl.ready ? Sound.label(sl.sink) : "Sound") : "Display"
-                        color: Theme.text
+                        color: Theme.menuText
                         font.family: Theme.fontUi
                         font.pixelSize: 13
                         font.weight: Font.DemiBold
@@ -287,7 +290,7 @@ GlassSurface {
                     Icon {
                         text: "󰅂"
                         size: 13
-                        color: Theme.subtext
+                        color: Theme.menuSecondary
                         MouseArea {
                             anchors.fill: parent
                             anchors.margins: -6
@@ -302,7 +305,7 @@ GlassSurface {
                     Icon {
                         text: sl.isSound ? (!sl.ready || sl.sink.audio.muted ? "󰝟" : "󰕾") : "󰃠"
                         size: 15
-                        color: Theme.text
+                        color: Theme.menuText
                         MouseArea {
                             anchors.fill: parent
                             anchors.margins: -4
@@ -409,7 +412,7 @@ GlassSurface {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.maximumWidth: mod.width - 8
                     text: sc.ccLabel
-                    color: Theme.subtext
+                    color: Theme.menuSecondary
                     font.family: Theme.fontUi
                     font.pixelSize: 9
                     // Always two lines tall, so the discs of a row line up.
@@ -439,7 +442,7 @@ GlassSurface {
                     Text {
                         Layout.fillWidth: true
                         text: sc.ccLabel
-                        color: Theme.text
+                        color: Theme.menuText
                         font.family: Theme.fontUi
                         font.pixelSize: 13
                         font.weight: Font.DemiBold
@@ -449,7 +452,7 @@ GlassSurface {
                         Layout.fillWidth: true
                         visible: text !== ""
                         text: Controls.status(mod.controlId)
-                        color: Theme.subtext
+                        color: Theme.menuSecondary
                         font.family: Theme.fontUi
                         font.pixelSize: 11
                         elide: Text.ElideRight

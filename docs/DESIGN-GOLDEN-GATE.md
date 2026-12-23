@@ -40,6 +40,17 @@ values below are ours — tokens, so themes can tune them.
   `clear: true` is the light frost of the dock and the menu bar background
   (`Theme.clearFillFor`). A nested surface leaves the text shadow to the
   outermost one.
+- **Menus** — one surface and one row for all of them. `GlassSurface { menu: true }`
+  is the neutral material (`Theme.menu*`: no palette color, text legible without a
+  shadow); a surface nested in it is a card, a slight lift with no outline.
+  `components/MenuRow.qml` draws every row: checkmark, the few common icons
+  (`menuitems.js`), label, shortcut, chevron; `MenuHighlight` is the only place
+  the accent shows, and a parent row whose submenu has the selection keeps a grey
+  one. `menubar/MenuPanel.qml` is the panel of the bar's, desktop's, dock's,
+  window's and tray's (`bar/TrayMenu.qml`) menus; `settings/SettingsSelect.qml` the
+  pop-up button. The shadow is one quad (`GlassShadow`, no offscreen texture),
+  hollow under the glass so it never darkens the blur. Menus appear at once and
+  fade out over `Motion.menuFade` (0 with Reduce Motion).
 - **Liquid Glass slider** — `Theme.glass` (0..1) = `Settings.appearance.glass`
   (−1 → the theme's `glass.opacity`); `Theme.glassPreview` shows a value live
   while the slider drags and is saved on release. It sets the fill opacity

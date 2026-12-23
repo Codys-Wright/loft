@@ -11,8 +11,8 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: 24
-    radius: Theme.controlRadius
-    color: Theme.withAlpha(Theme.text, 0.10)
+    radius: Theme.menuRowRadius
+    color: Theme.withAlpha(Theme.menuText, 0.10)
 
     RowLayout {
         anchors {
@@ -29,12 +29,12 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 radius: 5
-                color: on ? Theme.accent : hover.containsMouse ? Theme.withAlpha(Theme.text, 0.10) : "transparent"
+                color: on ? Theme.menuSelection : hover.containsMouse ? Theme.withAlpha(Theme.menuText, 0.10) : "transparent"
 
                 Text {
                     anchors.centerIn: parent
                     text: modelData.label
-                    color: parent.on ? Theme.bg : Theme.text
+                    color: parent.on ? Theme.menuOnSelection : Theme.menuText
                     font.family: Theme.fontUi
                     font.pixelSize: 11
                     font.weight: parent.on ? Font.DemiBold : Font.Normal

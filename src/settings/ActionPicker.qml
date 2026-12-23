@@ -58,16 +58,14 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: 260
-        radius: 10
-        color: Theme.withAlpha(Theme.text, 0.04)
-        border.width: 1
-        border.color: Theme.glassBorder
+        radius: Theme.menuRadius
+        color: Theme.withAlpha(Theme.menuText, 0.05)
         clip: true
 
         ListView {
             id: view
             anchors.fill: parent
-            anchors.margins: 4
+            anchors.margins: Theme.menuPadding
             model: picker.rows
             boundsBehavior: Flickable.StopAtBounds
             reuseItems: true
@@ -84,28 +82,27 @@ ColumnLayout {
                     visible: r.isHeader
                     anchors {
                         left: parent.left
-                        leftMargin: 8
+                        leftMargin: Theme.menuRowInset
                         bottom: parent.bottom
                         bottomMargin: 4
                     }
                     text: r.modelData.header ?? ""
-                    color: Theme.subtext
+                    color: Theme.menuSecondary
                     font.family: Theme.fontUi
                     font.pixelSize: 11
                     font.weight: Font.DemiBold
                 }
 
-                Rectangle {
+                MenuHighlight {
                     visible: !r.isHeader
                     anchors.fill: parent
-                    radius: 7
-                    color: hit.containsMouse ? Theme.withAlpha(Theme.accent, 0.2) : "transparent"
+                    lit: hit.containsMouse
 
                     RowLayout {
                         anchors {
                             fill: parent
-                            leftMargin: 8
-                            rightMargin: 8
+                            leftMargin: Theme.menuRowInset
+                            rightMargin: Theme.menuRowInset
                         }
                         spacing: 8
                         opacity: r.used ? 0.45 : 1
@@ -135,16 +132,16 @@ ColumnLayout {
                         Text {
                             Layout.fillWidth: true
                             text: r.modelData.label ?? ""
-                            color: Theme.text
+                            color: hit.containsMouse ? Theme.menuOnSelection : Theme.menuText
                             font.family: Theme.fontUi
-                            font.pixelSize: 12
+                            font.pixelSize: 13
                             elide: Text.ElideRight
                         }
                         Text {
                             text: r.used ? "added" : (r.modelData.hint ?? "")
-                            color: Theme.subtext
+                            color: hit.containsMouse ? Theme.menuOnSelection : Theme.menuSecondary
                             font.family: Theme.fontUi
-                            font.pixelSize: 10
+                            font.pixelSize: 11
                             elide: Text.ElideRight
                             Layout.maximumWidth: 200
                         }

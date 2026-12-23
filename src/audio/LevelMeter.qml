@@ -25,7 +25,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: Theme.withAlpha(Theme.text, 0.10)
+        color: Theme.withAlpha(Theme.menuText, 0.10)
     }
 
     Rectangle {

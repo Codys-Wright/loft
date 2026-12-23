@@ -1,10 +1,12 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import qs.components
 import qs.services
+import "../components/menuitems.js" as Items
 
 // A pop-up menu button. options: [{ value, label }]; emits activated(value).
+// The menu is the shell's own (GlassSurface `menu`, MenuRow). Keyboard: Space
+// or Enter opens it, arrows and first letters move, Enter picks, Esc closes.
 Rectangle {
     id: sel
     property var options: []
@@ -16,23 +18,43 @@ Rectangle {
 
     implicitWidth: Math.max(140, label.implicitWidth + 40)
     implicitHeight: 28
-    radius: 8
-    color: hover.containsMouse || menu.visible ? Theme.withAlpha(Theme.text, 0.14) : Theme.withAlpha(Theme.text, 0.08)
-    border.width: 1
-    border.color: Theme.withAlpha(Theme.text, 0.08)
+    radius: Theme.menuRowRadius
+    color: Theme.withAlpha(Theme.menuText, hover.containsMouse || menu.visible ? 0.14 : 0.08)
+    border.width: activeFocus && !menu.visible ? 2 : 0
+    border.color: Theme.accent
     opacity: enabled ? 1 : 0.4
+    activeFocusOnTab: true
+
+    function toggle() {
+        if (menu.visible) {
+            menu.close();
+            return;
+        }
+        menu.at = options.findIndex(o => o.value === current);
+        menu.open();
+    }
+
+    Keys.onPressed: event => {
+        if (![Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Down, Qt.Key_Up].includes(event.key))
+            return;
+        toggle();
+        event.accepted = true;
+    }
 
     Text {
         id: label
         anchors {
             left: parent.left
-            leftMargin: 10
+            leftMargin: Theme.menuRowInset
+            right: parent.right
+            rightMargin: 26
             verticalCenter: parent.verticalCenter
         }
         text: sel.currentOption?.label ?? sel.placeholder
-        color: Theme.text
+        elide: Text.ElideRight
+        color: Theme.menuText
         font.family: Theme.fontUi
-        font.pixelSize: 12
+        font.pixelSize: 13
         font.features: {
             "tnum": 1
         }
@@ -44,9 +66,9 @@ Rectangle {
             rightMargin: 8
             verticalCenter: parent.verticalCenter
         }
-        text: "󰅀"
-        size: 11
-        color: Theme.subtext
+        text: "\u{F054F}"
+        size: 13
+        color: Theme.menuSecondary
     }
 
     MouseArea {
@@ -54,85 +76,106 @@ Rectangle {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: menu.visible ? menu.close() : menu.open()
+        onClicked: sel.toggle()
     }
 
     Popup {
         id: menu
-        y: sel.height + 4
-        width: Math.max(sel.width, list.implicitWidth + 12)
-        height: Math.min(list.implicitHeight + 12, 280)
-        padding: 6
-        modal: false
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        // The lit row.
+        property int at: -1
+        readonly property var items: sel.options.map(o => ({
+                    label: o.label,
+                    toggle: "radio",
+                    checked: o.value === sel.current
+                }))
+        readonly property var columns: Items.columns(items, Theme.menuRowInset)
 
-        background: Rectangle {
-            radius: 10
-            color: Theme.withAlpha(Theme.surface, 0.97)
-            border.width: 1
-            border.color: Theme.glassBorder
+        function move(delta) {
+            const n = sel.options.length;
+            if (n > 0)
+                at = at < 0 ? (delta > 0 ? 0 : n - 1) : (at + delta + n) % n;
+            reveal();
+        }
+        function reveal() {
+            const y = at * Theme.menuRowHeight;
+            if (at >= 0)
+                flick.contentY = Math.max(0, Math.min(Math.max(y + Theme.menuRowHeight - flick.height, flick.contentY), y));
+        }
+        function pick(i) {
+            const o = sel.options[i];
+            close();
+            if (o)
+                sel.activated(o.value);
+        }
+
+        y: sel.height + 4
+        width: Math.max(sel.width, Math.ceil(list.implicitWidth) + 2 * padding)
+        height: Math.min(list.implicitHeight + 2 * padding, 290)
+        padding: Theme.menuPadding
+        // Stay inside the window (opens upward near its bottom edge).
+        margins: 8
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+        onOpened: reveal()
+
+        exit: Transition {
+            NumberAnimation {
+                property: "opacity"
+                to: 0
+                duration: Motion.menuFade
+            }
+        }
+
+        background: GlassSurface {
+            menu: true
+            // Over the window's own content: no compositor blur in between.
+            density: 1
         }
 
         contentItem: Flickable {
-            clip: true
+            id: flick
+            focus: true
+            clip: contentHeight > height
             contentHeight: list.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
 
-            ColumnLayout {
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Down)
+                    menu.move(1);
+                else if (event.key === Qt.Key_Up)
+                    menu.move(-1);
+                else if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key))
+                    menu.pick(menu.at);
+                else if (/^\S$/.test(event.text)) {
+                    const n = sel.options.length;
+                    for (let k = 1; k <= n; k++) {
+                        const i = (menu.at + k + n) % n;
+                        if (String(sel.options[i].label).toLowerCase().startsWith(event.text.toLowerCase())) {
+                            menu.at = i;
+                            menu.reveal();
+                            break;
+                        }
+                    }
+                } else
+                    return;
+                event.accepted = true;
+            }
+
+            Column {
                 id: list
-                width: parent.width
-                spacing: 1
+                width: Math.max(flick.width, implicitWidth)
 
                 Repeater {
-                    model: sel.options
-                    delegate: Rectangle {
-                        id: item
+                    model: menu.items
+                    delegate: MenuRow {
                         required property var modelData
-                        readonly property bool selected: modelData.value === sel.current
-                        Layout.fillWidth: true
-                        implicitWidth: itemText.implicitWidth + 36
-                        implicitHeight: 26
-                        radius: 6
-                        color: itemHover.containsMouse ? Theme.accent : "transparent"
-
-                        Icon {
-                            anchors {
-                                left: parent.left
-                                leftMargin: 6
-                                verticalCenter: parent.verticalCenter
-                            }
-                            visible: item.selected
-                            text: "󰄬"
-                            size: 11
-                            color: itemHover.containsMouse ? Theme.bg : Theme.accent
-                        }
-
-                        Text {
-                            id: itemText
-                            anchors {
-                                left: parent.left
-                                leftMargin: 24
-                                verticalCenter: parent.verticalCenter
-                            }
-                            text: item.modelData.label
-                            color: itemHover.containsMouse ? Theme.bg : Theme.text
-                            font.family: Theme.fontUi
-                            font.pixelSize: 12
-                            font.features: {
-                                "tnum": 1
-                            }
-                        }
-
-                        MouseArea {
-                            id: itemHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                menu.close();
-                                sel.activated(item.modelData.value);
-                            }
-                        }
+                        required property int index
+                        item: modelData
+                        width: flick.width
+                        columns: menu.columns
+                        lit: menu.at === index
+                        onHovered: menu.at = index
+                        onClicked: menu.pick(index)
                     }
                 }
             }

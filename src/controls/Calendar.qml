@@ -43,7 +43,7 @@ GlassSurface {
             Text {
                 Layout.fillWidth: true
                 text: new Date(root.year, root.month, 1).toLocaleDateString(Qt.locale(), "MMMM yyyy")
-                color: Theme.text
+                color: Theme.menuText
                 font.family: Theme.fontUi
                 font.pixelSize: 14
                 font.weight: Font.DemiBold
@@ -58,7 +58,7 @@ GlassSurface {
                     required property var modelData
                     text: modelData.icon
                     size: 18
-                    color: Theme.subtext
+                    color: Theme.menuSecondary
                     Layout.preferredWidth: 26
 
                     MouseArea {
@@ -76,7 +76,7 @@ GlassSurface {
             delegate: Text {
                 required property string shortName
                 text: shortName.slice(0, 2)
-                color: Theme.subtext
+                color: Theme.menuSecondary
                 font.family: Theme.fontUi
                 font.pixelSize: 11
                 horizontalAlignment: Text.AlignHCenter
@@ -105,13 +105,13 @@ GlassSurface {
                     width: 28
                     height: 28
                     radius: 14
-                    color: day.today ? Theme.accent : "transparent"
+                    color: day.today ? Theme.menuSelection : "transparent"
                 }
 
                 Text {
                     anchors.centerIn: parent
                     text: day.model.day
-                    color: day.today ? Theme.bg : Theme.text
+                    color: day.today ? Theme.menuOnSelection : Theme.menuText
                     opacity: day.model.month === root.month ? 1 : 0.35
                     font.family: Theme.fontUi
                     font.pixelSize: 12

@@ -16,6 +16,9 @@ Singleton {
     readonly property bool reduce: Settings.reduceMotion === true
     property real scale: Math.max(0.05, Number(Quickshell.env("LOFT_ANIM_SCALE")) || 1)
 
+    // Menus and popups appear at once and fade out this long (macOS).
+    readonly property int menuFade: reduce ? 0 : ms(120)
+
     function ms(base) {
         return Math.round(base * scale);
     }

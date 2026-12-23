@@ -43,10 +43,9 @@ PanelWindow {
     }
 
     BackgroundEffect.blurRegion: blur
-    Region {
+    GlassBlur {
         id: blur
-        item: Theme.blur && shown && !slide.running ? backing : null
-        radius: backing.radius
+        glass: Theme.menuBlur && shown && !slide.running ? backing : null
     }
 
     MouseArea {
@@ -89,6 +88,8 @@ PanelWindow {
 
         GlassSurface {
             id: backing
+            menu: true
+            density: 0.86
             anchors.fill: parent
             // The Control Center's shape: panel and module radii.
             radius: Theme.panelRadius + 8
@@ -118,7 +119,7 @@ PanelWindow {
                 Text {
                     Layout.fillWidth: true
                     text: "Sound"
-                    color: Theme.text
+                    color: Theme.menuText
                     font.family: Theme.fontUi
                     font.pixelSize: 16
                     font.weight: Font.DemiBold
@@ -127,7 +128,7 @@ PanelWindow {
                 Icon {
                     text: "󰒓"
                     size: 15
-                    color: Theme.subtext
+                    color: Theme.menuSecondary
                     MouseArea {
                         anchors.fill: parent
                         anchors.margins: -6
@@ -143,6 +144,7 @@ PanelWindow {
 
             // ── Output ──────────────────────────────────────────────────
             GlassSurface {
+                card: true
                 id: outputTile
                 Layout.fillWidth: true
                 implicitHeight: outputCol.implicitHeight + 24
@@ -170,13 +172,13 @@ PanelWindow {
                             Layout.preferredWidth: 30
                             Layout.preferredHeight: 30
                             radius: 15
-                            color: outputTile.ready && !outputTile.sink.audio.muted ? Theme.accent : Theme.withAlpha(Theme.text, 0.15)
+                            color: outputTile.ready && !outputTile.sink.audio.muted ? Theme.menuSelection : Theme.withAlpha(Theme.menuText, 0.15)
 
                             Icon {
                                 anchors.centerIn: parent
                                 text: outputTile.ready && outputTile.sink.audio.muted ? "󰝟" : Sound.outputIcon(outputTile.sink)
                                 size: 14
-                                color: outputTile.ready && !outputTile.sink.audio.muted ? Theme.bg : Theme.text
+                                color: outputTile.ready && !outputTile.sink.audio.muted ? Theme.menuOnSelection : Theme.menuText
                             }
                             MouseArea {
                                 anchors.fill: parent
@@ -191,14 +193,14 @@ PanelWindow {
                             spacing: 0
                             Text {
                                 text: "Output"
-                                color: Theme.subtext
+                                color: Theme.menuSecondary
                                 font.family: Theme.fontUi
                                 font.pixelSize: 11
                             }
                             Text {
                                 Layout.fillWidth: true
                                 text: Sound.label(outputTile.sink) || "No output"
-                                color: Theme.text
+                                color: Theme.menuText
                                 font.family: Theme.fontUi
                                 font.pixelSize: 13
                                 font.weight: Font.DemiBold
@@ -210,7 +212,7 @@ PanelWindow {
                             visible: Features.on("audioOutputs") && Sound.sinks.length > 1
                             text: root.outputsOpen ? "󰅃" : "󰅀"
                             size: 14
-                            color: Theme.subtext
+                            color: Theme.menuSecondary
                             MouseArea {
                                 anchors.fill: parent
                                 anchors.margins: -8
@@ -237,7 +239,7 @@ PanelWindow {
                             Layout.preferredWidth: 38
                             horizontalAlignment: Text.AlignRight
                             text: outputTile.ready ? `${Math.round(outputTile.sink.audio.volume * 100)}%` : ""
-                            color: Theme.subtext
+                            color: Theme.menuSecondary
                             font.family: Theme.fontUi
                             font.pixelSize: 11
                             font.features: {
@@ -258,6 +260,7 @@ PanelWindow {
 
             // ── Apps ────────────────────────────────────────────────────
             GlassSurface {
+                card: true
                 Layout.fillWidth: true
                 implicitHeight: Math.min(appsCol.implicitHeight, 430) + 24
                 radius: Theme.panelRadius
@@ -284,7 +287,7 @@ PanelWindow {
                             Layout.bottomMargin: 6
                             horizontalAlignment: Text.AlignHCenter
                             text: "No apps are playing sound"
-                            color: Theme.subtext
+                            color: Theme.menuSecondary
                             font.family: Theme.fontUi
                             font.pixelSize: 12
                         }
@@ -304,6 +307,7 @@ PanelWindow {
 
             // ── Microphones ─────────────────────────────────────────────
             GlassSurface {
+                card: true
                 id: micTile
                 visible: Features.on("micTools") && Sound.sources.length > 0
                 Layout.fillWidth: true
@@ -331,13 +335,13 @@ PanelWindow {
                             Layout.preferredWidth: 30
                             Layout.preferredHeight: 30
                             radius: 15
-                            color: Sound.micsMuted ? Theme.urgent : Sound.recording ? Theme.warn : Theme.withAlpha(Theme.text, 0.15)
+                            color: Sound.micsMuted ? Theme.urgent : Sound.recording ? Theme.warn : Theme.withAlpha(Theme.menuText, 0.15)
 
                             Icon {
                                 anchors.centerIn: parent
                                 text: Sound.micsMuted ? "󰍭" : Sound.inputIcon(micTile.source)
                                 size: 14
-                                color: Sound.micsMuted || Sound.recording ? Theme.bg : Theme.text
+                                color: Sound.micsMuted || Sound.recording ? Theme.menuOnSelection : Theme.menuText
                             }
                         }
 
@@ -348,14 +352,14 @@ PanelWindow {
                                 text: Sound.recording ? `Microphone · in use by ${Sound.recordingApps.join(", ")}` : "Microphone"
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
-                                color: Sound.recording ? Theme.warn : Theme.subtext
+                                color: Sound.recording ? Theme.warn : Theme.menuSecondary
                                 font.family: Theme.fontUi
                                 font.pixelSize: 11
                             }
                             Text {
                                 Layout.fillWidth: true
                                 text: Sound.label(micTile.source) || "No input"
-                                color: Theme.text
+                                color: Theme.menuText
                                 font.family: Theme.fontUi
                                 font.pixelSize: 13
                                 font.weight: Font.DemiBold
@@ -367,7 +371,7 @@ PanelWindow {
                             visible: Sound.sources.length > 1
                             text: root.inputsOpen ? "󰅃" : "󰅀"
                             size: 14
-                            color: Theme.subtext
+                            color: Theme.menuSecondary
                             MouseArea {
                                 anchors.fill: parent
                                 anchors.margins: -8
@@ -389,7 +393,7 @@ PanelWindow {
                         Text {
                             Layout.fillWidth: true
                             text: "Mute all microphones"
-                            color: Theme.text
+                            color: Theme.menuText
                             font.family: Theme.fontUi
                             font.pixelSize: 12
                         }
@@ -398,7 +402,7 @@ PanelWindow {
                             implicitWidth: 44
                             implicitHeight: 26
                             radius: 13
-                            color: Sound.micsMuted ? Theme.urgent : Theme.withAlpha(Theme.text, 0.2)
+                            color: Sound.micsMuted ? Theme.urgent : Theme.withAlpha(Theme.menuText, 0.2)
 
                             Rectangle {
                                 width: 22

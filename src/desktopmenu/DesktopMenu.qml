@@ -123,6 +123,7 @@ Singleton {
     function openAt(screenName, x, y) {
         if (!Features.on("desktopMenu"))
             return;
+        fade.stop();
         screen = screenName;
         atX = x;
         atY = y;
@@ -133,6 +134,7 @@ Singleton {
         path = [];
         depth = 1;
         open = true;
+        fading = false;
         // Theme list and vibes may be stale (installed / switched elsewhere).
         if (ThemeManager.themes.length === 0)
             ThemeManager.refresh();
@@ -152,7 +154,25 @@ Singleton {
     function close() {
         if (!open)
             return;
+        // The cascade stays put while the overlay fades it out. (`fading` first:
+        // an overlay that unmaps for a moment comes back without its blur.)
+        fading = !Motion.reduce;
         open = false;
+        if (fading)
+            fade.restart();
+        else
+            clear();
+    }
+    property bool fading: false
+    Timer {
+        id: fade
+        interval: Motion.menuFade
+        onTriggered: {
+            root.fading = false;
+            root.clear();
+        }
+    }
+    function clear() {
         depth = 0;
         path = [];
     }

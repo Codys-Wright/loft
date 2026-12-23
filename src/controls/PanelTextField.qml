@@ -18,10 +18,10 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: 28
-    radius: Theme.controlRadius
-    color: Theme.withAlpha(Theme.text, 0.08)
+    radius: Theme.menuRowRadius
+    color: Theme.withAlpha(Theme.menuText, 0.08)
     border.width: 1
-    border.color: input.activeFocus ? Theme.accent : Theme.glassBorder
+    border.color: input.activeFocus ? Theme.menuSelection : "transparent"
 
     TextInput {
         id: input
@@ -31,9 +31,9 @@ Rectangle {
             rightMargin: 9
         }
         verticalAlignment: TextInput.AlignVCenter
-        color: Theme.text
-        selectionColor: Theme.accent
-        selectedTextColor: Theme.bg
+        color: Theme.menuText
+        selectionColor: Theme.menuSelection
+        selectedTextColor: Theme.menuOnSelection
         font.family: Theme.fontUi
         font.pixelSize: 13
         echoMode: field.password ? TextInput.Password : TextInput.Normal
@@ -49,7 +49,7 @@ Rectangle {
             visible: input.text === ""
             anchors.verticalCenter: parent.verticalCenter
             text: field.placeholder
-            color: Theme.subtext
+            color: Theme.menuSecondary
             font: input.font
         }
     }

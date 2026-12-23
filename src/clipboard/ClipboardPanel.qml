@@ -34,10 +34,9 @@ PanelWindow {
     color: "transparent"
 
     BackgroundEffect.blurRegion: blur
-    Region {
+    GlassBlur {
         id: blur
-        item: Theme.blur && open ? panel : null
-        radius: panel.radius
+        glass: Theme.menuBlur && open ? panel : null
     }
 
     property string query: ""
@@ -171,7 +170,7 @@ PanelWindow {
         width: actRow.implicitWidth + 16
         height: 26
         radius: 13
-        color: actMouse.containsMouse ? Theme.withAlpha(danger ? Theme.urgent : Theme.text, 0.16) : Theme.withAlpha(Theme.text, 0.08)
+        color: actMouse.containsMouse ? Theme.withAlpha(danger ? Theme.urgent : Theme.menuText, 0.16) : Theme.withAlpha(Theme.menuText, 0.08)
         Row {
             id: actRow
             anchors.centerIn: parent
@@ -179,12 +178,12 @@ PanelWindow {
             Icon {
                 text: act.icon
                 size: 12
-                color: act.danger && actMouse.containsMouse ? Theme.urgent : Theme.text
+                color: act.danger && actMouse.containsMouse ? Theme.urgent : Theme.menuText
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
                 text: act.label
-                color: Theme.text
+                color: Theme.menuText
                 font.family: Theme.fontUi
                 font.pixelSize: 11
                 anchors.verticalCenter: parent.verticalCenter
@@ -212,7 +211,8 @@ PanelWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.round(parent.height * 0.42 - height / 2)
         radius: Theme.panelRadius + 8
-        strength: 1.6
+        menu: true
+        density: 0.88
 
         // Swallow clicks so they don't reach the close area.
         MouseArea {
@@ -235,14 +235,14 @@ PanelWindow {
                 Icon {
                     text: G.search
                     size: 20
-                    color: Theme.subtext
+                    color: Theme.menuSecondary
                 }
 
                 TextInput {
                     id: search
                     Layout.fillWidth: true
-                    color: Theme.text
-                    selectionColor: Theme.withAlpha(Theme.accent, 0.5)
+                    color: Theme.menuText
+                    selectionColor: Theme.withAlpha(Theme.menuSelection, 0.5)
                     font.family: Theme.fontUi
                     font.pixelSize: 20
                     clip: true
@@ -255,7 +255,7 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: search.text === ""
                         text: "Search clipboard history"
-                        color: Theme.withAlpha(Theme.subtext, 0.7)
+                        color: Theme.withAlpha(Theme.menuSecondary, 0.7)
                         font: search.font
                     }
 
@@ -302,13 +302,13 @@ PanelWindow {
                             width: chip.implicitWidth + 18
                             height: 26
                             radius: 13
-                            color: selected ? Theme.accent : chipMouse.containsMouse ? Theme.withAlpha(Theme.text, 0.1) : "transparent"
+                            color: selected ? Theme.menuSelection : chipMouse.containsMouse ? Theme.withAlpha(Theme.menuText, 0.1) : "transparent"
 
                             Text {
                                 id: chip
                                 anchors.centerIn: parent
                                 text: modelData.label
-                                color: parent.selected ? Theme.bg : Theme.subtext
+                                color: parent.selected ? Theme.menuOnSelection : Theme.menuSecondary
                                 font.family: Theme.fontUi
                                 font.pixelSize: 12
                                 font.weight: parent.selected ? Font.DemiBold : Font.Normal
@@ -332,7 +332,7 @@ PanelWindow {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 1
-                color: Theme.glassBorder
+                color: Theme.menuSeparator
             }
 
             RowLayout {
@@ -350,7 +350,7 @@ PanelWindow {
                         visible: root.rows.length === 0
                         horizontalAlignment: Text.AlignHCenter
                         text: Clipboard.loading ? "Loading…" : root.query !== "" ? "No matches" : "Nothing copied yet"
-                        color: Theme.subtext
+                        color: Theme.menuSecondary
                         font.family: Theme.fontUi
                         font.pixelSize: 13
                     }
@@ -370,6 +370,7 @@ PanelWindow {
                             required property var modelData
                             required property int index
                             readonly property bool selected: index === root.current
+                            readonly property color fg2: selected ? Theme.menuOnSelection : Theme.menuSecondary
                             readonly property bool header: index === 0 || root.rows[index - 1].pinned !== modelData.pinned
                             width: ListView.view.width
                             height: 44 + (header ? 24 : 0)
@@ -379,12 +380,11 @@ PanelWindow {
                                 x: 10
                                 height: 24
                                 verticalAlignment: Text.AlignVCenter
-                                text: rowItem.modelData.pinned ? "PINNED" : "HISTORY"
-                                color: Theme.subtext
+                                text: rowItem.modelData.pinned ? "Pinned" : "History"
+                                color: Theme.menuSecondary
                                 font.family: Theme.fontUi
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 font.weight: Font.DemiBold
-                                font.letterSpacing: 1
                             }
 
                             Rectangle {
@@ -395,8 +395,8 @@ PanelWindow {
                                     bottom: parent.bottom
                                 }
                                 height: 44
-                                radius: 12
-                                color: rowItem.selected ? Theme.withAlpha(Theme.accent, 0.28) : rowMouse.containsMouse ? Theme.withAlpha(Theme.text, 0.07) : "transparent"
+                                radius: Theme.menuRowRadius + 2
+                                color: rowItem.selected ? Theme.menuSelection : rowMouse.containsMouse ? Theme.withAlpha(Theme.menuText, 0.07) : "transparent"
 
                                 MouseArea {
                                     id: rowMouse
@@ -423,7 +423,7 @@ PanelWindow {
                                         Layout.preferredWidth: 30
                                         Layout.preferredHeight: 30
                                         radius: 8
-                                        color: Theme.withAlpha(Theme.text, 0.08)
+                                        color: Theme.withAlpha(rowItem.selected ? Theme.menuOnSelection : Theme.menuText, 0.1)
                                         clip: true
 
                                         Icon {
@@ -431,7 +431,7 @@ PanelWindow {
                                             visible: thumb.status !== Image.Ready
                                             text: rowItem.modelData.image ? G.image : rowItem.modelData.link ? G.link : G.text
                                             size: 15
-                                            color: rowItem.modelData.link ? Theme.accent : Theme.subtext
+                                            color: rowItem.fg2
                                         }
 
                                         Image {
@@ -449,7 +449,7 @@ PanelWindow {
                                     Text {
                                         Layout.fillWidth: true
                                         text: rowItem.modelData.text.replace(/\s+/g, " ").trim()
-                                        color: Theme.text
+                                        color: rowItem.selected ? Theme.menuOnSelection : Theme.menuText
                                         font.family: Theme.fontUi
                                         font.pixelSize: 13
                                         elide: Text.ElideRight
@@ -460,7 +460,7 @@ PanelWindow {
                                         visible: rowItem.modelData.pinned || rowMouse.containsMouse || pinMouse.containsMouse
                                         text: rowItem.modelData.pinned ? G.pin : G.pinOff
                                         size: 15
-                                        color: rowItem.modelData.pinned ? Theme.accent : Theme.subtext
+                                        color: rowItem.fg2
                                         MouseArea {
                                             id: pinMouse
                                             anchors.fill: parent
@@ -475,7 +475,8 @@ PanelWindow {
                                         visible: rowMouse.containsMouse || delMouse.containsMouse
                                         text: G.trash
                                         size: 15
-                                        color: delMouse.containsMouse ? Theme.urgent : Theme.subtext
+                                        color: rowItem.fg2
+                                        opacity: delMouse.containsMouse ? 1 : 0.8
                                         MouseArea {
                                             id: delMouse
                                             anchors.fill: parent
@@ -496,9 +497,7 @@ PanelWindow {
                     Layout.preferredWidth: 300
                     Layout.fillHeight: true
                     radius: 16
-                    color: Theme.withAlpha(Theme.text, 0.05)
-                    border.width: 1
-                    border.color: Theme.withAlpha(Theme.text, 0.06)
+                    color: Theme.withAlpha(Theme.menuText, 0.05)
                     visible: root.row !== null
 
                     ColumnLayout {
@@ -533,7 +532,7 @@ PanelWindow {
                                     id: body
                                     width: parent.width
                                     text: root.fullText(root.row).slice(0, 20000)
-                                    color: Theme.text
+                                    color: Theme.menuText
                                     font.family: Theme.fontUi
                                     font.pixelSize: 12
                                     wrapMode: Text.WrapAnywhere
@@ -554,7 +553,7 @@ PanelWindow {
                                 const lines = t.replace(/\n+$/, "").split("\n").length;
                                 return `${r.link ? "Link" : "Text"} · ${t.length} characters${lines > 1 ? ` · ${lines} lines` : ""}`;
                             }
-                            color: Theme.subtext
+                            color: Theme.menuSecondary
                             font.family: Theme.fontUi
                             font.pixelSize: 11
                             elide: Text.ElideRight
@@ -606,7 +605,7 @@ PanelWindow {
                 Text {
                     Layout.fillWidth: true
                     text: Clipboard.toast !== "" ? Clipboard.toast : "↵ paste   ⌃↵ copy   ⌃P pin   ⌃L clean link   ⇧⌦ delete   ⇥ filter"
-                    color: Clipboard.toast !== "" ? Theme.accent : Theme.subtext
+                    color: Clipboard.toast !== "" ? Theme.menuText : Theme.menuSecondary
                     font.family: Theme.fontUi
                     font.pixelSize: 11
                     elide: Text.ElideRight
@@ -614,7 +613,7 @@ PanelWindow {
 
                 Text {
                     text: `${Clipboard.entries.length} items`
-                    color: Theme.subtext
+                    color: Theme.menuSecondary
                     font.family: Theme.fontUi
                     font.pixelSize: 11
                 }
@@ -623,7 +622,7 @@ PanelWindow {
                     id: clearLink
                     property bool armed: false
                     text: armed ? "Click again to clear" : "Clear history"
-                    color: armed || clearMouse.containsMouse ? Theme.urgent : Theme.subtext
+                    color: armed || clearMouse.containsMouse ? Theme.urgent : Theme.menuSecondary
                     font.family: Theme.fontUi
                     font.pixelSize: 11
                     MouseArea {

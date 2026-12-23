@@ -83,10 +83,9 @@ PanelWindow {
     }
 
     BackgroundEffect.blurRegion: blur
-    Region {
+    GlassBlur {
         id: blur
-        item: Theme.blur && shown && root.view !== "fan" ? panel : null
-        radius: panel.radius
+        glass: Theme.menuBlur && shown && root.view !== "fan" ? panel : null
     }
 
     // Anywhere else closes.
@@ -187,14 +186,16 @@ PanelWindow {
                     width: Math.min(300, name.implicitWidth + 22)
                     height: 26
                     radius: 13
-                    strength: fdrag.containsMouse ? 2.4 : 1.8
+                    menu: true
+                    // Too many to blur behind each: dense enough without.
+                    density: 0.94
                     Text {
                         id: name
                         anchors.centerIn: parent
                         width: Math.min(implicitWidth, 278)
                         text: fr.modelData.name
                         elide: Text.ElideMiddle
-                        color: Theme.text
+                        color: Theme.menuText
                         font.family: Theme.fontUi
                         font.pixelSize: 12
                         font.weight: Font.Medium
@@ -246,14 +247,15 @@ PanelWindow {
             width: openLabel.implicitWidth + 30
             height: 28
             radius: 14
-            strength: openMouse.containsMouse ? 2.4 : 1.8
+            menu: true
+            density: 0.94
             x: root.ax - width / 2 + Math.pow(Math.max(0, n) / 9, 2) * 70
             y: root.ay - (n + 1) * fan.rowH + 10
             Text {
                 id: openLabel
                 anchors.centerIn: parent
                 text: root.items.length > fan.shownItems.length ? `${root.items.length - fan.shownItems.length} more in Files ›` : "Open in Files ›"
-                color: Theme.text
+                color: Theme.menuText
                 font.family: Theme.fontUi
                 font.pixelSize: 12
                 font.weight: Font.Medium
@@ -280,17 +282,17 @@ PanelWindow {
         readonly property real maxH: (root.height - 120) * 0.7
         width: grid ? Math.max(260, cols * cellW + 24) : 320
         height: Math.min(maxH, Math.max(80, contentH)) + 84
-        radius: 18
-        strength: 2
+        menu: true
+        radius: Theme.menuRadius + 5
         x: {
             const e = root.pop?.edge ?? "bottom";
             const want = e === "left" ? root.ax + 8 : e === "right" ? root.ax - width - 8 : root.ax - width / 2;
-            return Math.max(8, Math.min(root.width - width - 8, want));
+            return Math.round(Math.max(8, Math.min(root.width - width - 8, want)));
         }
         y: {
             const e = root.pop?.edge ?? "bottom";
             const want = e === "bottom" ? root.ay - height - 10 : root.ay - height / 2;
-            return Math.max(40, Math.min(root.height - height - 8, want));
+            return Math.round(Math.max(40, Math.min(root.height - height - 8, want)));
         }
 
         // Swallow clicks inside.
@@ -307,7 +309,7 @@ PanelWindow {
                 horizontalCenter: parent.horizontalCenter
             }
             text: root.title
-            color: Theme.text
+            color: Theme.menuText
             font.family: Theme.fontUi
             font.pixelSize: 15
             font.weight: Font.DemiBold
@@ -317,7 +319,7 @@ PanelWindow {
             visible: root.items.length === 0
             anchors.centerIn: parent
             text: "No items"
-            color: Theme.subtext
+            color: Theme.menuSecondary
             font.family: Theme.fontUi
             font.pixelSize: 13
         }
@@ -349,7 +351,7 @@ PanelWindow {
                     anchors.fill: parent
                     anchors.margins: 3
                     radius: 10
-                    color: gdrag.containsMouse ? Theme.withAlpha(Theme.text, 0.1) : "transparent"
+                    color: gdrag.containsMouse ? Theme.withAlpha(Theme.menuText, 0.1) : "transparent"
                 }
                 Item {
                     id: gicon
@@ -390,7 +392,7 @@ PanelWindow {
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
                     elide: Text.ElideRight
-                    color: Theme.text
+                    color: Theme.menuText
                     font.family: Theme.fontUi
                     font.pixelSize: 11
                 }
@@ -426,10 +428,9 @@ PanelWindow {
                 width: ListView.view.width
                 height: 30
 
-                Rectangle {
+                MenuHighlight {
                     anchors.fill: parent
-                    radius: 6
-                    color: ldrag.containsMouse ? Theme.accent : "transparent"
+                    lit: ldrag.containsMouse
                 }
                 Item {
                     id: licon
@@ -461,7 +462,7 @@ PanelWindow {
                     }
                     text: lc.modelData.name
                     elide: Text.ElideMiddle
-                    color: ldrag.containsMouse ? Theme.bg : Theme.text
+                    color: ldrag.containsMouse ? Theme.menuOnSelection : Theme.menuText
                     font.family: Theme.fontUi
                     font.pixelSize: 13
                 }
@@ -485,12 +486,12 @@ PanelWindow {
             width: footText.implicitWidth + 26
             height: 26
             radius: 13
-            color: footMouse.containsMouse ? Theme.withAlpha(Theme.text, 0.16) : Theme.withAlpha(Theme.text, 0.08)
+            color: footMouse.containsMouse ? Theme.withAlpha(Theme.menuText, 0.16) : Theme.withAlpha(Theme.menuText, 0.08)
             Text {
                 id: footText
                 anchors.centerIn: parent
                 text: root.source && root.source.count > root.items.length ? `Open in Files (${root.source.count} items) ›` : "Open in Files ›"
-                color: Theme.text
+                color: Theme.menuText
                 font.family: Theme.fontUi
                 font.pixelSize: 12
                 font.weight: Font.Medium

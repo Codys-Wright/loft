@@ -41,20 +41,19 @@ Item {
     Item {
         id: head
         width: parent.width
-        height: row.glyph !== "" ? (row.detail !== "" ? 42 : 36) : (row.detail !== "" ? 38 : 26)
+        height: row.glyph !== "" ? (row.detail !== "" ? 42 : 36) : (row.detail !== "" ? 38 : Theme.menuRowHeight)
 
-        Rectangle {
+        MenuHighlight {
             anchors.fill: parent
-            radius: Theme.controlRadius
-            color: row.lit ? Theme.accent : "transparent"
+            lit: row.lit
         }
 
         RowLayout {
             id: line
             anchors {
                 fill: parent
-                leftMargin: row.glyph !== "" ? 6 : 10
-                rightMargin: 10
+                leftMargin: row.glyph !== "" ? 6 : Theme.menuRowInset
+                rightMargin: Theme.menuRowInset
             }
             spacing: 10
 
@@ -72,8 +71,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     text: row.text
-                    color: row.lit ? Theme.bg : Theme.text
-                    opacity: row.enabled && !row.dim ? 1 : 0.45
+                    color: row.lit ? Theme.menuOnSelection : row.dim ? Theme.menuSecondary : !row.enabled ? Theme.menuDisabled : Theme.menuText
                     font.family: Theme.fontUi
                     font.pixelSize: 13
                     font.weight: row.bold ? Font.DemiBold : Font.Normal
@@ -83,8 +81,7 @@ Item {
                     Layout.fillWidth: true
                     visible: row.detail !== ""
                     text: row.detail
-                    color: row.lit ? Theme.bg : Theme.subtext
-                    opacity: 0.9
+                    color: row.lit ? Theme.menuOnSelection : Theme.menuSecondary
                     font.family: Theme.fontUi
                     font.pixelSize: 11
                     elide: Text.ElideRight
@@ -94,7 +91,7 @@ Item {
             Text {
                 visible: row.trailing !== ""
                 text: row.trailing
-                color: row.lit ? Theme.bg : Theme.subtext
+                color: row.lit ? Theme.menuOnSelection : Theme.menuSecondary
                 font.family: Theme.fontUi
                 font.pixelSize: 12
                 font.features: {
@@ -105,19 +102,19 @@ Item {
                 visible: row.trailingGlyph2 !== ""
                 text: row.trailingGlyph2
                 size: 13
-                color: row.lit ? Theme.bg : Theme.subtext
+                color: row.lit ? Theme.menuOnSelection : Theme.menuSecondary
             }
             Icon {
                 visible: row.trailingGlyph !== ""
                 text: row.trailingGlyph
                 size: 14
-                color: row.lit ? Theme.bg : Theme.text
+                color: row.lit ? Theme.menuOnSelection : Theme.menuText
             }
             Icon {
                 visible: row.checked
                 text: "󰄬"
                 size: 13
-                color: row.lit ? Theme.bg : Theme.accent
+                color: row.lit ? Theme.menuOnSelection : Theme.menuText
             }
         }
 
@@ -142,8 +139,8 @@ Item {
             right: parent.right
             top: head.bottom
             topMargin: 4
-            leftMargin: 10
-            rightMargin: 10
+            leftMargin: Theme.menuRowInset
+            rightMargin: Theme.menuRowInset
         }
         spacing: 6
     }

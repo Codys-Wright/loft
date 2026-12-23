@@ -8,7 +8,8 @@ import qs.services
 // bright top specular for depth. Every value comes from Theme: the Liquid
 // Glass slider (Theme.glass) sets fill, tint and text shadow together, and
 // Reduce transparency (Theme.reduceTransparency) turns it into a flat opaque
-// fill — no surface picks its own opacity.
+// fill — no surface picks its own opacity. `menu: true` is the neutral glass
+// every menu and popup shares.
 //
 // The window's blur: `BackgroundEffect.blurRegion: blur` always, and the
 // Region's `item` turns null when the glass is gone (blur off, panel hidden,
@@ -36,17 +37,38 @@ Rectangle {
     // Clear glass: a light frost over the blurred backdrop instead of the
     // theme's tint (the dock; Theme.clearFillFor), with a stronger specular.
     property bool clear: false
+    // The neutral glass of menus and popups (Theme.menu*): the same whatever
+    // the palette, dense enough for its text over any wallpaper, with a soft
+    // shadow. Surfaces inside one become quiet cards: a lift, no outline
+    // (`card: true` where the panel's glass is a sibling, not a parent).
+    property bool menu: false
+    // How dense, for a menu surface that needs more than Theme.menuFill: a
+    // panel with cards on it, or a popup over its own window (no blur there).
+    property real density: 0
+    property bool shadow: menu && !nested
+    property bool card: nested && host !== null && host.neutral
+    readonly property bool neutral: menu || card
 
     default property alias content: body.data
     readonly property bool isGlassSurface: true
     property bool nested: false
+    // The surface around this one.
+    property var host: null
 
-    radius: Theme.radius
-    color: clear ? Theme.clearFillFor(strength) : Theme.fillFor(strength)
-    border.width: showBorder ? 1 : 0
-    border.color: Theme.glassBorder
+    radius: menu ? Theme.menuRadius : Theme.radius
+    color: {
+        if (card)
+            return Theme.withAlpha(Theme.dark ? "#ffffff" : "#000000", Math.min(0.12, 0.055 * strength));
+        if (menu)
+            return Theme.withAlpha(Theme.menuFill, Math.max(density, Theme.menuFill.a));
+        return clear ? Theme.clearFillFor(strength) : Theme.fillFor(strength);
+    }
+    border.width: showBorder && !card ? 1 : 0
+    border.color: menu ? Theme.menuHairline : Theme.glassBorder
 
+    property bool ready: false
     Behavior on color {
+        enabled: root.ready
         ColorAnimation {
             duration: 180
         }
@@ -56,27 +78,39 @@ Rectangle {
         for (let p = parent; p; p = p.parent) {
             if (p.isGlassSurface === true) {
                 nested = true;
+                host = p;
                 break;
             }
         }
+        ready = true;
     }
 
     readonly property bool glassy: !Theme.reduceTransparency
 
+    Loader {
+        active: root.shadow && Theme.menuShadows.length > 0
+        z: -1
+        anchors.fill: parent
+        anchors.margins: item ? -item.margin : 0
+        sourceComponent: GlassShadow {
+            radius: root.radius
+        }
+    }
+
     // Depth: a darker rim just inside the hairline.
     Rectangle {
-        visible: root.glassy && root.showEdge && Theme.edgeDarken > 0
+        visible: root.glassy && !root.card && root.showEdge && (root.menu || Theme.edgeDarken > 0)
         anchors.fill: parent
         anchors.margins: root.border.width
         radius: Math.max(0, root.radius - root.border.width)
         color: "transparent"
         border.width: 1
-        border.color: Theme.edgeColor
+        border.color: root.menu ? Theme.menuRim : Theme.edgeColor
     }
 
     // Specular: a soft sheen down from the top edge …
     Rectangle {
-        visible: root.glassy && root.showHighlight && Theme.specular > 0
+        visible: root.glassy && !root.card && root.showHighlight && (root.menu || Theme.specular > 0)
         anchors {
             left: parent.left
             right: parent.right
@@ -88,7 +122,7 @@ Rectangle {
         gradient: Gradient {
             GradientStop {
                 position: 0
-                color: root.clear ? Theme.withAlpha("#ffffff", Math.min(1, Theme.sheenColor.a * 1.8)) : Theme.sheenColor
+                color: root.menu ? Theme.menuSheen : root.clear ? Theme.withAlpha("#ffffff", Math.min(1, Theme.sheenColor.a * 1.8)) : Theme.sheenColor
             }
             GradientStop {
                 position: 1
@@ -99,7 +133,7 @@ Rectangle {
 
     // … and a bright line along it, fading out toward the corners.
     Rectangle {
-        visible: root.glassy && root.showHighlight && Theme.specular > 0
+        visible: root.glassy && !root.card && root.showHighlight && (root.menu || Theme.specular > 0)
         anchors {
             left: parent.left
             right: parent.right
@@ -117,11 +151,11 @@ Rectangle {
             }
             GradientStop {
                 position: 0.2
-                color: Theme.specularColor
+                color: root.menu ? Theme.menuSpecular : Theme.specularColor
             }
             GradientStop {
                 position: 0.8
-                color: Theme.specularColor
+                color: root.menu ? Theme.menuSpecular : Theme.specularColor
             }
             GradientStop {
                 position: 1
@@ -152,7 +186,7 @@ Rectangle {
         readonly property real radius: root.radius
         readonly property color color: root.color
 
-        layer.enabled: root.textShadow && !root.nested && Theme.textShadowStrength > 0.02
+        layer.enabled: root.textShadow && !root.neutral && !root.nested && Theme.textShadowStrength > 0.02
         layer.effect: MultiEffect {
             shadowEnabled: true
             shadowColor: Theme.textShadow
