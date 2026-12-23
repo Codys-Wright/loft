@@ -2,12 +2,11 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
-import Quickshell.Services.UPower
 import qs.services
 
 // Alerts: notifications (island banners) when the system needs attention —
-// sustained CPU load, high temperatures, memory pressure, low disk space,
-// low battery. Every condition has to hold for a while before it fires,
+// sustained CPU load, high temperatures, memory pressure, low disk space.
+// (A low battery is PowerDevil's to warn about, Settings → Lock & Sleep.) Every condition has to hold for a while before it fires,
 // fires once, and re-arms only after it has clearly cleared (hysteresis);
 // the same alert never repeats within 10 minutes. Thresholds live in
 // Settings → System. Loaded only while the alerts module is on.
@@ -111,26 +110,6 @@ Scope {
         repeat: true
         triggeredOnStart: true
         onTriggered: SystemStats.refreshDisks()
-    }
-
-    // ── Battery ─────────────────────────────────────────────────────────
-    readonly property var battery: UPower.displayDevice
-    readonly property bool hasBattery: battery !== null && battery.ready && battery.isLaptopBattery
-    // UPower reports 0..100; Quickshell exposes 0..1.
-    readonly property real batteryPct: hasBattery ? (battery.percentage > 1 ? battery.percentage : battery.percentage * 100) : 100
-    readonly property bool discharging: hasBattery && UPower.onBattery
-
-    onBatteryPctChanged: checkBattery()
-    onDischargingChanged: checkBattery()
-
-    function checkBattery() {
-        if (!cfg.alertBattery || !hasBattery)
-            return;
-        const pct = batteryPct;
-        const low = cfg.batteryThreshold;
-        const remaining = battery.timeToEmpty > 0 ? ` About ${SystemStats.formatDuration(battery.timeToEmpty)} left.` : "";
-        track("battery", discharging && pct <= low, !discharging || pct > low + 5, 0, () => notify("Low battery", `${Math.round(pct)}% remaining.${remaining} Plug in soon.`, "battery-caution", false));
-        track("batteryCritical", discharging && pct <= 5, !discharging || pct > 10, 0, () => notify("Battery critically low", `${Math.round(pct)}% remaining.${remaining} Plug in now.`, "battery-empty", true));
     }
 
     IpcHandler {

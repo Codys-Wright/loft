@@ -21,6 +21,7 @@
   flake.homeManagerModules.default =
     {
       config,
+      options,
       lib,
       pkgs,
       ...
@@ -415,7 +416,8 @@
       ''} ${verb}";
       # Loft's idle settings in KDE's kscreenlockerrc / powerdevilrc
       # (cli/loft/kdeidle.py, docs/KWIN.md §4.20): the shell applies them
-      # under KWin; `revert` gives KDE's own values back.
+      # under KWin; `revert` gives KDE's own values back, `stop` too unless
+      # the shell crashed.
       kdeIdle = verb: "${pkgs.writeShellScript "loft-idle" ''
         PATH=$PATH:${lib.makeBinPath [ pkgs.systemd ]}
         ${lib.concatMapStrings (e: "export ${lib.escapeShellArg e}\n") env}
@@ -660,8 +662,8 @@
             description = ''
               Lock the session after this many idle seconds (null: never).
               Always locks before sleep. Under niri, swayidle's timeout; in a
-              Plasma (Loft) session, the default for Settings → Lock Screen →
-              When Idle, written into kscreenlockerrc while Loft runs.
+              Plasma (Loft) session, where Settings → Lock & Sleep
+              starts on the first run, when set (else KDE's own setting).
             '';
           };
           screenOffAfter = lib.mkOption {
@@ -670,8 +672,8 @@
             description = ''
               Turn the monitors off after this many idle seconds (null:
               never). Under niri, swayidle's timeout; in a Plasma (Loft)
-              session, the default for Settings → Lock Screen → When Idle,
-              written into powerdevilrc while Loft runs.
+              session, where Settings → Lock & Sleep starts on the first
+              run, when set (else KDE's own setting).
             '';
           };
         };
@@ -1218,12 +1220,14 @@
           ExecStopPost=-${pkgs.systemd}/bin/systemctl --user --no-block stop ${lib.concatStringsSep " " loftSessionUnits}
         '';
 
-        # programs.loft.idle for a Plasma (Loft) session: the shell writes it
-        # (or Settings → Lock Screen → When Idle, which wins) into KDE's
-        # kscreenlockerrc / powerdevilrc (docs/KWIN.md §4.20). null = never.
-        xdg.configFile."loft/idle.json".text = builtins.toJSON {
-          inherit (cfg.idle) lockAfter screenOffAfter;
-        };
+        # programs.loft.idle, only what is set: where Settings → Lock & Sleep
+        # starts on the first run (`loft idle import`, docs/KWIN.md §4.20).
+        # null = never.
+        xdg.configFile."loft/idle.json".text = builtins.toJSON (
+          lib.filterAttrs (
+            name: _: options.programs.loft.idle.${name}.highestPrio < (lib.mkOptionDefault null).priority
+          ) { inherit (cfg.idle) lockAfter screenOffAfter; }
+        );
 
         # Idle: lock through the shell (its WlSessionLock) and blank the screens.
         # Only under niri (systemdTarget): a Plasma session has no niri.service,
@@ -1337,8 +1341,9 @@
               "-${lib.getExe sp.loft-kwin-window-menu} revert"
               # A no-op without a record (programs.loft.qt off too).
               "-${qtGlobal "stop"}"
-              # KDE's own idle settings back (docs/KWIN.md §4.20).
-              "-${kdeIdle "revert"}"
+              # KDE's own power and idle settings back, but not after a crash
+              # (docs/KWIN.md §4.20).
+              "-${kdeIdle "stop"}"
             ];
             Unit.ConditionPathExists = "!%t/loft-live/active";
             # A crash restarts the shell (Restart=on-failure); three starts

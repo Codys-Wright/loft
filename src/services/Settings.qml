@@ -16,6 +16,9 @@ Singleton {
 
     readonly property string stateDir: Quickshell.env("LOFT_STATE_DIR") || `${Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state"}/loft`
     readonly property string file: `${stateDir}/overrides/shell.json`
+    // Read; and `fresh`: there was no file, so Loft never ran here before.
+    property bool ready: false
+    property bool fresh: false
 
     readonly property alias dock: settings.dock
     readonly property alias displays: settings.displays
@@ -31,7 +34,7 @@ Singleton {
     // { items: [{ id, shown }] } in menu order; absent = the default menu.
     property alias desktopMenu: settings.desktopMenu
     readonly property alias lock: settings.lock
-    // When idle (Settings → Lock Screen; services/Idle.qml).
+    // Idle times from before Settings → Lock & Sleep (LockSleepConfig).
     readonly property alias idle: settings.idle
     // Per-theme choices, keyed by theme name (Vibes.qml reads and writes
     // them): { "<theme>": { wallpaper, rotate, perWorkspace, lockDesign,
@@ -56,12 +59,16 @@ Singleton {
         // A missing overrides file just means "all defaults".
         printErrors: false
         onFileChanged: reload()
-        onLoaded: root.migrate()
+        onLoaded: {
+            root.migrate();
+            root.ready = true;
+        }
         // Writes from the shell persist immediately.
         onAdapterUpdated: writeAdapter()
         // First run: create the file (and its directory) with the defaults.
         onLoadFailed: error => {
             if (error === FileViewError.FileNotFound) {
+                root.fresh = true;
                 mkdir.running = true;
             }
         }
@@ -210,10 +217,8 @@ Singleton {
                 // A lock design directory, "builtin", or "" = the theme's default.
                 property string design: ""
             }
-            // When idle: seconds, 0 = never, -1 = programs.loft.idle (else
-            // Loft's default). Under niri swayidle does these with the Nix
-            // values; under KWin Idle.qml writes them into kscreenlockerrc /
-            // powerdevilrc (cli/loft/kdeidle.py, docs/KWIN.md §4.20).
+            // What was chosen before Settings → Lock & Sleep had its own file:
+            // read once, by `loft idle import` (cli/loft/kdeidle.py).
             property JsonObject idle: JsonObject {
                 property int lockAfter: -1
                 property int screenOffAfter: -1
@@ -262,11 +267,11 @@ Singleton {
                 property real memoryPressure: 20 // PSI "some" avg10, %
                 property bool alertDisk: false
                 property real diskThreshold: 0.9 // any mounted fs, 0..1
-                property bool alertBattery: true
                 // The shell's own watchdog (Perf): a notification, once per
                 // session, when it stays slow (lag or CPU) for 30 s.
                 property bool perfHint: false
-                property int batteryThreshold: 15 // %
+                // From before Lock & Sleep → Battery; `loft idle import` reads it once.
+                property int batteryThreshold: 15
             }
 
             property JsonObject sound: JsonObject {
