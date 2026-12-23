@@ -131,6 +131,74 @@ Singleton {
         return hi;
     }
 
+    // ── The neutral material (docs/DESIGN-GOLDEN-GATE.md) ───────────────
+    // Menus (and any surface that wants the plain glass): neutral whatever
+    // the palette, the accent only in the selection. Colors and measures come
+    // rendered (cli/loft/render/look.py surfaces, MENU), so every toolkit
+    // draws the same; only the fill's alpha is computed here, live, from the
+    // Liquid Glass slider with look.py's formula. All of them already honour
+    // Reduce transparency, Increase contrast and blur being off.
+    readonly property var neutral: Object.assign({
+        "tint": dark ? "#262626" : "#f8f8f8",
+        "window": dark ? "#1f1f1f" : "#f3f3f3",
+        "raised": dark ? "#2b2b2b" : "#fbfbfb",
+        "text": dark ? "#f2f2f2" : "#1f1f1f",
+        "secondary": dark ? "#c6c6c6" : "#535353",
+        "disabled": dark ? "#7f7f7f" : "#a2a2a2",
+        "floor": 0.8,
+        "separator": dark ? "#ffffff21" : "#0000001c",
+        "hairline": dark ? "#ffffff29" : "#00000021",
+        "rim": dark ? "#0000002d" : "#00000008",
+        "specular": dark ? "#ffffff33" : "#ffffffe6",
+        "sheen": dark ? "#ffffff0b" : "#ffffff4d",
+        "shadows": [],
+        "selection": theme.palette.accent,
+        "onSelection": "#ffffff"
+    }, theme.glass.neutral ?? {})
+    readonly property var menuShape: Object.assign({
+        "radius": 13,
+        "pad": 5,
+        "row_radius": 8,
+        "row_height": 26,
+        "row_inset": 11,
+        "separator_inset": 11,
+        "separator_height": 11
+    }, theme.shape.menu ?? {})
+    readonly property bool increaseContrast: theme.a11y?.increaseContrast === true
+
+    // Fill: never clearer than text and secondary text need for 4.5:1 over
+    // any wallpaper (`floor`), so don't lower it or add opacity on top.
+    readonly property bool menuBlur: blur
+    readonly property color menuFill: reduceTransparency ? Qt.color(neutral.raised) : withAlpha(neutral.tint, Math.max(neutral.floor + (0.97 - neutral.floor) * Math.pow(glass, 1.5), blur ? 0 : 0.94, increaseContrast ? 0.94 : 0))
+    readonly property color menuHairline: css(neutral.hairline)
+    readonly property color menuRim: reduceTransparency ? "transparent" : css(neutral.rim)
+    readonly property color menuSpecular: reduceTransparency ? "transparent" : css(neutral.specular)
+    readonly property color menuSheen: reduceTransparency ? "transparent" : css(neutral.sheen)
+    // [{ color, blur, y }], the soft ambient one first; draw them all.
+    readonly property var menuShadows: neutral.shadows.map(s => ({
+                "color": css(s.color),
+                "blur": s.blur,
+                "y": s.y
+            }))
+    readonly property real menuRadius: menuShape.radius
+    readonly property real menuPadding: menuShape.pad
+    readonly property real menuRowRadius: menuShape.row_radius
+    readonly property real menuRowHeight: menuShape.row_height
+    readonly property real menuRowInset: menuShape.row_inset
+    readonly property real menuSeparatorHeight: menuShape.separator_height
+    readonly property real menuSeparatorInset: menuShape.separator_inset
+    readonly property color menuText: neutral.text
+    readonly property color menuSecondary: neutral.secondary
+    readonly property color menuDisabled: neutral.disabled
+    readonly property color menuSeparator: css(neutral.separator)
+    readonly property color menuSelection: neutral.selection
+    readonly property color menuOnSelection: neutral.onSelection
+
+    // "#rrggbbaa" (CSS order, as rendered) → color; Qt's own is #aarrggbb.
+    function css(c) {
+        return c.length === 9 ? withAlpha(c.slice(0, 7), parseInt(c.slice(7), 16) / 255) : Qt.color(c);
+    }
+
     // Fill of a glass surface of the given strength (1 = as the theme says;
     // panels and windows use more).
     // Without blur (the Blur dial at Clear, or Shell blur off) nothing
@@ -155,10 +223,10 @@ Singleton {
         const c = mix("#ffffff", glassTint, k);
         return withAlpha(c, a0 + (glassAlpha(strength) - a0) * k);
     }
-    // Reduce transparency: opaque theme colors. Windows (high strength) sit
-    // near bg, cards and tiles inside them (low strength) nearer surface.
+    // Reduce transparency: opaque neutrals. Windows (high strength) sit near
+    // the window grey, cards and tiles inside them (low strength) nearer raised.
     function flatFill(strength) {
-        return mix(bg, surface, clamp(1.15 - 0.45 * strength, 0.15, 0.9));
+        return mix(neutral.window, neutral.raised, clamp(1.15 - 0.45 * strength, 0.15, 0.9));
     }
 
     // ── Contrast-aware text ─────────────────────────────────────────────
@@ -388,6 +456,8 @@ Singleton {
                 // -1: the polarity's default (older rendered themes lack them).
                 property real edgeDarken: -1
                 property real specular: -1
+                // The neutral material (look.py surfaces).
+                property var neutral: ({})
             }
 
             property JsonObject shape: JsonObject {
@@ -395,6 +465,8 @@ Singleton {
                 property real windowRadius: -1
                 property real panelRadius: 18
                 property real controlRadius: 8
+                // Menu measures (look.py MENU).
+                property var menu: ({})
             }
 
             property JsonObject radii: JsonObject {
@@ -419,6 +491,7 @@ Singleton {
             // appearance status`): { level, blur, terminals, gtk (null =
             // following), reduced, effective: {…}, theme: {…} }.
             property var transparency: ({})
+            property var a11y: ({})
         }
     }
 }

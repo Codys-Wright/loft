@@ -13,11 +13,13 @@
                      -stylesheet: Places rows inset like Nautilus's sidebar
 
   colors    palette, polarity
-  material  glass tint / opacity / blur → the window (sidebar) glass
+  material  glass opacity / blur, the Transparency dial and the accessibility
+            switches → the neutral material (look.surfaces): windows, menus
   shape     control radius (buttons, pills)
 
-Menus follow the shell's MenuPanel (look.menu, look.MENU): its glass
-(translucent; Kvantum asks KWin for blur), radius, accent pill, separators.
+Every surface is neutral (docs/DESIGN-GOLDEN-GATE.md, "Neutral material"); the
+accent is in selections, focus rings and the default button. Menus are the
+shell's (look.menu, look.MENU): translucent glass Kvantum asks KWin to blur.
 
 Nothing here is global (global mode is qtglobal.py): the `qt` hook (hooks.py) links these files in as the
 Kvantum theme `Loft` and the color scheme `Loft`, assigns the Kvantum theme
@@ -39,21 +41,16 @@ from .unit import Source, Unit, template
 def inputs(src: Source) -> dict:
     m, sh = src.facet("material"), src.facet("shape")
     colors = {k: src.facet("colors")[k] for k in ("polarity", "palette")}
-    g = m["glass"]
+    tr, a11y = src.res.transparency, src.res.accessibility
+    sf = look.surfaces(colors, m, tr, a11y)
     return {
         "name": src.res.name,
         "colors": colors,
-        "glass": {
-            "blur": bool(m["blur"]["enabled"]),
-            "tint": c.hex6(g["tint"]),
-            # The sidebar glass alpha: gtk.css's glass sidebar rule (Nautilus)
-            # through the Transparency dial and its GTK override, so both file
-            # managers read alike and follow the same slider (Dolphin reads
-            # its Kvantum theme at start, like GTK apps their CSS).
-            "alpha": look.gtk_glass_alpha(m, look.dark(colors), src.res.transparency),
-            # Menus: the shell's MenuPanel glass (look.menu).
-            **{k: g[k] for k in ("opacity", "border", "borderOpacity")},
-        },
+        "surfaces": sf,
+        # Windows: gtk.css's glass sidebar alpha (Nautilus) through the
+        # Transparency dial and its GTK override, so both file managers read
+        # alike (Dolphin reads its Kvantum theme at start, like GTK its CSS).
+        "windowAlpha": look.window_alpha(m, look.dark(colors), tr, a11y),
         "radius": {"control": sh["radius"]["control"]},
     }
 
@@ -69,50 +66,51 @@ def _kde(col: str) -> str:
 
 
 def roles(i: dict) -> dict[str, str]:
-    """Everything the templates and the SVG use, as #rrggbb[aa]."""
-    p = look.palette(i["colors"])
-    dark = look.dark(i["colors"])
-    g = i["glass"]
-    view = c.mix(p["bg"], p["surface"], 0.5)  # gtk.css view_bg_color (bg_alt)
-    raised = p["surface"] if dark else c.mix(p["bg"], "#ffffff", 0.6)  # gtk_raised
-    glass = c.with_alpha(c.mix(g["tint"], p["surface"], 0.5), g["alpha"]) if g["blur"] else p["surface"]
+    """Everything the templates and the SVG use, as #rrggbb[aa]: the neutral
+    material (look.surfaces) with the palette's accent and status colors."""
+    p, n = look.palette(i["colors"]), i["surfaces"]
+    dark, wa = look.dark(i["colors"]), i["windowAlpha"]
+    ink = "#ffffff" if dark else "#000000"
+
+    def glass(a: float) -> str:
+        return c.with_alpha(n["tint"], a) if wa < 1 else n["window"]
+
     return {
-        **{k: p[k] for k in ("bg", "surface", "overlay", "text", "subtext", "accent", "accent2", "urgent", "ok", "warn")},
-        "view": view,
-        "view_alt": c.mix(view, p["surface"], 0.5),
-        "raised": raised,
-        "glass": glass,
-        # The inactive window: the same glass, a touch denser (Finder dims
-        # its sidebar in the background the same way).
-        "glass_inactive": c.with_alpha(c.mix(g["tint"], p["surface"], 0.5), min(1.0, g["alpha"] + 0.06)) if g["blur"] else p["surface"],
-        "button": c.mix(p["surface"], p["overlay"], 0.35) if dark else c.mix(p["bg"], "#ffffff", 0.75),
-        "hover": c.with_alpha(p["text"], 0.08),
-        "press": c.with_alpha(p["text"], 0.14),
-        "hairline": c.with_alpha(p["text"], 0.1 if dark else 0.14),
-        "field": c.with_alpha(p["text"], 0.06) if dark else c.mix(p["bg"], "#ffffff", 0.85),
-        # Selected items: the accent as a tint (gtk_selection), the item's
-        # own text color stays readable; grey when the window is in the back.
-        "selection": c.with_alpha(p["accent"], 0.32 if dark else 0.24),
-        "selection_hover": c.with_alpha(p["accent"], 0.4 if dark else 0.3),
-        "selection_inactive": c.with_alpha(p["text"], 0.13 if dark else 0.1),
-        # Opaque versions for the palette (QPalette::Highlight is also drawn
-        # as a solid fill: text selections, combo popups).
-        "highlight": c.mix(view, p["accent"], 0.4 if dark else 0.3),
-        "on_accent": c.readable_on(p["accent"], p["bg"], p["text"]),
-        "scroll": c.with_alpha(p["text"], 0.3),
-        "scroll_hover": c.with_alpha(p["text"], 0.5),
-        "groove": c.with_alpha(p["text"], 0.12),
-        "disabled": c.mix(p["subtext"], p["bg"], 0.45),
+        **{k: p[k] for k in ("accent", "accent2", "urgent", "ok", "warn")},
+        "bg": n["window"],
+        "surface": n["raised"],
+        "overlay": n["control"] if dark else "#dcdcdc",
+        "text": n["text"],
+        "subtext": n["secondary"],
+        "disabled": n["disabled"],
+        "view": n["view"],
+        "view_alt": c.mix(n["view"], ink, 0.03),
+        "raised": n["raised"],
+        "control": n["control"],
+        "glass": glass(wa),
+        "glass_inactive": glass(min(1.0, wa + 0.04)),
+        # Controls are a thin veil over the glass, not a block of color.
+        "button": c.with_alpha("#ffffff", 0.12 if dark else 0.82),
+        "button_hover": c.with_alpha("#ffffff", 0.17 if dark else 0.96),
+        "button_press": c.with_alpha("#ffffff", 0.23) if dark else c.with_alpha("#000000", 0.09),
+        "button_disabled": c.with_alpha("#ffffff", 0.05 if dark else 0.35),
+        "hover": c.with_alpha(ink, 0.07 if dark else 0.05),
+        "press": c.with_alpha(ink, 0.13 if dark else 0.09),
+        "hairline": n["hairline"],
+        "separator": n["separator"],
+        "field": c.with_alpha("#000000", 0.24) if dark else c.with_alpha("#ffffff", 0.9),
+        "focus": c.with_alpha(p["accent"], 0.8),
+        # Selected rows: solid, as in Finder; grey when the window is behind.
+        "selection": n["selection"],
+        "on_selection": n["onSelection"],
+        "selection_inactive": c.with_alpha(ink, 0.14 if dark else 0.1),
+        "on_accent": n["onSelection"],
+        "scroll": c.with_alpha(ink, 0.34 if dark else 0.28),
+        "scroll_hover": c.with_alpha(ink, 0.55 if dark else 0.48),
+        "groove": c.with_alpha(ink, 0.14 if dark else 0.11),
         "dark": "true" if dark else "false",
-        # Menus: the shell's (look.menu): its glass, translucent, which
-        # Kvantum asks KWin to blur (popup_blurring); opaque enough without.
-        **{f"menu_{k}": v for k, v in _menu(i).items() if k != "alpha"},
+        **{f"menu_{k}": v for k, v in look.menu(n).items() if k != "alpha"},
     }
-
-
-def _menu(i: dict) -> dict:
-    g = i["glass"]
-    return look.menu(i["colors"], {"glass": {**g, "tint": g["tint"]}, "blur": {"enabled": g["blur"]}})
 
 
 def variables(i: dict) -> dict[str, str]:
@@ -121,12 +119,13 @@ def variables(i: dict) -> dict[str, str]:
     v.update({k: x for k, x in r.items()})
     v.update({f"kde_{k}": _kde(x) for k, x in r.items() if k != "dark"})
     v["ctl"] = str(_ctl(i))
-    v["menu_radius"] = str(look.MENU["radius"])
-    v["menu_row_radius"] = str(look.MENU["row_radius"])
+    v["menu_pad"] = str(MENU_PAD)
+    v["menu_row_frame"] = str(MENU_ROW)
+    v["menu_row_inset"] = str(look.MENU["row_inset"] - MENU_ROW)
     v["menu_separator_height"] = str(look.MENU["separator_height"])
     v["menu_shadow_depth"] = str(MENU_SHADOW)
     # KWin's blur behind a menu, rounded like it (Kvantum's maximum is 10).
-    v["menu_blur_radius"] = str(min(10, look.MENU["radius"]))
+    v["menu_blur_radius"] = str(min(10, MENU_RADIUS))
     # Places rows inset from the sidebar's edges, as gtk.css's Nautilus rows.
     v["places_inset"] = "10"
     return v
@@ -151,6 +150,35 @@ def _ctl(i: dict) -> int:
 # elements here.
 
 
+def corner(part: str, f: float, r: float, inset: float = 0, width: float | None = None, off: float = 0) -> str:
+    """One corner of a rounded rectangle, r in radius, inside an f × f part
+    (`off` more on the outer sides: a menu's shadow). From `inset` inside the
+    edge to the part's inner corner, or a band `width` thick.
+
+    r may exceed f, up to about 1.4 f: a part can't be larger than the frame,
+    and a menu's frame is its rows' padding. The curve then meets the edges at
+    f but passes where the circle of radius r does on the diagonal, close to
+    the continuous corners macOS draws."""
+    flip = ("right" in part, "bottom" in part)
+
+    def at(x: float, y: float) -> str:
+        px, py = (off + f - (off + x) if flip[0] else off + x), (off + f - (off + y) if flip[1] else off + y)
+        return f"{c.num(round(px, 3))},{c.num(round(py, 3))}"
+
+    def curve(i: float, back: bool = False) -> str:
+        if r <= f:
+            k = i + (f - i) * 0.44772  # a quarter circle
+        else:
+            k = (8 * (r - (r - i) / 2**0.5) - 4 * i - f) / 3
+        p = [(i, f), (i, k), (k, i), (f, i)]
+        p = p[::-1] if back else p
+        return f"{at(*p[0])} C{at(*p[1])} {at(*p[2])} {at(*p[3])}"
+
+    if width is None:
+        return f"M{curve(inset)} L{at(f, f)} Z"
+    return f"M{curve(inset)} L{curve(inset + width, back=True)} Z"
+
+
 class Svg:
     def __init__(self) -> None:
         self.parts: list[str] = []
@@ -173,9 +201,10 @@ class Svg:
         y = self._row(h)
         self.parts.append(f'<rect id="{id_}" x="0" y="{c.num(y)}" width="{c.num(w)}" height="{c.num(h)}" {self._paint(fill)}/>')
 
-    def framed(self, el: str, f: int, fill: str | None, stroke: str | None = None, sw: float = 1.0, interior: bool = True) -> None:
+    def framed(self, el: str, f: int, fill: str | None, stroke: str | None = None, sw: float = 1.0, interior: bool = True, r: float | None = None) -> None:
         """A rounded rectangle cut into Kvantum's nine parts: frame size f,
-        corner radius f, an optional hairline sw thick inside the edge.
+        corner radius r (default f), an optional hairline sw thick inside the
+        edge.
 
         The hairline is a filled shape, never an SVG stroke. Kvantum scales a
         part's bounding box (QSvgRenderer::boundsOnElement) onto its place,
@@ -183,31 +212,24 @@ class Svg:
         10 px edge became 11 px, so its fill was drawn short of the corners,
         a gap that grew with the widget. Every part's box must be exactly its
         frame size (tests/qt_corners.py)."""
+        r = f if r is None else r
         y = self._row(3 * f + 20)
-        x0 = 0.0
         paint, line = self._paint(fill), self._paint(stroke)
-        w, r = c.num(sw), c.num(f - sw)  # hairline, its inner radius
-        o = c.num(f - sw)  # where the hairline starts on the bottom / right
+        w, o = c.num(sw), c.num(f - sw)  # hairline; its start on the bottom / right
         out = []
-        # Corners: a quarter disc (fill) and a quarter ring (the hairline).
-        corners = {
-            "topleft": (x0, y, f"M0,{f} A{f},{f} 0 0 1 {f},0 L{f},{f} Z", f"M0,{f} A{f},{f} 0 0 1 {f},0 V{w} A{r},{r} 0 0 0 {w},{f} Z"),
-            "topright": (x0 + f + 10, y, f"M0,0 A{f},{f} 0 0 1 {f},{f} L0,{f} Z", f"M0,0 A{f},{f} 0 0 1 {f},{f} H{o} A{r},{r} 0 0 0 0,{w} Z"),
-            "bottomleft": (x0, y + f + 10, f"M0,0 L{f},0 L{f},{f} A{f},{f} 0 0 1 0,0 Z", f"M{f},{f} A{f},{f} 0 0 1 0,0 H{w} A{r},{r} 0 0 0 {f},{o} Z"),
-            "bottomright": (x0 + f + 10, y + f + 10, f"M0,0 L{f},0 A{f},{f} 0 0 1 0,{f} Z", f"M{f},0 A{f},{f} 0 0 1 0,{f} V{o} A{r},{r} 0 0 0 {o},0 Z"),
-        }
-        for part, (px, py, fp, sp) in corners.items():
+        # Corners: the filled corner and its hairline.
+        for part, (px, py) in {"topleft": (0, y), "topright": (f + 10, y), "bottomleft": (0, y + f + 10), "bottomright": (f + 10, y + f + 10)}.items():
             t = f'transform="translate({c.num(px)},{c.num(py)})"'
             inner = f'<rect x="0" y="0" width="{f}" height="{f}" fill="none"/>'  # keeps the bounds f×f
-            inner += f'<path d="{fp}" {paint}/>' if fill else ""
-            inner += f'<path d="{sp}" {line}/>' if stroke else ""
+            inner += f'<path d="{corner(part, f, r)}" {paint}/>' if fill else ""
+            inner += f'<path d="{corner(part, f, r, 0, sw)}" {line}/>' if stroke else ""
             out.append(f'<g id="{el}-{part}" {t}>{inner}</g>')
         # Edges: f thick, stretched by Kvantum along their length.
         edges = {
-            "top": (x0 + 2 * f + 20, y, 10, f, f'x="0" y="0" width="10" height="{w}"'),
-            "bottom": (x0 + 2 * f + 20, y + f + 10, 10, f, f'x="0" y="{o}" width="10" height="{w}"'),
-            "left": (x0 + 2 * f + 40, y, f, 10, f'x="0" y="0" width="{w}" height="10"'),
-            "right": (x0 + 3 * f + 50, y, f, 10, f'x="{o}" y="0" width="{w}" height="10"'),
+            "top": (2 * f + 20, y, 10, f, f'x="0" y="0" width="10" height="{w}"'),
+            "bottom": (2 * f + 20, y + f + 10, 10, f, f'x="0" y="{o}" width="10" height="{w}"'),
+            "left": (2 * f + 40, y, f, 10, f'x="0" y="0" width="{w}" height="10"'),
+            "right": (3 * f + 50, y, f, 10, f'x="{o}" y="0" width="{w}" height="10"'),
         }
         for part, (px, py, pw, ph, sp) in edges.items():
             t = f'transform="translate({c.num(px)},{c.num(py)})"'
@@ -215,7 +237,7 @@ class Svg:
             inner += f'<rect {sp} {line}/>' if stroke else ""
             out.append(f'<g id="{el}-{part}" {t}>{inner}</g>')
         if interior:
-            out.append(f'<rect id="{el}" x="{c.num(x0 + 4 * f + 60)}" y="{c.num(y)}" width="10" height="10" {paint}/>')
+            out.append(f'<rect id="{el}" x="{4 * f + 60}" y="{c.num(y)}" width="10" height="10" {paint}/>')
         self.parts += out
 
     def shape(self, id_: str, w: float, h: float, body: str) -> None:
@@ -234,57 +256,72 @@ class Svg:
         )
 
 
-# Kvantum's menu shadow (menu_shadow_depth): the frame it draws around a
-# menu, inside the popup's own surface.
-MENU_SHADOW = 8
+# Kvantum's menus. Their margin is one number, frame + menu_shadow_depth: the
+# shadow outside, the rows' padding inside. The corner pieces are that size
+# too, so the corner has to fit in the padding, and Qt menus are a little less
+# tight (8 px, not look.MENU's 5) and less round (11, not 13) than the shell's.
+MENU_SHADOW = 18
+MENU_PAD = 8
+MENU_RADIUS = 11
+MENU_ROW = 5  # a row's frame; its corner is look.MENU-like, 7
 
 
-def _menu_shadow(s: Svg, el: str, d: int, f: int, shadow: str, fill: str, line: str) -> None:
+def _menu_shadow(s: Svg, el: str, r: dict) -> None:
     """Kvantum's `el-{top,…,bottomright}`: what it draws around a menu that has
-    a shadow, in the whole margin (d shadow + f frame), *instead of* the
-    `menu-normal-*` frame. So these parts hold the menu's own edge too: the
-    shadow fading outward from it, its rounded corner (radius f), its hairline.
-    With the shadow alone the menu was a square block without a frame.
+    a shadow, in the whole margin, *instead of* the `menu-normal-*` frame. So
+    these parts hold the menu's own edge too: the soft shadow outside it, its
+    round corner, hairline, darker rim and the highlight along the top.
 
     The `el-hint-*` parts tell Kvantum how much of the margin is shadow
-    (hint / part = d / (d + f)), so KWin's blur stops at the menu's edge."""
+    (hint / part), so KWin's blur stops at the menu's edge."""
+    d, f = MENU_SHADOW, MENU_PAD
     m = d + f
     for part, (w, h) in {"left": (d, 10), "right": (d, 10), "top": (10, d), "bottom": (10, d)}.items():
         s.shape(f"{el}-hint-{part}", w, h, "")
-    hx, a = c.hex6(shadow), c.num(c.parse(shadow)[3])
+    soft, contact = c.parse(r["menu_shadow"])[3], c.parse(r["menu_shadow_contact"])[3]
     defs = []
 
-    def stops(at: str) -> str:
-        return f'<stop offset="{at}" stop-color="{hx}" stop-opacity="{a}"/><stop offset="1" stop-color="{hx}" stop-opacity="0"/>'
+    def stops(start: float) -> str:
+        """Fading like a blurred edge: the ambient one over the whole depth,
+        the contact one over 3 px."""
+        out = []
+        for n in range(0, 13):
+            t = n / 12
+            a = 0.5 * soft * (1 - t) ** 2.4 + 0.6 * contact * max(0.0, 1 - t * d / 3.5) ** 2
+            out.append(f'<stop offset="{c.num(round(start + (1 - start) * t, 4))}" stop-color="#000000" stop-opacity="{c.num(round(a, 4))}"/>')
+        return "".join(out)
 
-    # Edges: (part size, the shadow's strip and direction, the menu's strip, the hairline).
-    edges = {
-        "top": (10, m, (0, 0, 10, d), (0, d, 0, 0), (0, d, 10, f), (0, d, 10, 1)),
-        "bottom": (10, m, (0, f, 10, d), (0, f, 0, m), (0, 0, 10, f), (0, f - 1, 10, 1)),
-        "left": (m, 10, (0, 0, d, 10), (d, 0, 0, 0), (d, 0, f, 10), (d, 0, 1, 10)),
-        "right": (m, 10, (f, 0, d, 10), (f, 0, m, 0), (0, 0, f, 10), (f - 1, 0, 1, 10)),
-    }
+    def rect(x: float, y: float, w: float, h: float, paint: str) -> str:
+        return f'<rect x="{c.num(x)}" y="{c.num(y)}" width="{c.num(w)}" height="{c.num(h)}" {paint}/>'
 
-    def rect(r: tuple, paint: str) -> str:
-        return f'<rect x="{r[0]}" y="{r[1]}" width="{r[2]}" height="{r[3]}" {paint}/>'
+    def gradient(id_: str, x1: float, y1: float, x2: float, y2: float, inner: str) -> str:
+        defs.append(f'<linearGradient id="{id_}" gradientUnits="userSpaceOnUse" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">{inner}</linearGradient>')
+        return f'fill="url(#{id_})"'
 
-    for part, (w, h, sh, (x1, y1, x2, y2), body, hair) in edges.items():
-        defs.append(f'<linearGradient id="{el}-g-{part}" gradientUnits="userSpaceOnUse" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">{stops("0")}</linearGradient>')
-        s.shape(f"{el}-{part}", w, h, rect(sh, f'fill="url(#{el}-g-{part})"') + rect(body, _p(fill)) + rect(hair, _p(line)))
+    hx, a = c.hex6(r["menu_sheen"]), c.parse(r["menu_sheen"])[3]
+    sheen = gradient(f"{el}-sheen", 0, d, 0, m, f'<stop offset="0" stop-color="{hx}" stop-opacity="{c.num(round(a, 4))}"/><stop offset="1" stop-color="{hx}" stop-opacity="0"/>')
+    fill, line, rim, spec = (_p(r[k]) for k in ("menu_fill", "menu_border", "menu_rim", "menu_specular"))
+    g = {k: gradient(f"{el}-g-{k}", *v, stops(0)) for k, v in {"top": (0, d, 0, 0), "bottom": (0, f, 0, m), "left": (d, 0, 0, 0), "right": (f, 0, m, 0)}.items()}
+    s.shape(f"{el}-top", 10, m, rect(0, 0, 10, d, g["top"]) + rect(0, d, 10, f, fill) + rect(0, d, 10, f, sheen) + rect(0, d, 10, 1, line) + rect(0, d + 1, 10, 1, spec))
+    s.shape(f"{el}-bottom", 10, m, rect(0, f, 10, d, g["bottom"]) + rect(0, 0, 10, f, fill) + rect(0, f - 1, 10, 1, line) + rect(0, f - 2, 10, 1, rim))
+    s.shape(f"{el}-left", m, 10, rect(0, 0, d, 10, g["left"]) + rect(d, 0, f, 10, fill) + rect(d, 0, 1, 10, line) + rect(d + 1, 0, 1, 10, rim))
+    s.shape(f"{el}-right", m, 10, rect(f, 0, d, 10, g["right"]) + rect(0, 0, f, 10, fill) + rect(f - 1, 0, 1, 10, line) + rect(f - 2, 0, 1, 10, rim))
 
-    # Corners: a ring of shadow, the menu's quarter disc and the hairline's
-    # ring, all around (cx, cy), the corner of the part nearest the menu.
-    def ring(cx: int, cy: int, ro: int, ri: int) -> str:
-        sx, sy = (1 if cx == 0 else -1), (1 if cy == 0 else -1)
-        out, back = (1, 0) if sx * sy > 0 else (0, 1)
-        inner = f"L{cx},{cy + sy * ri} A{ri},{ri} 0 0 {back} {cx + sx * ri},{cy}" if ri else f"L{cx},{cy}"
-        return f"M{cx + sx * ro},{cy} A{ro},{ro} 0 0 {out} {cx},{cy + sy * ro} {inner} Z"
+    for part in ("topleft", "topright", "bottomleft", "bottomright"):
+        cx, cy = (0 if "right" in part else m), (0 if "bottom" in part else m)
+        defs.append(f'<radialGradient id="{el}-g-{part}" gradientUnits="userSpaceOnUse" cx="{cx}" cy="{cy}" r="{m}" fx="{cx}" fy="{cy}">{stops(f / m)}</radialGradient>')
+        top = "top" in part
 
-    for part, (cx, cy) in {"topleft": (m, m), "topright": (0, m), "bottomleft": (m, 0), "bottomright": (0, 0)}.items():
-        defs.append(f'<radialGradient id="{el}-g-{part}" gradientUnits="userSpaceOnUse" cx="{cx}" cy="{cy}" r="{m}" fx="{cx}" fy="{cy}">{stops(c.num(f / m))}</radialGradient>')
+        def edge(inset: float = 0, width: float | None = None) -> str:
+            return corner(part, f, MENU_RADIUS, inset, width, d)
+
         s.shape(
             f"{el}-{part}", m, m,
-            f'<path d="{ring(cx, cy, m, f)}" fill="url(#{el}-g-{part})"/><path d="{ring(cx, cy, f, 0)}" {_p(fill)}/><path d="{ring(cx, cy, f, f - 1)}" {_p(line)}/>',
+            # The shadow everywhere but under the glass (a hole: even-odd).
+            f'<path fill-rule="evenodd" d="M0,0 H{m} V{m} H0 Z {edge()}" fill="url(#{el}-g-{part})"/>'
+            f'<path d="{edge()}" {fill}/>'
+            + (f'<path d="{edge()}" {sheen}/>' if top else "")
+            + f'<path d="{edge(0, 1)}" {line}/><path d="{edge(1, 1)}" {spec if top else rim}/>',
         )
     s.parts.insert(0, "<defs>" + "".join(defs) + "</defs>")
 
@@ -312,14 +349,14 @@ def svg(i: dict) -> str:
 
     # Push buttons, combo boxes: a soft raised pill with a hairline.
     s.framed("button-normal", f, r["button"], r["hairline"])
-    s.framed("button-focused", f, c.mix(r["button"], r["text"], 0.06), r["hairline"])
-    s.framed("button-pressed", f, c.mix(r["button"], r["text"], 0.12), r["hairline"])
-    s.framed("button-toggled", f, r["selection"], r["hairline"])
-    s.framed("button-disabled", f, c.with_alpha(r["button"], 0.5), r["hairline"])
+    s.framed("button-focused", f, r["button_hover"], r["hairline"])
+    s.framed("button-pressed", f, r["button_press"], r["hairline"])
+    s.framed("button-toggled", f, r["button_press"], r["hairline"])
+    s.framed("button-disabled", f, r["button_disabled"], c.with_alpha(r["hairline"], c.parse(r["hairline"])[3] * 0.5))
     # The default button (Open, Save): an accent ring drawn over its state.
     # Kvantum also puts an indicator in its corner; without one here that is
     # the built-in theme's grey triangle.
-    s.framed("button-default", f, None, c.with_alpha(r["accent"], 0.75))
+    s.framed("button-default", f, None, r["focus"], 1.5)
     s.shape("button-default-indicator", 2, 2, "")
 
     # Toolbar / flat tool buttons: invisible until hovered, then a pill.
@@ -331,12 +368,12 @@ def svg(i: dict) -> str:
 
     # Text fields (location bar, search, rename): a recessed field.
     s.framed("lineedit-normal", f, r["field"], r["hairline"])
-    s.framed("lineedit-focused", f, r["field"], c.with_alpha(r["accent"], 0.75), 2)
-    s.framed("lineedit-disabled", f, c.with_alpha(r["field"], 0.5), r["hairline"])
+    s.framed("lineedit-focused", f, r["field"], r["focus"], 2)
+    s.framed("lineedit-disabled", f, r["button_disabled"], c.with_alpha(r["hairline"], c.parse(r["hairline"])[3] * 0.5))
 
     # Items in views (files, Places rows): rounded selection pills.
     s.framed("itemview-focused", f, r["hover"])
-    s.framed("itemview-pressed", f, r["selection_hover"])
+    s.framed("itemview-pressed", f, r["selection"])
     s.framed("itemview-toggled", f, r["selection"])
     s.framed("itemview-toggled-inactive", f, r["selection_inactive"])
     s.framed("itemview-pressed-inactive", f, r["selection_inactive"])
@@ -345,16 +382,15 @@ def svg(i: dict) -> str:
     # rounded like it, a soft shadow (which also makes Kvantum draw the menu
     # translucent, so the corners are round), the accent pill per row and a
     # 1 px separator line.
-    mr, rr = look.MENU["radius"], look.MENU["row_radius"]
-    s.framed("menu-normal", mr, r["menu_fill"], r["menu_border"])
-    s.framed("menuitem-focused", rr, r["menu_hover"])
-    s.framed("menuitem-pressed", rr, r["menu_hover"])
-    s.framed("menuitem-toggled", rr, r["menu_hover"])
+    s.framed("menu-normal", MENU_PAD, r["menu_fill"], r["menu_border"], r=MENU_RADIUS)
+    for st in ("focused", "pressed", "toggled"):
+        s.framed(f"menuitem-{st}", MENU_ROW, r["menu_hover"], r=MENU_ROW * 1.4)
     # A separator row: Kvantum stretches `<MenuItem indicator>-separator` over
     # the whole row (menu_separator_height), so the line sits in the middle.
     sh = look.MENU["separator_height"]
-    s.shape("arrow-separator", 10, sh, f'<rect x="0" y="{(sh - 1) // 2}" width="10" height="1" {_p(r["menu_separator"])}/>')
-    _menu_shadow(s, "menu-shadow", MENU_SHADOW, mr, r["menu_shadow"], r["menu_fill"], r["menu_border"])
+    SEP_IN = 5  # percent of the row: the element stretches with it
+    s.shape("arrow-separator", 100, sh, f'<rect x="{SEP_IN}" y="{(sh - 1) // 2}" width="{100 - 2 * SEP_IN}" height="1" {_p(r["menu_separator"])}/>')
+    _menu_shadow(s, "menu-shadow", r)
     # Tooltips: an opaque raised surface.
     s.framed("menubaritem-focused", f, r["hover"])
     s.framed("menubaritem-pressed", f, r["press"])
@@ -364,7 +400,7 @@ def svg(i: dict) -> str:
     # Tabs: a segmented look, the current tab a raised pill.
     s.framed("tab-normal", f, None)
     s.framed("tab-focused", f, r["hover"])
-    s.framed("tab-toggled", f, r["button"], r["hairline"])
+    s.framed("tab-toggled", f, r["button_hover"], r["hairline"])
     s.framed("tabframe-normal", f, None, r["hairline"])
 
     # Frames, group boxes, details-view header.

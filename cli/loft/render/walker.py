@@ -3,7 +3,7 @@
 so there is no hook).
 
   colors    the palette
-  material  the glass tint, opacity and stroke
+  material  the glass opacity and stroke (its tint is look.NEUTRAL's)
   launcher  `glass`: the launcher sheet's glass strength relative to the
             material (opacity × glass, at most 0.92)
 """
@@ -22,7 +22,7 @@ def inputs(src: Source) -> dict:
     return {
         "name": src.res.name,
         "colors": {k: src.facet("colors")[k] for k in ("polarity", "palette")},
-        "glass": {k: g[k] for k in ("tint", "opacity", "border", "borderOpacity")},
+        "glass": {k: g[k] for k in ("opacity", "border", "borderOpacity")},
         "launcher": {"glass": src.facet("launcher")["glass"]},
     }
 
@@ -31,7 +31,7 @@ def render(i: dict, template_dir: Path) -> dict:
     v = look.palette_vars(i["name"], i["colors"])
     p = look.palette(i["colors"])
     g = i["glass"]
-    tint, opacity = c.hex6(g["tint"]), float(g["opacity"])
+    tint, opacity = look.NEUTRAL[look.dark(i["colors"])]["tint"], float(g["opacity"])
     v["launcher_glass"] = c.rgba(tint, min(opacity * float(i["launcher"]["glass"]), 0.92))
     v["glass_stroke"] = c.rgba(c.hex6(g["border"]), float(g["borderOpacity"]))
     v["launcher_selection"] = c.rgba(p["text"], 0.12)

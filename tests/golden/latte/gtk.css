@@ -18,10 +18,11 @@
 @define-color loft_ok #40a02b;
 @define-color loft_warn #df8e1d;
 
-/* libadwaita / GTK 4 named colors */
+/* libadwaita / GTK 4 named colors: neutral surfaces, the theme's accent
+ * (docs/DESIGN-GOLDEN-GATE.md, "Neutral material") */
 @define-color accent_color #1e66f5;
 @define-color accent_bg_color #1e66f5;
-@define-color accent_fg_color #eff1f5;
+@define-color accent_fg_color #ffffff;
 @define-color destructive_color #d20f39;
 @define-color destructive_bg_color #d20f39;
 @define-color destructive_fg_color #eff1f5;
@@ -34,52 +35,52 @@
 @define-color error_color #d20f39;
 @define-color error_bg_color #d20f39;
 @define-color error_fg_color #eff1f5;
-@define-color window_bg_color #eff1f5;
-@define-color window_fg_color #4c4f69;
-@define-color view_bg_color #ebedf2;
-@define-color view_fg_color #4c4f69;
-@define-color headerbar_bg_color #e6e9ef;
-@define-color headerbar_fg_color #4c4f69;
-@define-color headerbar_border_color #bcc0cc;
-@define-color headerbar_backdrop_color #eff1f5;
+@define-color window_bg_color #f3f3f3;
+@define-color window_fg_color #1f1f1f;
+@define-color view_bg_color #ffffff;
+@define-color view_fg_color #1f1f1f;
+@define-color headerbar_bg_color #f7f7f7;
+@define-color headerbar_fg_color #1f1f1f;
+@define-color headerbar_border_color #d1d1d1;
+@define-color headerbar_backdrop_color #f3f3f3;
 @define-color headerbar_shade_color rgba(0, 0, 0, 0.12);
-@define-color sidebar_bg_color #e6e9ef;
-@define-color sidebar_fg_color #4c4f69;
-@define-color sidebar_backdrop_color #ebedf2;
+@define-color sidebar_bg_color #f7f7f7;
+@define-color sidebar_fg_color #1f1f1f;
+@define-color sidebar_backdrop_color #ffffff;
 @define-color sidebar_shade_color rgba(0, 0, 0, 0.12);
-@define-color secondary_sidebar_bg_color #ebedf2;
-@define-color secondary_sidebar_fg_color #4c4f69;
-@define-color card_bg_color #f9f9fb;
-@define-color card_fg_color #4c4f69;
+@define-color secondary_sidebar_bg_color #ffffff;
+@define-color secondary_sidebar_fg_color #1f1f1f;
+@define-color card_bg_color #fbfbfb;
+@define-color card_fg_color #1f1f1f;
 @define-color card_shade_color rgba(0, 0, 0, 0.12);
-@define-color dialog_bg_color #f9f9fb;
-@define-color dialog_fg_color #4c4f69;
-@define-color popover_bg_color #f9f9fb;
-@define-color popover_fg_color #4c4f69;
+@define-color dialog_bg_color #fbfbfb;
+@define-color dialog_fg_color #1f1f1f;
+@define-color popover_bg_color #fbfbfb;
+@define-color popover_fg_color #1f1f1f;
 @define-color popover_shade_color rgba(0, 0, 0, 0.12);
-@define-color thumbnail_bg_color #e6e9ef;
-@define-color thumbnail_fg_color #4c4f69;
+@define-color thumbnail_bg_color #f7f7f7;
+@define-color thumbnail_fg_color #1f1f1f;
 @define-color shade_color rgba(0, 0, 0, 0.18);
-@define-color scrollbar_outline_color #bcc0cc;
+@define-color scrollbar_outline_color transparent;
 
 /* GTK 3 theme colors */
-@define-color theme_bg_color #eff1f5;
-@define-color theme_fg_color #4c4f69;
-@define-color theme_base_color #ebedf2;
-@define-color theme_text_color #4c4f69;
+@define-color theme_bg_color #f3f3f3;
+@define-color theme_fg_color #1f1f1f;
+@define-color theme_base_color #ffffff;
+@define-color theme_text_color #1f1f1f;
 @define-color theme_selected_bg_color #1e66f5;
-@define-color theme_selected_fg_color #eff1f5;
-@define-color theme_unfocused_bg_color #eff1f5;
-@define-color theme_unfocused_fg_color #6c6f85;
-@define-color theme_unfocused_base_color #ebedf2;
-@define-color theme_unfocused_text_color #6c6f85;
-@define-color theme_unfocused_selected_bg_color #bcc0cc;
-@define-color theme_unfocused_selected_fg_color #4c4f69;
-@define-color insensitive_bg_color #ebedf2;
-@define-color insensitive_fg_color #9a9cac;
-@define-color insensitive_base_color #eff1f5;
-@define-color borders #bcc0cc;
-@define-color unfocused_borders #d1d4de;
+@define-color theme_selected_fg_color #ffffff;
+@define-color theme_unfocused_bg_color #f3f3f3;
+@define-color theme_unfocused_fg_color #535353;
+@define-color theme_unfocused_base_color #ffffff;
+@define-color theme_unfocused_text_color #535353;
+@define-color theme_unfocused_selected_bg_color #d1d1d1;
+@define-color theme_unfocused_selected_fg_color #1f1f1f;
+@define-color insensitive_bg_color #ffffff;
+@define-color insensitive_fg_color #a2a2a2;
+@define-color insensitive_base_color #f3f3f3;
+@define-color borders #d1d1d1;
+@define-color unfocused_borders #d1d1d1;
 @define-color warning_color #df8e1d;
 @define-color error_color #d20f39;
 @define-color success_color #40a02b;
@@ -143,14 +144,14 @@ windowcontrols:hover > button > image {
   color: rgba(0, 0, 0, 0.55);
 }
 windowcontrols > button:backdrop:not(:hover) > image {
-  background-color: rgba(76, 79, 105, 0.22);
+  background-color: rgba(0, 0, 0, 0.22);
   background-image: none;
 }
 /* A button the compositor can't act on (niri has no minimize) is insensitive:
  * grey, no glyph, like an unavailable light on macOS. */
 windowcontrols > button:disabled > image,
 windowcontrols:hover > button:disabled > image {
-  background-color: rgba(76, 79, 105, 0.22);
+  background-color: rgba(0, 0, 0, 0.22);
   background-image: none;
   color: transparent;
 }
@@ -183,7 +184,7 @@ headerbar button.titlebutton:hover {
   color: rgba(0, 0, 0, 0.55);
 }
 headerbar button.titlebutton:backdrop:not(:hover) {
-  background-color: rgba(76, 79, 105, 0.22);
+  background-color: rgba(0, 0, 0, 0.22);
   background-image: none;
 }
 
@@ -513,11 +514,11 @@ window .sidebar-pane:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.lo
 }
 window .sidebar-pane:dir(ltr):not(.end):not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d),
 window .sidebar-pane.end:dir(rtl):not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d) {
-  box-shadow: inset -1px 0 rgba(76, 79, 105, 0.14);
+  box-shadow: inset -1px 0 rgba(0, 0, 0, 0.11);
 }
 window .sidebar-pane:dir(rtl):not(.end):not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d),
 window .sidebar-pane.end:dir(ltr):not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d) {
-  box-shadow: inset 1px 0 rgba(76, 79, 105, 0.14);
+  box-shadow: inset 1px 0 rgba(0, 0, 0, 0.11);
 }
 .sidebar-pane banner > revealer > widget,
 .content-pane .sidebar-pane banner > revealer > widget,
@@ -531,11 +532,11 @@ window .sidebar-pane.end:dir(ltr):not(.loft-a):not(.loft-b):not(.loft-c):not(.lo
   color: @sidebar_fg_color;
 }
 .sidebar-pane .navigation-sidebar > row:hover {
-  background-color: rgba(76, 79, 105, 0.07);
+  background-color: rgba(0, 0, 0, 0.07);
 }
 .sidebar-pane .navigation-sidebar:not(.view) > row:selected,
 .sidebar-pane .navigation-sidebar:not(.view) > row:selected:focus-visible:focus-within {
-  background-color: rgba(76, 79, 105, 0.1);
+  background-color: rgba(0, 0, 0, 0.1);
   color: @sidebar_fg_color;
 }
 .sidebar-pane .navigation-sidebar:not(.view) > row:selected:hover {
@@ -545,7 +546,7 @@ window .sidebar-pane.end:dir(ltr):not(.loft-a):not(.loft-b):not(.loft-c):not(.lo
   color: @accent_color;
 }
 .sidebar-pane .navigation-sidebar > separator {
-  background: rgba(76, 79, 105, 0.14);
+  background: rgba(0, 0, 0, 0.11);
 }
 
 /* GTK's own file chooser (GTK 4 without the portal): same rows, accent icons. */
@@ -553,7 +554,7 @@ placessidebar .navigation-sidebar > row image.sidebar-icon {
   color: @accent_color;
 }
 filechooser paned.horizontal > separator {
-  background-image: image(rgba(76, 79, 105, 0.14));
+  background-image: image(rgba(0, 0, 0, 0.11));
 }
 
 /* ── Golden Gate glass sidebar: Nautilus (Files) and its file chooser ──────
@@ -576,7 +577,7 @@ window.nautilus-file-chooser.background:backdrop {
 }
 window.nautilus-window .sidebar-pane:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e),
 window.nautilus-file-chooser .sidebar-pane:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e) {
-  background-color: rgba(242, 244, 247, 0.72);
+  background-color: rgba(248, 248, 248, 0.86);
 }
 /* Narrow window: libadwaita collapses the split view and drops the pane
  * classes, so paint its children (the sidebar then slides over the file view,
@@ -615,7 +616,7 @@ window.nautilus-file-chooser .content-pane:backdrop {
 }
 window.nautilus-window .sidebar-pane > separator.horizontal,
 window.nautilus-file-chooser .sidebar-pane > separator.horizontal {
-  background-color: rgba(76, 79, 105, 0.14);
+  background-color: rgba(0, 0, 0, 0.11);
 }
 window.nautilus-window .sidebar-pane .navigation-sidebar > row,
 window.nautilus-file-chooser .sidebar-pane .navigation-sidebar > row {
@@ -627,7 +628,7 @@ window.nautilus-file-chooser .sidebar-pane .navigation-sidebar > row {
 /* MacTahoe colors the selected place with its blue (text on glass). */
 window.nautilus-window .sidebar-pane placessidebar .navigation-sidebar:not(.view) > row:selected,
 window.nautilus-file-chooser .sidebar-pane placessidebar .navigation-sidebar:not(.view) > row:selected {
-  background-color: rgba(76, 79, 105, 0.1);
+  background-color: rgba(0, 0, 0, 0.1);
   color: @sidebar_fg_color;
 }
 
@@ -637,20 +638,20 @@ window.nautilus-window .nautilus-list-view listview.view > row.activatable:selec
 window.nautilus-window .nautilus-grid-view child.activatable:selected,
 window.nautilus-file-chooser .nautilus-list-view listview.view > row.activatable:selected,
 window.nautilus-file-chooser .nautilus-grid-view child.activatable:selected {
-  background-color: rgba(30, 102, 245, 0.24);
-  color: @view_fg_color;
+  background-color: #1e66f5;
+  color: #ffffff;
 }
 window.nautilus-window .nautilus-list-view listview.view > row.activatable:selected:hover,
 window.nautilus-window .nautilus-grid-view child.activatable:selected:hover,
 window.nautilus-file-chooser .nautilus-list-view listview.view > row.activatable:selected:hover,
 window.nautilus-file-chooser .nautilus-grid-view child.activatable:selected:hover {
-  background-color: rgba(30, 102, 245, 0.3);
+  background-color: #2d70f6;
 }
 window.nautilus-window .nautilus-list-view listview.view > row.activatable:selected:backdrop,
 window.nautilus-window .nautilus-grid-view child.activatable:selected:backdrop,
 window.nautilus-file-chooser .nautilus-list-view listview.view > row.activatable:selected:backdrop,
 window.nautilus-file-chooser .nautilus-grid-view child.activatable:selected:backdrop {
-  background-color: rgba(76, 79, 105, 0.1);
+  background-color: rgba(0, 0, 0, 0.1);
 }
 window.nautilus-window .nautilus-grid-view child.activatable:selected,
 window.nautilus-file-chooser .nautilus-grid-view child.activatable:selected {
@@ -658,13 +659,49 @@ window.nautilus-file-chooser .nautilus-grid-view child.activatable:selected {
 }
 
 
+/* ── Controls ─────────────────────────────────────────────────────────────
+ * A thin neutral veil and even spacing, no outlines; slim scrollbars that are
+ * only a pill (docs/DESIGN-GOLDEN-GATE.md, "Neutral material"). */
+button:not(.flat):not(.suggested-action):not(.destructive-action):not(.titlebutton):not(:checked):not(.link):not(.loft-a) {
+  border-color: transparent;
+  background-image: none;
+  background-color: rgba(0, 0, 0, 0.06);
+  box-shadow: none;
+}
+button:not(.flat):not(.suggested-action):not(.destructive-action):not(.titlebutton):not(:checked):not(.link):hover:not(.loft-a) {
+  background-color: rgba(0, 0, 0, 0.09);
+}
+button:not(.flat):not(.suggested-action):not(.destructive-action):not(.titlebutton):not(:checked):not(.link):active:not(.loft-a) {
+  background-color: rgba(0, 0, 0, 0.14);
+}
+windowcontrols > button:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e):not(.loft-f):not(.loft-g):not(.loft-h) {
+  background-color: transparent;
+}
+scrollbar,
+scrollbar > range > trough,
+scrollbar > contents > trough {
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+scrollbar slider {
+  min-width: 7px;
+  min-height: 7px;
+  border-radius: 99px;
+  background-color: rgba(0, 0, 0, 0.28);
+}
+scrollbar slider:hover,
+scrollbar slider:active {
+  background-color: rgba(0, 0, 0, 0.48);
+}
+
 /* ── Menus: the shell's own (src/menubar/MenuPanel.qml) ──────────────────
  * Context menus, menu bar menus and popover menus look like the bar's and the
- * desktop's menus: a 12 px panel of the theme's glass with its hairline,
- * rows inset 6 px, the highlighted row an accent pill (radius
- * 6 px), separators a 1 px line at 14 % text, shortcuts in subtext.
- * GTK can't ask the compositor for blur, so the glass is drawn opaque: the
- * shell's menu fill (alpha 0.95) over the theme's background.
+ * desktop's menus: a 13 px neutral panel with one hairline and a bright
+ * top edge, rows inset 5 px, the highlighted row an accent pill (radius
+ * 8 px, concentric), faint separators, shortcuts in the secondary
+ * color. GTK can't ask the compositor for blur, so the panel is opaque: the
+ * raised surface instead of glass.
  *
  * Chromium and Electron apps (Brave, VS Code, T3 Code…) draw their own context
  * menus but take the colors from these nodes (GTK's `menu`, `menu > menuitem`
@@ -678,83 +715,84 @@ menu,
 .background.csd > menu,
 .background.popup > menu {
   margin: 0;
-  padding: 6px;
+  padding: 5px;
   border: none;
-  border-radius: 12px;
-  background-color: #fefefe;
-  color: #4c4f69;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+  border-radius: 13px;
+  background-color: #fbfbfb;
+  color: #1f1f1f;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.129), inset 0 2px rgba(255, 255, 255, 0.898);
 }
 .csd.popup decoration,
 .popup decoration {
-  border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.18);
+  border-radius: 13px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.161), 0 1px 5px rgba(0, 0, 0, 0.102);
+  margin: 14px 18px 26px 18px;
 }
 menu > menuitem,
 .menu > menuitem,
 .context-menu > menuitem {
   min-height: 20px;
   min-width: 40px;
-  padding: 3px 10px;
-  border-radius: 6px;
-  color: #4c4f69;
+  padding: 3px 11px;
+  border-radius: 8px;
+  color: #1f1f1f;
   text-shadow: none;
 }
 menu > menuitem:hover,
 .menu > menuitem:hover,
 .context-menu > menuitem:hover {
   background-color: #1e66f5;
-  color: #eff1f5;
+  color: #ffffff;
 }
 menu > menuitem:hover > arrow,
 menu > menuitem:hover accelerator,
 menu > menuitem:hover label {
-  color: #eff1f5;
+  color: #ffffff;
 }
 menu > menuitem:disabled,
 menu > menuitem:disabled label,
 .menu > menuitem:disabled,
 .context-menu > menuitem:disabled {
-  color: #9a9cac;
+  color: #a2a2a2;
 }
 menu > menuitem arrow {
-  color: #6c6f85;
+  color: #535353;
 }
 menuitem accelerator {
-  color: #6c6f85;
+  color: #535353;
 }
 menu > separator,
 .menu > separator,
 .context-menu > separator {
   min-height: 1px;
-  margin: 4px 8px;
+  margin: 5px 11px;
   border: none;
-  background-color: #e5e6e9;
+  background-color: #dfdfdf;
 }
 menu > arrow {
-  background-color: #fefefe;
-  color: #6c6f85;
+  background-color: #fbfbfb;
+  color: #535353;
 }
 
 /* GTK 4 / libadwaita (and GTK 3 popover menus): GtkPopoverMenu. */
 popover.menu > contents,
 popover.menu.background > contents:not(.loft-a) {
-  padding: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: 12px;
-  background-color: #fefefe;
-  color: #4c4f69;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  padding: 5px;
+  border: 1px solid rgba(0, 0, 0, 0.129);
+  border-radius: 13px;
+  background-color: #fbfbfb;
+  color: #1f1f1f;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.161), 0 1px 5px rgba(0, 0, 0, 0.102), inset 0 1px rgba(255, 255, 255, 0.898);
 }
 popover.menu > arrow:not(.loft-a) {
-  border-color: rgba(255, 255, 255, 0.6);
-  background-color: #fefefe;
+  border-color: rgba(0, 0, 0, 0.129);
+  background-color: #fbfbfb;
 }
 popover.menu modelbutton:not(.loft-a) {
   min-height: 26px;
-  padding: 0 10px;
-  border-radius: 6px;
-  color: #4c4f69;
+  padding: 0 11px;
+  border-radius: 8px;
+  color: #1f1f1f;
 }
 popover.menu modelbutton:focus:not(.loft-a) {
   box-shadow: none;
@@ -763,23 +801,23 @@ popover.menu modelbutton:hover:not(.loft-a),
 popover.menu modelbutton:hover:focus:not(.loft-a),
 popover.menu modelbutton:selected:not(.loft-a) {
   background-color: #1e66f5;
-  color: #eff1f5;
+  color: #ffffff;
   box-shadow: none;
 }
 popover.menu modelbutton:hover arrow,
 popover.menu modelbutton:hover accelerator,
 popover.menu modelbutton:selected accelerator {
-  color: #eff1f5;
+  color: #ffffff;
 }
 popover.menu modelbutton:disabled:not(.loft-a) {
-  color: #9a9cac;
+  color: #a2a2a2;
 }
 popover.menu accelerator {
-  color: #6c6f85;
+  color: #535353;
 }
 popover.menu separator:not(.loft-a),
 popover.menu.background separator:not(.loft-a) {
   min-height: 1px;
-  margin: 4px 8px;
-  background-color: rgba(76, 79, 105, 0.141);
+  margin: 5px 11px;
+  background-color: rgba(0, 0, 0, 0.11);
 }

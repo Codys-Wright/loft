@@ -18,10 +18,11 @@
 @define-color loft_ok ${ok};
 @define-color loft_warn ${warn};
 
-/* libadwaita / GTK 4 named colors */
+/* libadwaita / GTK 4 named colors: neutral surfaces, the theme's accent
+ * (docs/DESIGN-GOLDEN-GATE.md, "Neutral material") */
 @define-color accent_color ${accent};
-@define-color accent_bg_color ${accent};
-@define-color accent_fg_color ${on_accent};
+@define-color accent_bg_color ${n_selection};
+@define-color accent_fg_color ${n_on_selection};
 @define-color destructive_color ${urgent};
 @define-color destructive_bg_color ${urgent};
 @define-color destructive_fg_color ${on_urgent};
@@ -34,52 +35,52 @@
 @define-color error_color ${urgent};
 @define-color error_bg_color ${urgent};
 @define-color error_fg_color ${on_urgent};
-@define-color window_bg_color ${bg};
-@define-color window_fg_color ${text};
-@define-color view_bg_color ${bg_alt};
-@define-color view_fg_color ${text};
-@define-color headerbar_bg_color ${surface};
-@define-color headerbar_fg_color ${text};
-@define-color headerbar_border_color ${overlay};
-@define-color headerbar_backdrop_color ${bg};
+@define-color window_bg_color ${n_window};
+@define-color window_fg_color ${n_text};
+@define-color view_bg_color ${n_view};
+@define-color view_fg_color ${n_text};
+@define-color headerbar_bg_color ${n_chrome};
+@define-color headerbar_fg_color ${n_text};
+@define-color headerbar_border_color ${n_border};
+@define-color headerbar_backdrop_color ${n_window};
 @define-color headerbar_shade_color rgba(0, 0, 0, 0.12);
-@define-color sidebar_bg_color ${surface};
-@define-color sidebar_fg_color ${text};
-@define-color sidebar_backdrop_color ${bg_alt};
+@define-color sidebar_bg_color ${n_chrome};
+@define-color sidebar_fg_color ${n_text};
+@define-color sidebar_backdrop_color ${n_view};
 @define-color sidebar_shade_color rgba(0, 0, 0, 0.12);
-@define-color secondary_sidebar_bg_color ${bg_alt};
-@define-color secondary_sidebar_fg_color ${text};
+@define-color secondary_sidebar_bg_color ${n_view};
+@define-color secondary_sidebar_fg_color ${n_text};
 @define-color card_bg_color ${gtk_raised};
-@define-color card_fg_color ${text};
+@define-color card_fg_color ${n_text};
 @define-color card_shade_color rgba(0, 0, 0, 0.12);
 @define-color dialog_bg_color ${gtk_raised};
-@define-color dialog_fg_color ${text};
+@define-color dialog_fg_color ${n_text};
 @define-color popover_bg_color ${gtk_raised};
-@define-color popover_fg_color ${text};
+@define-color popover_fg_color ${n_text};
 @define-color popover_shade_color rgba(0, 0, 0, 0.12);
-@define-color thumbnail_bg_color ${surface};
-@define-color thumbnail_fg_color ${text};
+@define-color thumbnail_bg_color ${n_chrome};
+@define-color thumbnail_fg_color ${n_text};
 @define-color shade_color rgba(0, 0, 0, 0.18);
-@define-color scrollbar_outline_color ${overlay};
+@define-color scrollbar_outline_color transparent;
 
 /* GTK 3 theme colors */
-@define-color theme_bg_color ${bg};
-@define-color theme_fg_color ${text};
-@define-color theme_base_color ${bg_alt};
-@define-color theme_text_color ${text};
-@define-color theme_selected_bg_color ${accent};
-@define-color theme_selected_fg_color ${on_accent};
-@define-color theme_unfocused_bg_color ${bg};
-@define-color theme_unfocused_fg_color ${subtext};
-@define-color theme_unfocused_base_color ${bg_alt};
-@define-color theme_unfocused_text_color ${subtext};
-@define-color theme_unfocused_selected_bg_color ${overlay};
-@define-color theme_unfocused_selected_fg_color ${text};
-@define-color insensitive_bg_color ${bg_alt};
-@define-color insensitive_fg_color ${dim};
-@define-color insensitive_base_color ${bg};
-@define-color borders ${overlay};
-@define-color unfocused_borders ${surface_alt};
+@define-color theme_bg_color ${n_window};
+@define-color theme_fg_color ${n_text};
+@define-color theme_base_color ${n_view};
+@define-color theme_text_color ${n_text};
+@define-color theme_selected_bg_color ${n_selection};
+@define-color theme_selected_fg_color ${n_on_selection};
+@define-color theme_unfocused_bg_color ${n_window};
+@define-color theme_unfocused_fg_color ${n_secondary};
+@define-color theme_unfocused_base_color ${n_view};
+@define-color theme_unfocused_text_color ${n_secondary};
+@define-color theme_unfocused_selected_bg_color ${n_border};
+@define-color theme_unfocused_selected_fg_color ${n_text};
+@define-color insensitive_bg_color ${n_view};
+@define-color insensitive_fg_color ${n_disabled};
+@define-color insensitive_base_color ${n_window};
+@define-color borders ${n_border};
+@define-color unfocused_borders ${n_border};
 @define-color warning_color ${warn};
 @define-color error_color ${urgent};
 @define-color success_color ${ok};
@@ -638,7 +639,7 @@ window.nautilus-window .nautilus-grid-view child.activatable:selected,
 window.nautilus-file-chooser .nautilus-list-view listview.view > row.activatable:selected,
 window.nautilus-file-chooser .nautilus-grid-view child.activatable:selected {
   background-color: ${gtk_selection};
-  color: @view_fg_color;
+  color: ${n_on_selection};
 }
 window.nautilus-window .nautilus-list-view listview.view > row.activatable:selected:hover,
 window.nautilus-window .nautilus-grid-view child.activatable:selected:hover,
@@ -658,13 +659,49 @@ window.nautilus-file-chooser .nautilus-grid-view child.activatable:selected {
 }
 
 
+/* ── Controls ─────────────────────────────────────────────────────────────
+ * A thin neutral veil and even spacing, no outlines; slim scrollbars that are
+ * only a pill (docs/DESIGN-GOLDEN-GATE.md, "Neutral material"). */
+button:not(.flat):not(.suggested-action):not(.destructive-action):not(.titlebutton):not(:checked):not(.link):not(.loft-a) {
+  border-color: transparent;
+  background-image: none;
+  background-color: ${n_button};
+  box-shadow: none;
+}
+button:not(.flat):not(.suggested-action):not(.destructive-action):not(.titlebutton):not(:checked):not(.link):hover:not(.loft-a) {
+  background-color: ${n_button_hover};
+}
+button:not(.flat):not(.suggested-action):not(.destructive-action):not(.titlebutton):not(:checked):not(.link):active:not(.loft-a) {
+  background-color: ${n_button_press};
+}
+windowcontrols > button:not(.loft-a):not(.loft-b):not(.loft-c):not(.loft-d):not(.loft-e):not(.loft-f):not(.loft-g):not(.loft-h) {
+  background-color: transparent;
+}
+scrollbar,
+scrollbar > range > trough,
+scrollbar > contents > trough {
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+scrollbar slider {
+  min-width: 7px;
+  min-height: 7px;
+  border-radius: 99px;
+  background-color: ${n_scroll};
+}
+scrollbar slider:hover,
+scrollbar slider:active {
+  background-color: ${n_scroll_hover};
+}
+
 /* ── Menus: the shell's own (src/menubar/MenuPanel.qml) ──────────────────
  * Context menus, menu bar menus and popover menus look like the bar's and the
- * desktop's menus: a ${menu_radius} px panel of the theme's glass with its hairline,
- * rows inset ${menu_pad} px, the highlighted row an accent pill (radius
- * ${menu_row_radius} px), separators a 1 px line at 14 % text, shortcuts in subtext.
- * GTK can't ask the compositor for blur, so the glass is drawn opaque: the
- * shell's menu fill (alpha ${menu_alpha}) over the theme's background.
+ * desktop's menus: a ${menu_radius} px neutral panel with one hairline and a bright
+ * top edge, rows inset ${menu_pad} px, the highlighted row an accent pill (radius
+ * ${menu_row_radius} px, concentric), faint separators, shortcuts in the secondary
+ * color. GTK can't ask the compositor for blur, so the panel is opaque: the
+ * raised surface instead of glass.
  *
  * Chromium and Electron apps (Brave, VS Code, T3 Code…) draw their own context
  * menus but take the colors from these nodes (GTK's `menu`, `menu > menuitem`
@@ -683,19 +720,20 @@ menu,
   border-radius: ${menu_radius}px;
   background-color: ${menu_solid};
   color: ${menu_text};
-  box-shadow: inset 0 0 0 1px ${menu_border};
+  box-shadow: inset 0 0 0 1px ${menu_border}, inset 0 2px ${menu_specular};
 }
 .csd.popup decoration,
 .popup decoration {
   border-radius: ${menu_radius}px;
-  box-shadow: 0 8px 24px ${menu_shadow}, 0 0 0 1px ${menu_shadow};
+  box-shadow: 0 8px 28px ${menu_shadow}, 0 1px 5px ${menu_shadow_contact};
+  margin: 14px 18px 26px 18px;
 }
 menu > menuitem,
 .menu > menuitem,
 .context-menu > menuitem {
   min-height: ${menu_row_inner}px;
   min-width: 40px;
-  padding: 3px 10px;
+  padding: 3px ${menu_row_inset}px;
   border-radius: ${menu_row_radius}px;
   color: ${menu_text};
   text-shadow: none;
@@ -727,7 +765,7 @@ menu > separator,
 .menu > separator,
 .context-menu > separator {
   min-height: 1px;
-  margin: 4px ${menu_separator_inset}px;
+  margin: 5px ${menu_separator_inset}px;
   border: none;
   background-color: ${menu_separator_solid};
 }
@@ -744,7 +782,7 @@ popover.menu.background > contents:not(.loft-a) {
   border-radius: ${menu_radius}px;
   background-color: ${menu_solid};
   color: ${menu_text};
-  box-shadow: 0 8px 24px ${menu_shadow};
+  box-shadow: 0 8px 28px ${menu_shadow}, 0 1px 5px ${menu_shadow_contact}, inset 0 1px ${menu_specular};
 }
 popover.menu > arrow:not(.loft-a) {
   border-color: ${menu_border};
@@ -752,7 +790,7 @@ popover.menu > arrow:not(.loft-a) {
 }
 popover.menu modelbutton:not(.loft-a) {
   min-height: ${menu_row_height}px;
-  padding: 0 10px;
+  padding: 0 ${menu_row_inset}px;
   border-radius: ${menu_row_radius}px;
   color: ${menu_text};
 }
@@ -780,6 +818,6 @@ popover.menu accelerator {
 popover.menu separator:not(.loft-a),
 popover.menu.background separator:not(.loft-a) {
   min-height: 1px;
-  margin: 4px ${menu_separator_inset}px;
+  margin: 5px ${menu_separator_inset}px;
   background-color: ${menu_separator};
 }

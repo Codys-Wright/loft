@@ -75,7 +75,7 @@ DecorationFocus=${kde_accent}
 DecorationHover=${kde_accent}
 
 [Colors:Button]
-BackgroundNormal=${kde_button}
+BackgroundNormal=${kde_control}
 BackgroundAlternate=${kde_surface}
 ForegroundNormal=${kde_text}
 ForegroundInactive=${kde_subtext}
@@ -89,16 +89,16 @@ DecorationFocus=${kde_accent}
 DecorationHover=${kde_accent}
 
 [Colors:Selection]
-BackgroundNormal=${kde_highlight}
-BackgroundAlternate=${kde_highlight}
-ForegroundNormal=${kde_text}
-ForegroundInactive=${kde_subtext}
-ForegroundActive=${kde_text}
-ForegroundLink=${kde_text}
-ForegroundVisited=${kde_text}
-ForegroundNegative=${kde_urgent}
-ForegroundNeutral=${kde_warn}
-ForegroundPositive=${kde_ok}
+BackgroundNormal=${kde_selection}
+BackgroundAlternate=${kde_selection}
+ForegroundNormal=${kde_on_selection}
+ForegroundInactive=${kde_on_selection}
+ForegroundActive=${kde_on_selection}
+ForegroundLink=${kde_on_selection}
+ForegroundVisited=${kde_on_selection}
+ForegroundNegative=${kde_on_selection}
+ForegroundNeutral=${kde_on_selection}
+ForegroundPositive=${kde_on_selection}
 DecorationFocus=${kde_accent}
 DecorationHover=${kde_accent}
 

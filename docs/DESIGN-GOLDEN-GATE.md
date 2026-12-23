@@ -30,6 +30,34 @@ values below are ours — tokens, so themes can tune them.
 - `shape.windowRadius` (default 12), `shape.panelRadius` (default 18), `shape.controlRadius`
 - `bar.adaptiveText` (true), `bar.background` (false)
 
+## Neutral material (the token contract)
+
+Glass, windows, menus and controls are **neutral whatever the palette**: near white
+in a light theme, graphite in a dark one, no palette cast. The theme's **accent**
+shows in three places only: selection, focus, the default button. The rest of the
+palette stays in terminals, wallpapers and editors. `cli/loft/render/look.py`
+(`NEUTRAL`, `surfaces()`, `MENU`) is the only source; it renders into theme.json as
+`glass.neutral` and `shape.menu`, into Kvantum and into gtk.css. A material facet's
+`glass.tint` is still valid but colors no surface any more.
+
+| Shell (`Theme.`) | theme.json | What |
+|---|---|---|
+| `menuFill` | `glass.neutral.tint`, `floor`, `menuAlpha` | the fill. Alpha: the slider covers the legible range, 0 = `floor`, 1 = 0.97; opaque `raised` under Reduce transparency; ≥ 0.94 without blur or with Increase contrast |
+| `menuBlur` | `glass.blur` | ask the compositor for blur |
+| `menuHairline` | `hairline` | the one outline, 1 px: light on dark glass, dark on light glass |
+| `menuRim` | `rim` | 1 px just inside it, a little darker |
+| `menuSpecular`, `menuSheen` | `specular`, `sheen` | a 1 px highlight along the top, and a soft gradient down from it |
+| `menuShadows` | `shadows` | `[{color, blur, y}]`: soft ambient, then contact |
+| `menuText`, `menuSecondary`, `menuDisabled` | `text`, `secondary`, `disabled` | rows; shortcuts, headers and chevrons; unavailable rows |
+| `menuSeparator` | `separator` | 1 px, centred in a `menuSeparatorHeight` row |
+| `menuSelection`, `menuOnSelection` | `selection`, `onSelection` | the lit row: the accent, darkened just enough for white text; a bright accent keeps its color with near-black text |
+| `menuRadius`, `menuPadding`, `menuRowRadius` | `shape.menu.radius`, `pad`, `row_radius` | concentric: row radius = radius − padding |
+| `menuRowHeight`, `menuRowInset`, `menuSeparatorInset` | `row_height`, `row_inset`, `separator_inset` | rhythm |
+
+**Legibility.** `floor` is the clearest the tint may be with both text and secondary
+text at 4.5:1 over pure black *and* pure white. Blur only averages the backdrop, so
+that covers every wallpaper, with blur or without. No dial goes below it.
+
 ## How it is built (foundation)
 
 - **Material** — `src/components/GlassSurface.qml`, all values from `Theme`:
