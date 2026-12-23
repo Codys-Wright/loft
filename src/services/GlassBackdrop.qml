@@ -53,6 +53,8 @@ Singleton {
 
     // { lo, hi } levels behind `item`, or null.
     function under(item) {
+        if (!item.visible)
+            return null;
         const win = item.QsWindow.window;
         const at = win?.visible ? origin(win) : null;
         if (!at || WallpaperTone.blurSigma <= 0 || !Compositor.available || Compositor.overviewOpen)
