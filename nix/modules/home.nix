@@ -1168,6 +1168,9 @@
         systemd.user.services.loft-shell =
           lib.recursiveUpdate (service "Loft shell (Quickshell)" (lib.getExe sp.loft-shell))
             {
+              # The GUI thread gets a core first when builds in this session fill
+              # them all (#16: it spends long spells waiting for one).
+              Service.CPUWeight = 1000;
               # A crash ends the process and the unit restarts it with a clean
               # cgroup. Quickshell's own crash restart re-executes in place, and
               # the crashed image's helpers (nmcli / udisksctl monitors,
@@ -1299,6 +1302,9 @@
         # started from the "Loft" entry (see loftPlasma above).
         systemd.user.services.loft-plasma-shell = lib.mkIf cfg.plasma.enable (
           lib.recursiveUpdate (plasmaService "Loft shell in Plasma (Quickshell)" (lib.getExe sp.loft-shell)) {
+            # The GUI thread gets a core first when builds in this session fill
+            # them all (#16: it spends long spells waiting for one).
+            Service.CPUWeight = 1000;
             Service.Environment = env ++ [
               "QS_DISABLE_CRASH_HANDLER=1"
               "LOFT_WM_KEY=meta"
