@@ -433,11 +433,18 @@ def menu(sf: dict) -> dict[str, str]:
         "disabled": sf["disabled"],
         "hover": sf["selection"],
         "hover_fg": sf["onSelection"],
+        "field": c.with_alpha("#000000", 0.24) if sf["text"] == "#ffffff" else c.with_alpha("#ffffff", 0.9),  # a text field on it
         "separator": sf["separator"],
         "separator_solid": c.mix(solid, c.hex6(sf["separator"]), c.parse(sf["separator"])[3]),
         "shadow": sf["shadows"][0]["color"],
         "shadow_contact": sf["shadows"][1]["color"],
     }
+
+
+def css(col: str) -> str:
+    """GTK CSS takes rgba(), not #rrggbbaa."""
+    a = c.parse(col)[3]
+    return c.rgba(col, round(a, 3)) if a < 1 else c.hex6(col)
 
 
 def palette_vars(name: str, colors: dict) -> dict[str, str]:

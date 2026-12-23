@@ -95,9 +95,9 @@ neutral palettes and one blue accent. Every other theme gets the same material.
   while the slider drags and is saved on release. It sets the fill opacity
   (1:1, so a theme's default looks as before), the tint strength (fades toward
   neutral below the default) and the text shadow (none at/above the default).
-  Text on panels and windows keeps the palette's colors (only the menu bar
+  Text on panels and windows is the neutral material's (`Theme.text`, `Theme.subtext`; only the menu bar
   adapts, per screen); instead, below the default an outer surface
-  (strength ≥ 1) never gets clearer than its palette text needs for 3:1 over
+  (strength ≥ 1) never gets clearer than its text needs for 3:1 over
   the worst wallpaper among the screens (`Theme.legibleAlpha`: the darkest
   for dark text, the lightest for light text), and the text shadow does the
   rest. A surface can still opt in to adaptive text with `Theme.onGlassFor`.

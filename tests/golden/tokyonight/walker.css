@@ -19,3 +19,15 @@
 @define-color loft_glass rgba(24, 24, 24, 0.72);
 @define-color loft_glass_border rgba(255, 255, 255, 0.14);
 @define-color loft_selection rgba(192, 202, 245, 0.12);
+
+/* The neutral material, as in Loft's menus: safe for text over any wallpaper. */
+@define-color loft_menu_fill rgba(24, 24, 24, 0.745);
+@define-color loft_menu_text #ffffff;
+@define-color loft_menu_secondary #dcdcdc;
+@define-color loft_menu_selection #206cf7;
+@define-color loft_menu_on_selection #ffffff;
+@define-color loft_menu_separator rgba(255, 255, 255, 0.129);
+@define-color loft_menu_hairline rgba(255, 255, 255, 0.149);
+@define-color loft_menu_edge_top rgba(255, 255, 255, 0.42);
+@define-color loft_menu_sheen rgba(255, 255, 255, 0.043);
+@define-color loft_menu_field rgba(0, 0, 0, 0.239);

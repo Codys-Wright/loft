@@ -108,7 +108,7 @@ def roles(i: dict) -> dict[str, str]:
         "default_top": c.with_alpha("#ffffff", 0.4) if white else c.with_alpha(p["accent"], 0.9),
         "pane": n["pane"],  # a sidebar floating in the window
         "group": c.with_alpha(ink, 0.05 if dark else 0.04),
-        "field": c.with_alpha("#000000", 0.24) if dark else c.with_alpha("#ffffff", 0.9),
+        "field": look.menu(n)["field"],
         "focus": c.with_alpha(p["accent"], 0.8),
         # Selected rows: solid, as in Finder; grey when the window is behind.
         "selection": n["selection"],

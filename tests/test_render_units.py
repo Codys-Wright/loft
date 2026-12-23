@@ -225,7 +225,7 @@ class Apply(Env):
 
         # Blur off: terminals too (their opacity follows blur), and niri.
         r = self.apply("material", "set", "blur.enabled", "false")
-        self.assertEqual(r["changed"], ["ghostty", "gtk", "kdecoration", "kitty", "niri", "qt", "shell"])
+        self.assertEqual(r["changed"], ["ghostty", "gtk", "kdecoration", "kitty", "niri", "qt", "shell", "walker"])
 
         # A wallpaper arrangement: wallpapers.json alone — no terminal signal, no niri reload.
         r = self.apply("wallpapers", "set", "arrangement.auto", "true")

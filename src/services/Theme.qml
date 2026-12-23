@@ -26,14 +26,15 @@ Singleton {
     readonly property color overlay: theme.palette.overlay
     readonly property color paletteText: theme.palette.text
     readonly property color paletteSubtext: theme.palette.subtext
-    // Text on panels and windows is always the palette's. Adapting it
+    // Text on panels and windows is the neutral material's, like the glass
+    // under it: a palette's subtext can drop under 4.5:1 there. Adapting it
     // globally to "the wallpaper" picked black text from one screen's
     // wallpaper for every surface on every screen (white-glow black text on
     // dark glass). Only the menu bar adapts, per screen (barTextFor), since
     // it sits directly on that screen's wallpaper; a surface that needs it
     // can opt in with onGlassFor(strength, screen).
-    readonly property color text: paletteText
-    readonly property color subtext: paletteSubtext
+    readonly property color text: neutral.text
+    readonly property color subtext: neutral.secondary
     readonly property color accent: theme.palette.accent
     readonly property color accent2: theme.palette.accent2
     readonly property color urgent: theme.palette.urgent
@@ -75,10 +76,10 @@ Singleton {
     // Fill opacity of a strength-1 surface. The slider maps 1:1 (so a theme's
     // default looks exactly as before), kept just off fully clear / opaque.
     readonly property real glassOpacity: reduceTransparency ? 1 : clamp(glass, 0.03, 0.95)
-    // Tint strength: the theme's tint at and above its default, fading toward
+    // Tint strength: the neutral material's tint at and above its default, fading toward
     // a neutral clear glass as the slider goes toward ultraclear.
     readonly property real glassTintAmount: 0.3 + 0.7 * Math.min(1, glass / Math.max(0.05, glassDefault))
-    readonly property color glassTint: mix(dark ? "#1f1f23" : "#f5f5f7", theme.glass.tint, glassTintAmount)
+    readonly property color glassTint: mix(dark ? "#1f1f1f" : "#f5f5f5", neutral.tint, glassTintAmount)
     readonly property color glassFill: withAlpha(glassTint, glassOpacity)
     readonly property color glassBorder: reduceTransparency ? withAlpha(overlay, 0.9) : withAlpha(theme.glass.border, theme.glass.borderOpacity)
 
@@ -100,15 +101,15 @@ Singleton {
 
     // Legibility floor ("improved contrast"): below the theme's default the
     // glass thins out, but an outer surface (strength ≥ 1: panels, menus,
-    // windows) never gets so clear that its palette text drops under 3:1 —
+    // windows) never gets so clear that its text drops under 3:1 —
     // the text shadow carries it the rest of the way — over the worst
     // wallpaper among the screens (the darkest for dark text, the lightest
-    // for light text). Text keeps the palette's colors; only the fill stops
+    // for light text). Text keeps its color; only the fill stops
     // thinning out, so dark text never sits on clear glass over a dark photo.
     readonly property real legibleAlpha: {
         if (reduceTransparency || glass >= glassDefault)
             return 0;
-        const darkText = luminance(paletteText) < 0.3;
+        const darkText = luminance(text) < 0.3;
         let worst = null;
         for (const t of Object.values(WallpaperTone.tones)) {
             const m = t?.mean ?? null;
@@ -117,7 +118,7 @@ Singleton {
         }
         if (worst === null)
             return 0;
-        const ok = a => contrast(paletteText, mix(worst, glassTint, a)) >= 3;
+        const ok = a => contrast(text, mix(worst, glassTint, a)) >= 3;
         if (ok(glassOpacity))
             return 0;
         let lo = glassOpacity, hi = 0.97;
@@ -245,11 +246,11 @@ Singleton {
         return mix(wall, Qt.rgba(fill.r, fill.g, fill.b, 1), fill.a);
     }
     function onGlassFor(strength, screen, clear) {
-        return readableOn(glassBackdrop(strength, screen, clear), paletteText);
+        return readableOn(glassBackdrop(strength, screen, clear), text);
     }
     function onGlassSubtextFor(strength, screen) {
         const c = onGlassFor(strength, screen);
-        return Qt.colorEqual(c, paletteText) ? paletteSubtext : withAlpha(c, 0.68);
+        return Qt.colorEqual(c, text) ? subtext : withAlpha(c, 0.68);
     }
     // For a window-strength surface on the first screen.
     readonly property color onGlass: onGlassFor(1.7, "")
@@ -331,7 +332,7 @@ Singleton {
     readonly property color islandText: islandLight ? Qt.color("#f5f5f7") : text
     readonly property color islandSubtext: islandLight ? Qt.color("#a1a1a6") : subtext
     // Content on a filled islandText control (an "on" button).
-    readonly property color islandBg: islandLight ? Qt.color("#1d1d1f") : bg
+    readonly property color islandBg: islandLight || dark ? Qt.color("#1d1d1f") : Qt.color("#ffffff")
 
     // ── Shape ───────────────────────────────────────────────────────────
     // Shell surfaces (legacy glass.radius), then Golden Gate's radii: one

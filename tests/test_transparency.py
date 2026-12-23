@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import re
 import os
 import shutil
 import tempfile
@@ -137,6 +138,18 @@ class Cli(unittest.TestCase):
             self.assertNotEqual(old, self.current(name), name)
         loft("appearance", "glass", "theme")
         self.assertNotIn("glass", json.loads((self.tmp / "state" / "appearance.json").read_text()).get("transparency", {}))
+
+    def test_spotlight_gets_the_menus_glass(self):
+        def defines():
+            return dict(re.findall(r"@define-color loft_menu_(\w+) ([^;]+);", self.current("walker.css")))
+
+        loft("appearance", "glass", "0")
+        clear = defines()
+        self.assertEqual(set(clear), {"fill", "text", "secondary", "selection", "on_selection", "separator", "hairline", "edge_top", "sheen", "field"})
+        loft("appearance", "glass", "0.8")
+        self.assertNotEqual(defines()["fill"], clear["fill"])
+        loft("theme", "accessibility", "--reduce-transparency", "on")
+        self.assertRegex(defines()["fill"], r"^#[0-9a-f]{6}$")
 
     def test_blur_clear_keeps_windows_translucent(self):
         rc, _, err = loft("appearance", "blur", "0")

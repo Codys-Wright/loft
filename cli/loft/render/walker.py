@@ -3,7 +3,9 @@
 so there is no hook).
 
   colors    the palette
-  material  the glass opacity and stroke (its tint is look.NEUTRAL's)
+  material  the glass: `loft_menu_*` are the menus' neutral colors (look.menu),
+            with the Liquid Glass slider and the accessibility settings;
+            the older names keep the theme's opacity and stroke
   launcher  `glass`: the launcher sheet's glass strength relative to the
             material (opacity × glass, at most 0.92)
 """
@@ -18,8 +20,10 @@ from .unit import Source, Unit, template
 
 
 def inputs(src: Source) -> dict:
-    g = src.facet("material")["glass"]
+    m, colors = src.facet("material"), src.facet("colors")
+    g = m["glass"]
     return {
+        "surfaces": look.surfaces(colors, m, src.res.transparency, src.res.accessibility),
         "name": src.res.name,
         "colors": {k: src.facet("colors")[k] for k in ("polarity", "palette")},
         "glass": {k: g[k] for k in ("opacity", "border", "borderOpacity")},
@@ -35,6 +39,7 @@ def render(i: dict, template_dir: Path) -> dict:
     v["launcher_glass"] = c.rgba(tint, min(opacity * float(i["launcher"]["glass"]), 0.92))
     v["glass_stroke"] = c.rgba(c.hex6(g["border"]), float(g["borderOpacity"]))
     v["launcher_selection"] = c.rgba(p["text"], 0.12)
+    v.update({f"menu_{k}": x if k == "alpha" else look.css(x) for k, x in look.menu(i["surfaces"]).items()})
     return {"walker.css": template(template_dir, "walker.css", v)}
 
 

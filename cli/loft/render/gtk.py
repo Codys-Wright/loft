@@ -84,12 +84,12 @@ def variables(i: dict) -> dict[str, str]:
             # alpha (look.gtk_glass_alpha) is dense enough that sidebar text
             # reads over any wallpaper at the theme's level, then the dial's.
             "gtk_sidebar_glass": c.rgba(n["tint"], alpha) if alpha < 1 else n["raised"],
-            "gtk_pane": _css(n["pane"]),
+            "gtk_pane": look.css(n["pane"]),
             "pane_margin": str(look.SIDEBAR["margin"]),
             "pane_radius": str(look.SIDEBAR["radius"]),
             "gtk_sidebar_hover": c.rgba(ink, 0.07),
             "gtk_sidebar_selected": c.rgba(ink, 0.13 if dark else 0.1),
-            "gtk_hairline": _css(n["separator"]),
+            "gtk_hairline": look.css(n["separator"]),
             # Selected files / items: solid, as in Finder.
             "gtk_selection": n["selection"],
             "gtk_selection_hover": c.lighten(n["selection"], 0.03),
@@ -100,16 +100,11 @@ def variables(i: dict) -> dict[str, str]:
     # Menus (context, menu bar, popover menus; Chromium reads them too): the
     # shell's MenuPanel, look.menu. GTK CSS takes rgba(), not #rrggbbaa.
     mn = look.menu(n)
-    v.update({f"menu_{k}": (x if k == "alpha" else _css(x)) for k, x in mn.items()})
+    v.update({f"menu_{k}": (x if k == "alpha" else look.css(x)) for k, x in mn.items()})
     v.update({f"menu_{k}": str(x) for k, x in look.MENU.items()})
     # GTK 3 menu items: the row height less their 3 px top and bottom padding.
     v["menu_row_inner"] = str(look.MENU["row_height"] - 6)
     return v
-
-
-def _css(col: str) -> str:
-    a = c.parse(col)[3]
-    return c.rgba(col, round(a, 3)) if a < 1 else c.hex6(col)
 
 
 def render(i: dict, template_dir: Path) -> dict:

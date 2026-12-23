@@ -19,3 +19,15 @@
 @define-color loft_glass ${launcher_glass};
 @define-color loft_glass_border ${glass_stroke};
 @define-color loft_selection ${launcher_selection};
+
+/* The neutral material, as in Loft's menus: safe for text over any wallpaper. */
+@define-color loft_menu_fill ${menu_fill};
+@define-color loft_menu_text ${menu_text};
+@define-color loft_menu_secondary ${menu_subtext};
+@define-color loft_menu_selection ${menu_hover};
+@define-color loft_menu_on_selection ${menu_hover_fg};
+@define-color loft_menu_separator ${menu_separator};
+@define-color loft_menu_hairline ${menu_border};
+@define-color loft_menu_edge_top ${menu_border_top};
+@define-color loft_menu_sheen ${menu_sheen};
+@define-color loft_menu_field ${menu_field};
