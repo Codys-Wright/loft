@@ -200,6 +200,13 @@ install_test() {
     # A copy: the store path may go once a newer build replaces this one.
     install -m 644 "$(readlink -f "$f")" "$units/$u.d/$conf"
   done
+  # Atlas adds its push-to-talk key as a second xremap config. Keep its
+  # ExecStart after ours; the original name sorts before zz-loft-test.conf.
+  # Revert restores the unmodified drop-in under its original name.
+  local keys=loft-plasma-keys.service.d
+  if [ -f "$backup/dropins/$keys/99-atlas-voice.conf" ]; then
+    install -m 644 "$backup/dropins/$keys/99-atlas-voice.conf" "$units/$keys/zzz-atlas-voice.conf"
+  fi
   mkdir -p "$bin"
   for f in "$files"/bin/*; do
     u=${f##*/}
@@ -217,6 +224,7 @@ install_test() {
 
 remove_test() {
   local f u
+  rm -f "$units/loft-plasma-keys.service.d/zzz-atlas-voice.conf"
   for f in "$units"/*.d/"$conf"; do
     [ -e "$f" ] || continue
     rm -f "$f"
