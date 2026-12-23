@@ -1,9 +1,16 @@
 # Feature map — vorssaint-utils parity
 
+> **Platform: KDE Plasma (KWin) is the only target.** niri is dropped entirely
+> ([#76](https://github.com/Codys-Wright/loft/issues/76)); removing its code is in progress
+> ([#91](https://github.com/Codys-Wright/loft/issues/91)). Many rows below were written for
+> niri: where one names a niri mechanism, don't read "have" as working under KWin; see
+> [KWIN.md](KWIN.md) for that. Features that only work on niri are to be ported or
+> dropped (#91).
+
 [vorssaint-utils](https://github.com/vorssaint/vorssaint-utils) is a macOS all-in-one
 menu-bar utility. It is not installed anywhere; it's the checklist for what our shell
-should grow into, the Linux/niri way. Status: **have** · **partial** · **todo** ·
-**niri** (niri or the niri settings pages already cover it) · **n/a** (doesn't apply
+should grow into, the Linux/KDE Plasma way. Status: **have** · **partial** · **todo** ·
+**niri** (covered by niri or its settings pages; needs a KWin answer or goes) · **n/a** (doesn't apply
 on Linux/Nix, with the reason).
 
 Every feature is a module the user can switch on/off in Settings → General → Features (the

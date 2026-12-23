@@ -1,5 +1,13 @@
 # Cutover: Loft as the fleet's only shell (issue #4, Phase 6)
 
+> **Target: KDE Plasma only.** The cutover moves every desktop host to Loft on KDE Plasma
+> (KWin). niri is dropped entirely ([#76](https://github.com/Codys-Wright/loft/issues/76));
+> removing its code is in progress ([#91](https://github.com/Codys-Wright/loft/issues/91)).
+> The audit below predates that decision and describes niri + Loft. Its niri-only items
+> (niri packages, binds, KDL) are history, not work to do. The per-host status needs a new
+> audit in a Plasma session before the cutover, including whether the NVIDIA monitor
+> power-off hang on THEBATTLESHIP also happens under KWin.
+
 What still stands between Loft and daily use on every desktop host in
 [nix-config](https://github.com/Codys-Wright/nix-config), what Loft fixes itself, and
 the nix-config changes to make later. Audited 2026-10-31 against nix-config `main`
