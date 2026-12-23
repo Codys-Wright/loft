@@ -248,7 +248,9 @@ inherits=LineEdit
 
 [DropDownButton]
 inherits=PanelButtonCommand
-indicator.element=arrow
+# Kvantum draws `<element>-<state>` here, with no direction of its own: plain
+# `arrow` matched nothing and combo boxes had no arrow.
+indicator.element=arrow-down
 frame=false
 interior=false
 

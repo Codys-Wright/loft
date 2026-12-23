@@ -21,6 +21,10 @@
 #                   tests/test_resolve.py also checks imported packs through the v1 adapter
 #                   against the frozen v1 renderer, tests/v1_reference.py, and
 #                   tests/test_render_units.py the per-unit cache keys and hook diffing)
+#   kvantum-corners  the golden Kvantum themes drawn by Qt and Kvantum offscreen
+#                   (tests/qt_corners.py) at scale 1, 1.25, 1.5 and 2: every SVG part's
+#                   box is its frame size, and no gaps beside the corners of buttons (all
+#                   states), combo boxes, fields and group boxes
 #   ghostty-config  each rendered ghostty.conf passes `ghostty +validate-config`
 #   loft-config     the crate builds and its tests pass (shortcuts, window rules, an older
 #                   install's niri.json carried over; spaces: roles over the wallsets
@@ -139,6 +143,20 @@
           done
           touch $out
         '';
+
+        kvantum-corners =
+          check "kvantum-corners" [ (pkgs.python3.withPackages (ps: [ ps.pyside6 ])) ]
+            ''
+              export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR QT_QPA_PLATFORM=offscreen QT_STYLE_OVERRIDE=kvantum
+              export FONTCONFIG_FILE=${pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; }}
+              export QT_PLUGIN_PATH=${pkgs.kdePackages.qtbase}/lib/qt-6/plugins:${pkgs.kdePackages.qtstyleplugin-kvantum}/lib/qt-6/plugins
+              for t in tokyonight latte; do
+                for scale in 1 1.25 1.5 2; do
+                  QT_SCALE_FACTOR=$scale python3 ${../tests/qt_corners.py} ${../tests/golden}/$t
+                done
+              done
+              touch $out
+            '';
 
         clipboard-urlclean = check "clipboard-urlclean" [ pkgs.nodejs-slim ] ''
           node ${../tests/urlclean.test.js} ${../src/services/urlclean.js}

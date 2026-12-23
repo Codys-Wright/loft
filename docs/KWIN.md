@@ -1465,7 +1465,7 @@ Loft theme by the `qt` unit (`cli/loft/qtglobal.py`):
 
 | File | Key | Value |
 |---|---|---|
-| `~/.config/kdeglobals` | `[KDE] widgetStyle` | `kvantum`, or `kvantum-dark` when the scheme's window background is dark |
+| `~/.config/kdeglobals` | `[KDE] widgetStyle` | `kvantum`, or `kvantum-dark` when the scheme's window background is dark; the other one after a theme change (running apps re-create the style only when the name changes) |
 | | `[General] ColorScheme` | `Loft` |
 | | `[General] ColorSchemeHash` | sha1 of `Loft.colors` (as System Settings writes it) |
 | | every key of `[Colors:Window]`, `[Colors:View]`, `[Colors:Button]`, `[Colors:Selection]`, `[Colors:Tooltip]`, `[Colors:Complementary]`, `[Colors:Header]` (and `[Colors:Header][Inactive]` when the scheme has it), `[ColorEffects:Disabled]`, `[ColorEffects:Inactive]`, `[WM]` | the rendered `Loft.colors`' values, copied the way `plasma-apply-colorscheme` copies a scheme |
@@ -1503,7 +1503,7 @@ changed) and `org.kde.KGlobalSettings.notifyChange` palette (0) and style (2) on
 
 | What | When it shows |
 |---|---|
-| running Qt / KDE apps (Plasma's platform theme: kwrite, kate, file dialogs, context menus) | **live**: the style is re-created and the palette re-read on the notification (seen nested: kwrite switched from Breeze to Loft's Kvantum, and from tokyonight to latte, without a restart). A live switch can leave a toolbar's overflow arrows or a menu's corners half-drawn until the app restarts |
+| running Qt / KDE apps (Plasma's platform theme: kwrite, kate, file dialogs, context menus) | **live**: the palette is re-read on the notification, and the style is re-created **when `widgetStyle`'s value changes** (plasma-integration compares the name). Kvantum reads its theme only when the style is created, so Loft alternates between `kvantum` and `kvantum-dark` whenever the theme's files changed; both load the theme `Loft` (seen in an isolated KWin: xdg-desktop-portal-kde with its picker open went from one dark theme to another without a restart) |
 | apps started afterwards | at start |
 | **KWin's own menus and dialogs** (the window-operations menu, its More Actions dialogs) | **at KWin's start only** (not live, seen nested). So on a Loft login KWin's drop-in applies global mode *before* KWin starts (`ExecStartPre`, when `loft-plasma check loft`); seen nested: KWin started with the keys in place drew its menu in Loft's latte Kvantum theme. Turning the switch on or off, or a live `loft-plasma use plasma|loft`, reaches KWin's menus at the next login |
 | a theme change | live in running apps (the `qt` hook re-applies and notifies); KWin's menus keep the old theme until the next login |
@@ -2019,7 +2019,17 @@ opacity × 1.9, at most 0.97, at least 0.72 without blur) with its hairline, row
 | GTK 3 (context menus, menu bar menus: `menu`, `menuitem`, `.csd.popup decoration`) | the theme's `gtk.css` (`gtk` unit), imported by `~/.config/gtk-3.0/gtk.css` (`programs.loft.gtk`) | everything above; the shadow is the popup's CSD shadow | blur: GTK can't ask the compositor for it, so the glass is drawn opaque (the menu fill over the theme's background) |
 | GTK 4 / libadwaita (`popover.menu`, `modelbutton`) | the same `gtk.css`, imported by `gtk-4.0/gtk.css` | everything above | blur (as GTK 3) |
 | Chromium / Electron (tested: T3 Code, an Electron 43 app; VS Code, Brave and other Chromium apps work the same way, untested) | nothing app-side: Chromium's own `views` menus take their colors from GTK (`ui/gtk` color mixer: the `menu` node's background, `menu menuitem` text, `menuitem:hover` background and text, `menu separator`, `menuitem accelerator`, disabled text) | background, text, hover pill color and its text, separators, disabled and shortcut colors | radius, padding, row height, font, shadow and the hover pill's shape are Chromium's own (`MenuConfig`); no blur; no CSS reaches it. The menu colors are opaque on purpose: Chromium samples the node's background and can't blend it |
-| Qt / KDE (Kvantum: Dolphin with `programs.loft.qt`, every app with global mode §4.14) | the `qt` unit's `kvantum.kvconfig` / `kvantum.svg` | everything above, and real glass: the menu is translucent and Kvantum asks KWin to blur behind it (`popup_blurring`, `menu_blur_radius=10` rounds the blur region; `menu-shadow-hint-*` keep it off the shadow), an 8 px shadow (`menu_shadow_depth`, which also makes Kvantum draw the menu translucent so the corners are round), separators (`arrow-separator`: Kvantum draws a separator with the MenuItem *indicator* element, `menu_separator_height=9`) | rows are inset by the 12 px frame (Kvantum uses the corner size as the padding), not 6. Under niri there is no blur for Qt popups; the fill (≥ 0.72) keeps text legible |
+| Qt / KDE (Kvantum: Dolphin with `programs.loft.qt`, every app with global mode §4.14) | the `qt` unit's `kvantum.kvconfig` / `kvantum.svg` | everything above, and real glass: the menu is translucent and Kvantum asks KWin to blur behind it (`popup_blurring`, `menu_blur_radius=10` rounds the blur region; `menu-shadow-hint-*` keep it off the shadow), an 8 px shadow (`menu_shadow_depth`: with one, Kvantum draws the `menu-shadow-*` parts *instead of* the menu's frame, so they carry the menu's edge and round corners too), separators (`arrow-separator`: Kvantum draws a separator with the MenuItem *indicator* element, `menu_separator_height=9`) | rows are inset by the 12 px frame (Kvantum uses the corner size as the padding), not 6. Under niri there is no blur for Qt popups; the fill (≥ 0.72) keeps text legible |
+
+**Kvantum SVG rules** (each was a visible bug; `tests/qt_corners.py` checks them with Qt):
+no SVG strokes in the nine frame parts (QtSvg's bounding box includes the stroke's width
+past the path's ends, and Kvantum scales that box onto the widget, so edges stopped short
+of the corners); the theme has its own `button-default-indicator` and `sizegrip-normal`
+(else Kvantum's built-in grey triangles).
+
+**After a Loft update** the shell's unit runs `loft theme refresh` once per build: it renders
+the active theme again with the new Loft and reloads what changed. Before that, a theme kept
+the files the old renderer wrote until the next theme change.
 
 Nothing is needed per app: T3 Code's right-click menu followed with no flags and no
 `--gtk-version` (seen nested, below). Either GTK version Chromium loads reads Loft's
