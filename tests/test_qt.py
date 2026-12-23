@@ -16,6 +16,7 @@ from loft.render import look, qt
 
 ROOT = Path(__file__).resolve().parents[1]
 GOLDEN = ROOT / "tests" / "golden" / "tokyonight"
+DEPTH, PAD, SIDE = qt.MENU_SHADOW, qt.MENU_PAD, qt.MENU_SIDE
 
 
 class Ini(unittest.TestCase):
@@ -136,13 +137,13 @@ class Render(unittest.TestCase):
         fill = root.find(".//*[@id='menu-normal']").get("fill")
         for part in ("topleft", "topright", "bottomleft", "bottomright"):
             g = boxes[f"menu-shadow-{part}"]
-            self.assertEqual((g[0].get("width"), g[0].get("height")), ("20", "20"))
+            self.assertEqual((g[0].get("width"), g[0].get("height")), (str(DEPTH + SIDE), str(DEPTH + PAD)))
             corner = next(e for e in g if e.get("fill") == fill)
-            self.assertIn("A12,12", corner.get("d"))
+            self.assertRegex(corner.get("d"), "[AC]")  # round, not a block
         for part, side in (("top", "height"), ("bottom", "height"), ("left", "width"), ("right", "width")):
-            g = boxes[f"menu-shadow-{part}"]
-            self.assertEqual((g[0].get(side), next(e for e in g if e.get("fill") == fill).get(side)), ("20", "12"))
-            self.assertEqual(boxes[f"menu-shadow-hint-{part}"][0].get(side), "8")
+            g, frame = boxes[f"menu-shadow-{part}"], PAD if side == "height" else SIDE
+            self.assertEqual((g[0].get(side), next(e for e in g if e.get("fill") == fill).get(side)), (str(DEPTH + frame), str(frame)))
+            self.assertEqual(boxes[f"menu-shadow-hint-{part}"][0].get(side), str(DEPTH))
         conf = (GOLDEN / "kvantum.kvconfig").read_text()
         # Combo boxes draw `<element>-<state>`: the element names the direction.
         combo = re.search(r"^\[DropDownButton\][^[]*?^indicator\.element=(\S+)", conf, re.M | re.S).group(1)
@@ -150,30 +151,18 @@ class Render(unittest.TestCase):
         # Kvantum draws a separator with the MenuItem indicator element.
         ind = re.search(r"^\[MenuItem\][^[]*?^indicator\.element=(\S+)", conf, re.M | re.S).group(1)
         self.assertIn(f"{ind}-separator", ids)
-        for key in ("popup_blurring=true", "shadowless_popup=false", "menu_shadow_depth=8", "menu_blur_radius=10", "menu_separator_height=9"):
+        for key in ("popup_blurring=true", "shadowless_popup=false", f"menu_shadow_depth={DEPTH}", "menu_blur_radius=10", "menu_separator_height=11"):
             self.assertIn(key, conf)
-        self.assertRegex(conf, r"\[Menu\][^[]*frame\.top=12")
+        self.assertRegex(conf, rf"\[Menu\][^[]*frame\.top={PAD}\b")
         corner = root.find(".//*[@id='menu-normal-topleft']")
-        self.assertIn("A12,12", ET.tostring(corner, encoding="unicode"))
-
-    def test_menu_colors(self):
-        colors = {"polarity": "dark", "palette": {"bg": "#1a1b26", "surface": "#24283b", "overlay": "#414868", "text": "#c0caf5", "subtext": "#a9b1d6",
-                                                  "accent": "#7aa2f7", "accent2": "#bb9af7", "urgent": "#f7768e", "ok": "#9ece6a", "warn": "#e0af68"}}
-        m = look.menu(colors, {"glass": {"tint": "#1a1b26", "opacity": 0.45, "border": "#ffffff", "borderOpacity": 0.14}, "blur": {"enabled": True}})
-        self.assertEqual(m["alpha"], "0.855")  # Theme.fillFor(1.9)
-        self.assertEqual(m["hover"], "#7aa2f7")
-        self.assertEqual(m["hover_fg"], "#1a1b26")  # dark text on the light accent, as the shell
-        self.assertEqual(m["solid"][:7], m["solid"])  # opaque, for GTK / Chromium
-        # Without blur the fill never drops under the shell's unblurred floor.
-        m = look.menu(colors, {"glass": {"tint": "#1a1b26", "opacity": 0.1}, "blur": {"enabled": False}})
-        self.assertEqual(m["alpha"], "0.72")
+        self.assertRegex(ET.tostring(corner, encoding="unicode"), "[AC][0-9]")
 
     def test_gtk_menu_nodes_chromium_reads(self):
         # Chromium / Electron take their menu colors from these GTK nodes and
         # sample the background without blending: they must be opaque colors.
         css = (GOLDEN.parent / "tokyonight" / "gtk.css").read_text()
         menus = css.split("/* ── Menus: the shell's own")[1]
-        for sel in ("menu,\n.menu,", "menu > menuitem:hover,", "menu > separator,", "menuitem accelerator {"):
+        for sel in ("menu,\n.menu:not(popover),", "menu > menuitem:hover,", "menu > separator,", "menuitem accelerator {"):
             block = menus[menus.index(sel):]
             block = block[: block.index("}")]
             for m in re.finditer(r"(?:background-)?color: ([^;]+);", block):
@@ -185,11 +174,12 @@ class Render(unittest.TestCase):
         def a(opacity, dark, tr=None):
             return look.gtk_glass_alpha({"glass": {"opacity": opacity}}, dark, tr)
 
-        self.assertAlmostEqual(a(0.45, True), 0.63)
-        self.assertEqual(a(0.1, False), 0.72)
-        self.assertEqual(a(0.9, True), 0.88)
-        self.assertEqual(a(0.45, True, {"level": 1.0}), 0.3)
-        self.assertEqual(a(0.45, True, {"level": 1.0, "gtk": 0.5}), 0.5)
+        self.assertAlmostEqual(a(0.45, True), 0.676)
+        self.assertEqual(a(0.0, True), 0.63)  # the legible floor
+        self.assertEqual(a(1.0, True), 0.97)
+        self.assertEqual(a(0.45, True, {"level": 1.0}), 0.63)
+        self.assertEqual(a(0.45, True, {"level": 1.0, "gtk": 0.5}), 0.63)  # an override can't go under it
+        self.assertEqual(a(0.45, True, {"gtk": 0.9}), 0.9)
         self.assertEqual(qt._kde("#102030"), "16,32,48")
         self.assertEqual(qt._kde("#10203080"), "16,32,48,128")
 

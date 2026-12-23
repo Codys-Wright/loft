@@ -30,6 +30,60 @@ values below are ours — tokens, so themes can tune them.
 - `shape.windowRadius` (default 12), `shape.panelRadius` (default 18), `shape.controlRadius`
 - `bar.adaptiveText` (true), `bar.background` (false)
 
+## Neutral material (the token contract)
+
+Glass, windows, menus and controls are **neutral whatever the palette**: near white
+in a light theme, graphite in a dark one, no palette cast. The theme's **accent**
+shows in three places only: selection, focus, the default button. The rest of the
+palette stays in terminals, wallpapers and editors. `cli/loft/render/look.py`
+(`NEUTRAL`, `surfaces()`, `MENU`) is the only source; it renders into theme.json as
+`glass.neutral` and `shape.menu`, into Kvantum and into gtk.css. A material facet's
+`glass.tint` is still valid but colors no surface any more.
+
+| Shell (`Theme.`) | theme.json | What |
+|---|---|---|
+| `menuFill` | `glass.neutral.tint`, `floor`, `menuAlpha` | the fill. Alpha: the Liquid Glass slider covers the legible range, 0 = `floor`, 1 = 0.97, raised to `curve` (dark 2.5: clear for most of it; light 0.8: gains body early, or it goes grey over dark windows); opaque `raised` under Reduce transparency; ≥ 0.94 without blur or with Increase contrast |
+| `menuBlur` | `glass.blur` | ask the compositor for blur |
+| `menuHairline` | `hairline` | the one outline, 1 px: light on dark glass, dark on light glass |
+| `menuEdgeTop` | `edgeTop` | the same line along the top, where the light falls: bright on dark glass |
+| `menuRim` | `rim` | 1 px just inside it, a little darker |
+| `menuSpecular`, `menuSheen` | `specular`, `sheen` | a 1 px highlight along the top, and a soft gradient down from it |
+| (native only) | `pane` | a sidebar: a veil over the window's glass |
+| `menuShadows` | `shadows` | `[{color, blur, y}]`: soft ambient, then contact |
+| `menuText`, `menuSecondary`, `menuDisabled` | `text`, `secondary`, `disabled` | rows; shortcuts, headers and chevrons; unavailable rows |
+| `menuSeparator` | `separator` | 1 px, centred in a `menuSeparatorHeight` row |
+| `menuSelection`, `menuOnSelection` | `selection`, `onSelection` | the lit row: the accent, darkened just enough for white text; a bright accent keeps its color with near-black text |
+| `menuRadius`, `menuPadding`, `menuRowRadius` | `shape.menu.radius`, `pad`, `row_radius` | concentric: row radius = radius − padding |
+| `menuRowHeight`, `menuRowInset`, `menuSeparatorInset` | `row_height`, `row_inset`, `separator_inset` | rhythm |
+
+**Legibility.** `floor` is the clearest the tint may be with both text and secondary
+text at 4.5:1 over pure black *and* pure white. Blur only averages the backdrop, so
+that covers every wallpaper, with blur or without. No dial goes below it, and the
+veils controls add on top stay thin enough for their text too (`tests/test_glass.py`
+tries every dial position over both).
+
+**One slider.** Settings → Appearance → Liquid Glass drives native apps too: the shell
+passes it on as the `glass` dial (`loft appearance glass`, `Transparency.qml`), and
+Kvantum, GTK and the KWin title bar are rendered with the same `glass_alpha()`.
+
+**No blur, no glass.** A surface nothing blurs behind is opaque, in the same neutral
+color: the KWin title bar of a window with opaque content (Electron, QML apps;
+docs/KWIN.md §4.4) and Files' window under KWin.
+
+**Native windows.** The title bar is the window's own glass, traffic lights at the left.
+Buttons are capsules, fields 10 px round, lists rounded panes with inset, rounded
+selected rows, column headers quiet. Sidebars float in the window as their own pane
+(`look.SIDEBAR`: 8 px in, 16 px round); in the shell they stay edge to edge.
+
+**What native toolkits can't do.** Refraction is the shell's only. Qt's menu shadow has
+no downward offset, and in a light theme the default Qt button is a tint with an accent
+ring: Kvantum has one text color for default and plain buttons, and white on both can't
+be read. GTK 3, Chromium and Electron can't ask for blur, and KWin has no rule that adds
+it to a popup, so their menus are opaque. GTK 3 lists can't be inset.
+
+**Built in.** `liquid-glass` (dark) and `liquid-glass@light` pair this material with
+neutral palettes and one blue accent. Every other theme gets the same material.
+
 ## How it is built (foundation)
 
 - **Material** — `src/components/GlassSurface.qml`, all values from `Theme`:
@@ -45,9 +99,9 @@ values below are ours — tokens, so themes can tune them.
   while the slider drags and is saved on release. It sets the fill opacity
   (1:1, so a theme's default looks as before), the tint strength (fades toward
   neutral below the default) and the text shadow (none at/above the default).
-  Text on panels and windows keeps the palette's colors (only the menu bar
+  Text on panels and windows is the neutral material's (`Theme.text`, `Theme.subtext`; only the menu bar
   adapts, per screen); instead, below the default an outer surface
-  (strength ≥ 1) never gets clearer than its palette text needs for 3:1 over
+  (strength ≥ 1) never gets clearer than its text needs for 3:1 over
   the worst wallpaper among the screens (`Theme.legibleAlpha`: the darkest
   for dark text, the lightest for light text), and the text shadow does the
   rest. A surface can still opt in to adaptive text with `Theme.onGlassFor`.
@@ -71,24 +125,24 @@ values below are ours — tokens, so themes can tune them.
   `IconBadge.qml` (`Theme.badgeColor(name)`: Apple system colors),
   `TrafficLights.qml`. Settings and System Monitor use the chrome; the
   Scratchpad keeps its tab bar and gets the lights, radius and dimming.
-- **GTK / libadwaita** — `templates/render/gtk.css`: accent and palette, the
+- **GTK / libadwaita** — `templates/render/gtk.css`: neutral surfaces, the accent, the
   window radius, traffic-light window buttons (glyphs on hover, grey in
   backdrop or when the compositor can't act on them).
   `programs.loft.gtk` (default on) imports it from `~/.config/gtk-{3,4}.0/gtk.css`
   and puts the window buttons on the left (settings.ini + GNOME's `button-layout`
   key, which libadwaita reads through the portal).
-- **Golden Gate sidebars (every libadwaita app)** — any `.sidebar-pane` is
-  edge to edge (no inset card, margin or shadow), the theme's sidebar color, a
-  hairline toward the content, rows in the text color with accent icons and a
+- **Sidebars (every libadwaita app)** — any `.sidebar-pane` floats in the window,
+  inset and rounded (`look.SIDEBAR`), with a faint outline lit from above, rows in the text color with accent icons and a
   soft selection pill (Settings-like apps, Characters, …). GTK's own file
   chooser gets the same rows.
 - **Glass sidebars (Nautilus and its file chooser)** — the same `gtk.css` makes
   Files' window (`.nautilus-window`) and the portal file chooser GTK apps get
   (`.nautilus-file-chooser`: xdg-desktop-portal-gnome hands it to Nautilus)
-  transparent, the `.sidebar-pane` a tint of the theme's glass
-  (`gtk_sidebar_glass`, dense enough to read over any wallpaper; opaque when the
+  a tint of the theme's glass, the `.sidebar-pane` a veil on it
+  (`gtk_sidebar_glass`, `gtk_pane`, dense enough to read over any wallpaper; opaque when the
   theme turns blur off) and the file view opaque; a niri window rule
-  (`templates/render/niri.kdl`, `org.gnome.Nautilus`) blurs behind it. Narrow
+  (`templates/render/niri.kdl`, `org.gnome.Nautilus`) blurs behind it. KWin has no such rule, so there the window
+  is opaque. Narrow
   windows (collapsed split view) go opaque. Selected files are an accent tint,
   grey in the background, like Finder's; traffic lights sit in the sidebar.
   Glass is per app on purpose: GTK CSS can't match an app id and libadwaita
@@ -96,14 +150,14 @@ values below are ours — tokens, so themes can tune them.
   the desktop unblurred in every app niri doesn't blur. A new glass app needs
   its window class in gtk.css and its app id in niri.kdl, together.
 - **Dolphin (Qt) glass** — `programs.loft.qt`: the `qt` unit renders a Kvantum
-  theme and a KDE color scheme from the palette; Kvantum paints the window as
+  theme and a KDE color scheme, neutral with the theme's accent; Kvantum paints the window as
   the same glass tint (toolbar, Places panel and status bar sit on it), the
-  file view stays opaque, selections are accent-tint pills. niri.kdl blurs
+  file view stays opaque, selections are accent pills. niri.kdl blurs
   `org.kde.dolphin`. Unlike Nautilus the toolbar spans the window (Dolphin's
   layout), and there are no traffic lights: Qt apps draw no window buttons on
   niri. Assigned to Dolphin only (Kvantum `[Applications]`, dolphinrc keys),
   never as a global Qt style.
-  Places rows sit 10 px inside the sidebar with inset hover / selection pills,
+  Places is a floating pane with inset hover / selection pills,
   through `dolphin.qss` (a style sheet the `dolphin` launcher passes; the
   only lever that moves KIO's Places viewport).
 - **GTK 4 base theme (optional)** — `programs.loft.gtkBase.{dark,light}`: a full
@@ -111,7 +165,7 @@ values below are ours — tokens, so themes can tune them.
   path bar) imported under the theme's gtk.css. The `gtk` hook links
   `<state>/gtk-base.css` to the one matching the theme's polarity. MacTahoe
   hardcodes its own greys and blue (#2E7CF7) instead of libadwaita's named
-  colors, so gtk.css repeats those selectors with the palette: opaque windows
+  colors, so gtk.css repeats those selectors with the neutral material: opaque windows
   (MacTahoe's blur build makes every `.background` 75% translucent, which
   niri doesn't blur), headerbars, views, opaque popovers / menus / dialogs
   (`gtk_raised`: surface in dark themes, near-white in light ones), and the

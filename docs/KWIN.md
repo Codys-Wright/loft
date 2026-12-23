@@ -488,11 +488,19 @@ on `QT_PLUGIN_PATH`.
   semibold in the KDE title font's family; bottom corners are rounded. Green shows the
   full-screen arrows, or a "+" while Option (Alt) is held (below).
 - **Theme:** the `kdecoration` render unit (`cli/loft/render/kdecoration.py`,
-  `templates/render/kdecoration.ini`) writes `<state>/current/kdecoration.ini` with only
-  `[General] Appearance=light|dark` (the colors' polarity): the traffic lights are fixed
-  colors, as on macOS, and the bar, text and grey beads are Tahoe's for that appearance.
-  A hand-written file may still override `[Colors]` TitleBarActive / TitleBarInactive /
-  TextActive / TextInactive (`#rrggbb[aa]`, Loft's order) and `[Metrics]` CornerRadius /
+  `templates/render/kdecoration.ini`) writes `<state>/current/kdecoration.ini` with
+  `[General] Appearance=light|dark` (the colors' polarity) and `[Colors]` TitleBar / Text /
+  EdgeTop / Edge, each `Active` and `Inactive` (`#rrggbb[aa]`, Loft's order): the bar is the
+  window's own glass, the same fill as Kvantum's window, so the two read as one surface,
+  and KWin blurs behind it. KWin 6.8 does not blur behind the bar of a window whose own
+  content is opaque (Electron, most QML apps), and nothing unblurred should be see-through,
+  so those windows get the solid `TitleBarOpaque`. KWin doesn't tell a decoration whether
+  the content is opaque; the plugin decides once per window: glass only if the process
+  behind KWin's `pid` has Kvantum loaded and isn't Chromium (which loads Qt's style for its
+  menus), read from `/proc/<pid>/maps`. Pure QML apps load Kvantum too but stay opaque, so
+  they are listed by window class in `[Windows] Opaque=` (`OPAQUE_WINDOWS` in
+  `render/kdecoration.py`; add one there if its bar shows the wallpaper sharp). Anything
+  unknown is solid. The traffic lights are fixed colors, as on macOS. A hand-written file may add `[Metrics]` CornerRadius /
   TitleBarHeight (at least 18) / FontSize. The plugin reads it from `$LOFT_STATE_DIR`, else
   `$XDG_STATE_HOME/loft`, else `~/.local/state/loft`, watches the file, `current/` and the
   state dir (the theme engine swaps the `current` link), and repaints open windows on
@@ -2009,17 +2017,18 @@ loaded mid-churn and reloaded every 15 s:
 Real Loft-drawn menus inside other apps aren't possible on Linux: each toolkit draws its
 own context menus. Loft styles each toolkit's menus to look like the shell's own
 (`src/menubar/MenuPanel.qml`), from one set of numbers in `cli/loft/render/look.py`
-(`MENU`, `menu()`): 12 px radius, the theme's glass (`Theme.fillFor(1.9)`: the glass
-opacity × 1.9, at most 0.97, at least 0.72 without blur) with its hairline, rows inset
-6 px and 26 px tall, the highlighted row an accent pill (radius 6) with readable text
-(`on_accent`), separators a 1 px line at 14 % text, shortcuts in subtext.
+(`MENU`, `menu()`): a 14 px neutral glass panel (graphite or near white, never the
+palette's color) with one hairline and a soft top highlight, rows inset 6 px and 28 px
+tall, the highlighted row an accent pill (radius 8, concentric), faint separators,
+shortcuts in the secondary color. The numbers and what the Transparency slider does to
+the glass: [DESIGN-GOLDEN-GATE.md](DESIGN-GOLDEN-GATE.md), "Neutral material".
 
 | Toolkit | Where | What matches | What can't |
 |---|---|---|---|
-| GTK 3 (context menus, menu bar menus: `menu`, `menuitem`, `.csd.popup decoration`) | the theme's `gtk.css` (`gtk` unit), imported by `~/.config/gtk-3.0/gtk.css` (`programs.loft.gtk`) | everything above; the shadow is the popup's CSD shadow | blur: GTK can't ask the compositor for it, so the glass is drawn opaque (the menu fill over the theme's background) |
+| GTK 3 (context menus, menu bar menus: `menu`, `menuitem`, `.csd.popup decoration`) | the theme's `gtk.css` (`gtk` unit), imported by `~/.config/gtk-3.0/gtk.css` (`programs.loft.gtk`) | everything above; the shadow is the popup's CSD shadow | blur: GTK can't ask the compositor for it, so the menu is the opaque `raised` surface |
 | GTK 4 / libadwaita (`popover.menu`, `modelbutton`) | the same `gtk.css`, imported by `gtk-4.0/gtk.css` | everything above | blur (as GTK 3) |
 | Chromium / Electron (tested: T3 Code, an Electron 43 app; VS Code, Brave and other Chromium apps work the same way, untested) | nothing app-side: Chromium's own `views` menus take their colors from GTK (`ui/gtk` color mixer: the `menu` node's background, `menu menuitem` text, `menuitem:hover` background and text, `menu separator`, `menuitem accelerator`, disabled text) | background, text, hover pill color and its text, separators, disabled and shortcut colors | radius, padding, row height, font, shadow and the hover pill's shape are Chromium's own (`MenuConfig`); no blur; no CSS reaches it. The menu colors are opaque on purpose: Chromium samples the node's background and can't blend it |
-| Qt / KDE (Kvantum: Dolphin with `programs.loft.qt`, every app with global mode §4.14) | the `qt` unit's `kvantum.kvconfig` / `kvantum.svg` | everything above, and real glass: the menu is translucent and Kvantum asks KWin to blur behind it (`popup_blurring`, `menu_blur_radius=10` rounds the blur region; `menu-shadow-hint-*` keep it off the shadow), an 8 px shadow (`menu_shadow_depth`: with one, Kvantum draws the `menu-shadow-*` parts *instead of* the menu's frame, so they carry the menu's edge and round corners too), separators (`arrow-separator`: Kvantum draws a separator with the MenuItem *indicator* element, `menu_separator_height=9`) | rows are inset by the 12 px frame (Kvantum uses the corner size as the padding), not 6. Under niri there is no blur for Qt popups; the fill (≥ 0.72) keeps text legible |
+| Qt / KDE (Kvantum: Dolphin with `programs.loft.qt`, every app with global mode §4.14) | the `qt` unit's `kvantum.kvconfig` / `kvantum.svg` | everything above, and real glass: the menu is translucent and Kvantum asks KWin to blur behind it (`popup_blurring`, `menu_blur_radius=10` rounds the blur region; `menu-shadow-hint-*` keep it off the shadow), a 22 px shadow (`menu_shadow_depth`: with one, Kvantum draws the `menu-shadow-*` parts *instead of* the menu's frame, so they carry the menu's edge and round corners too), separators (`arrow-separator`: Kvantum draws a separator with the MenuItem *indicator* element, `menu_separator_height=11`) | 10 px over the first row and under the last, not 6; the shadow is even on all sides; Kvantum rounds the blur region by 10 px at most, so a trace of blur shows outside the 14 px corners. `spread_menuitems` runs the rows to the panel's edge and the row's own frame holds the pill's inset. Under niri there is no blur for Qt popups; the fill never drops under the legible floor |
 
 **Kvantum SVG rules** (each was a visible bug; `tests/qt_corners.py` checks them with Qt):
 no SVG strokes in the nine frame parts (QtSvg's bounding box includes the stroke's width

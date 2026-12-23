@@ -44,7 +44,44 @@
     "terminalOpacity": 0.85,
     "shadow": "#0000002e",
     "edgeDarken": 0.18,
-    "specular": 0.75
+    "specular": 0.75,
+    "neutral": {
+      "tint": "#ffffff",
+      "window": "#f3f3f3",
+      "view": "#ffffff",
+      "raised": "#fbfbfb",
+      "control": "#ffffff",
+      "field": "#ffffff",
+      "text": "#1a1a1a",
+      "secondary": "#333333",
+      "quiet": "#6b6b6b",
+      "disabled": "#8f8f8f",
+      "accent": "#1e66f5",
+      "floor": 0.61,
+      "curve": 0.8,
+      "menuAlpha": 0.817,
+      "separator": "#0000001c",
+      "hairline": "#00000021",
+      "edgeTop": "#00000021",
+      "rim": "#00000008",
+      "specular": "#ffffffe5",
+      "sheen": "#ffffff4d",
+      "pane": "#ffffff6b",
+      "shadows": [
+        {
+          "color": "#00000033",
+          "blur": 36,
+          "y": 12
+        },
+        {
+          "color": "#00000014",
+          "blur": 4,
+          "y": 1
+        }
+      ],
+      "selection": "#1e66f5",
+      "onSelection": "#ffffff"
+    }
   },
   "wallpaper": {
     "gradient": [
@@ -63,7 +100,16 @@
     "windowRadius": 12,
     "panelRadius": 18,
     "controlRadius": 8,
-    "focus": "both"
+    "focus": "both",
+    "menu": {
+      "radius": 14,
+      "pad": 6,
+      "row_radius": 8,
+      "row_height": 28,
+      "row_inset": 11,
+      "separator_inset": 11,
+      "separator_height": 11
+    }
   },
   "bar": {
     "adaptiveText": true,
@@ -143,21 +189,24 @@
   },
   "transparency": {
     "level": null,
+    "glass": null,
     "blur": null,
     "terminals": null,
     "gtk": null,
     "reduced": false,
     "effective": {
       "level": 0.5,
+      "glass": 0.5,
       "blur": 0.5,
       "blurOn": true,
       "terminals": 0.85,
-      "gtk": 0.72
+      "gtk": 0.817
     },
     "theme": {
+      "glass": 0.5,
       "blur": 0.5,
       "terminals": 0.85,
-      "gtk": 0.72,
+      "gtk": 0.817,
       "windows": {
         "focused": 0.9,
         "unfocused": 0.8

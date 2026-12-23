@@ -44,7 +44,7 @@ int main()
                                             "TextActive=#000000\n"
                                             "[General]\n"
                                             "Appearance = Light\n"));
-    CHECK(!l.dark);
+    CHECK(!l.dark && !l.glass());
     CHECK(l.titleBarActive == QColor(0xe6, 0xe9, 0xef));
     CHECK(l.titleBarInactive == light.titleBarInactive);
     CHECK(l.textInactive == light.textInactive); // a bad value keeps Tahoe's
@@ -54,6 +54,29 @@ int main()
     CHECK(l.fontSize == light.fontSize); // negative ignored
     CHECK(parseLook(QStringLiteral("[General]\nAppearance=dark\n")) == dark);
     CHECK(parseLook(QStringLiteral("[General]\nAppearance=sepia\n")) == dark);
+
+    // The theme's glass (cli/loft/render/kdecoration.py).
+    const Look g = parseLook(QStringLiteral("[General]\nAppearance=dark\n[Colors]\nTitleBarActive=#181818bf\nEdgeTopActive=#ffffff6b\nEdgeActive=#ffffff26\n"));
+    CHECK(g.titleBarActive == QColor(0x18, 0x18, 0x18, 0xbf));
+    CHECK(g.glass() && g.themed());
+    CHECK(g.edgeTopActive.alpha() == 0x6b && g.edgeActive.alpha() == 0x26);
+    CHECK(g.edgeTopInactive == dark.edgeTopInactive);
+    CHECK(!dark.glass() && !dark.themed() && !light.glass());
+    // Opaque (Reduce transparency): the window's color, nothing to blur.
+    const Look o = parseLook(QStringLiteral("[Colors]\nTitleBarActive=#1f1f1f\nTitleBarInactive=#1f1f1f\n"));
+    CHECK(!o.glass() && o.themed());
+
+    // An opaque window gets the opaque bar.
+    const Look w = parseLook(QStringLiteral("[Colors]\nTitleBarActive=#101010ad\nTitleBarInactive=#101010b7\nTitleBarOpaque=#1f1f1f\n[Windows]\nOpaque=org.kde.elisa, org.kde.discover\n"));
+    CHECK(w.glass() && !w.solid().glass());
+    CHECK(w.solid().titleBarActive == QColor(0x1f, 0x1f, 0x1f) && w.solid().titleBarInactive == QColor(0x1f, 0x1f, 0x1f));
+    CHECK(w.solid().textActive == w.textActive);
+    CHECK(g.solid() == g); // an older file without the key
+    CHECK(w.listsOpaque(QStringLiteral("elisa org.kde.elisa")) && w.listsOpaque(QStringLiteral("org.kde.Discover")));
+    CHECK(!w.listsOpaque(QStringLiteral("dolphin org.kde.dolphin")) && !w.listsOpaque(QString()));
+    CHECK(glassClient("7f00-7f01 r-xp 0 0:1 1 /nix/store/x/lib/qt-6/plugins/styles/libkvantum.so\n"));
+    CHECK(!glassClient("7f00-7f01 r-xp 0 0:1 1 /opt/app/electron\n") && !glassClient(QByteArray()));
+    CHECK(!glassClient("a /styles/libkvantum.so\nb /opt/chrome/libqt6_shim.so\n"));
 
     qputenv("LOFT_STATE_DIR", "/s");
     CHECK(lookPath() == QStringLiteral("/s/current/kdecoration.ini"));

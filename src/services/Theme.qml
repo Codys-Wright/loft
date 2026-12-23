@@ -26,14 +26,15 @@ Singleton {
     readonly property color overlay: theme.palette.overlay
     readonly property color paletteText: theme.palette.text
     readonly property color paletteSubtext: theme.palette.subtext
-    // Text on panels and windows is always the palette's. Adapting it
+    // Text on panels and windows is the neutral material's, like the glass
+    // under it: a palette's subtext can drop under 4.5:1 there. Adapting it
     // globally to "the wallpaper" picked black text from one screen's
     // wallpaper for every surface on every screen (white-glow black text on
     // dark glass). Only the menu bar adapts, per screen (barTextFor), since
     // it sits directly on that screen's wallpaper; a surface that needs it
     // can opt in with onGlassFor(strength, screen).
-    readonly property color text: paletteText
-    readonly property color subtext: paletteSubtext
+    readonly property color text: neutral.text
+    readonly property color subtext: neutral.secondary
     readonly property color accent: theme.palette.accent
     readonly property color accent2: theme.palette.accent2
     readonly property color urgent: theme.palette.urgent
@@ -75,10 +76,10 @@ Singleton {
     // Fill opacity of a strength-1 surface. The slider maps 1:1 (so a theme's
     // default looks exactly as before), kept just off fully clear / opaque.
     readonly property real glassOpacity: reduceTransparency ? 1 : clamp(glass, 0.03, 0.95)
-    // Tint strength: the theme's tint at and above its default, fading toward
+    // Tint strength: the neutral material's tint at and above its default, fading toward
     // a neutral clear glass as the slider goes toward ultraclear.
     readonly property real glassTintAmount: 0.3 + 0.7 * Math.min(1, glass / Math.max(0.05, glassDefault))
-    readonly property color glassTint: mix(dark ? "#1f1f23" : "#f5f5f7", theme.glass.tint, glassTintAmount)
+    readonly property color glassTint: mix(dark ? "#1f1f1f" : "#f5f5f5", neutral.tint, glassTintAmount)
     readonly property color glassFill: withAlpha(glassTint, glassOpacity)
     readonly property color glassBorder: reduceTransparency ? withAlpha(overlay, 0.9) : withAlpha(theme.glass.border, theme.glass.borderOpacity)
 
@@ -100,15 +101,15 @@ Singleton {
 
     // Legibility floor ("improved contrast"): below the theme's default the
     // glass thins out, but an outer surface (strength ≥ 1: panels, menus,
-    // windows) never gets so clear that its palette text drops under 3:1 —
+    // windows) never gets so clear that its text drops under 3:1 —
     // the text shadow carries it the rest of the way — over the worst
     // wallpaper among the screens (the darkest for dark text, the lightest
-    // for light text). Text keeps the palette's colors; only the fill stops
+    // for light text). Text keeps its color; only the fill stops
     // thinning out, so dark text never sits on clear glass over a dark photo.
     readonly property real legibleAlpha: {
         if (reduceTransparency || glass >= glassDefault)
             return 0;
-        const darkText = luminance(paletteText) < 0.3;
+        const darkText = luminance(text) < 0.3;
         let worst = null;
         for (const t of Object.values(WallpaperTone.tones)) {
             const m = t?.mean ?? null;
@@ -117,7 +118,7 @@ Singleton {
         }
         if (worst === null)
             return 0;
-        const ok = a => contrast(paletteText, mix(worst, glassTint, a)) >= 3;
+        const ok = a => contrast(text, mix(worst, glassTint, a)) >= 3;
         if (ok(glassOpacity))
             return 0;
         let lo = glassOpacity, hi = 0.97;
@@ -129,6 +130,77 @@ Singleton {
                 lo = mid;
         }
         return hi;
+    }
+
+    // ── The neutral material (docs/DESIGN-GOLDEN-GATE.md) ───────────────
+    // Menus (and any surface that wants the plain glass): neutral whatever
+    // the palette, the accent only in the selection. Colors and measures come
+    // rendered (cli/loft/render/look.py surfaces, MENU), so every toolkit
+    // draws the same; only the fill's alpha is computed here, live, from the
+    // Liquid Glass slider with look.py's formula. All of them already honour
+    // Reduce transparency, Increase contrast and blur being off.
+    readonly property var neutral: Object.assign({
+        "tint": dark ? "#101010" : "#ffffff",
+        "window": dark ? "#1f1f1f" : "#f3f3f3",
+        "raised": dark ? "#2b2b2b" : "#fbfbfb",
+        "text": dark ? "#ffffff" : "#1a1a1a",
+        "secondary": dark ? "#e8e8e8" : "#333333",
+        "disabled": dark ? "#8a8a8a" : "#8f8f8f",
+        "floor": 0.7,
+        "separator": dark ? "#ffffff21" : "#0000001c",
+        "hairline": dark ? "#ffffff26" : "#00000021",
+        "edgeTop": dark ? "#ffffff6b" : "#00000021",
+        "rim": dark ? "#0000002d" : "#00000008",
+        "specular": dark ? "#ffffff0d" : "#ffffffe6",
+        "sheen": dark ? "#ffffff0b" : "#ffffff4d",
+        "shadows": [],
+        "selection": theme.palette.accent,
+        "onSelection": "#ffffff"
+    }, theme.glass.neutral ?? {})
+    readonly property var menuShape: Object.assign({
+        "radius": 14,
+        "pad": 6,
+        "row_radius": 8,
+        "row_height": 28,
+        "row_inset": 11,
+        "separator_inset": 11,
+        "separator_height": 11
+    }, theme.shape.menu ?? {})
+    readonly property bool increaseContrast: theme.a11y?.increaseContrast === true
+
+    // Fill: never clearer than text and secondary text need for 4.5:1 over
+    // any wallpaper (`floor`), so don't lower it or add opacity on top.
+    readonly property bool menuBlur: blur
+    readonly property color menuFill: reduceTransparency ? Qt.color(neutral.raised) : withAlpha(neutral.tint, Math.max(neutral.floor + (0.97 - neutral.floor) * Math.pow(glass, neutral.curve ?? 2), blur ? 0 : 0.94, increaseContrast ? 0.94 : 0))
+    readonly property color menuHairline: css(neutral.hairline)
+    // The hairline along the top edge, fading into menuHairline round the corners.
+    readonly property color menuEdgeTop: css(neutral.edgeTop)
+    readonly property color menuRim: reduceTransparency ? "transparent" : css(neutral.rim)
+    readonly property color menuSpecular: reduceTransparency ? "transparent" : css(neutral.specular)
+    readonly property color menuSheen: reduceTransparency ? "transparent" : css(neutral.sheen)
+    // [{ color, blur, y }], the soft ambient one first; draw them all.
+    readonly property var menuShadows: neutral.shadows.map(s => ({
+                "color": css(s.color),
+                "blur": s.blur,
+                "y": s.y
+            }))
+    readonly property real menuRadius: menuShape.radius
+    readonly property real menuPadding: menuShape.pad
+    readonly property real menuRowRadius: menuShape.row_radius
+    readonly property real menuRowHeight: menuShape.row_height
+    readonly property real menuRowInset: menuShape.row_inset
+    readonly property real menuSeparatorHeight: menuShape.separator_height
+    readonly property real menuSeparatorInset: menuShape.separator_inset
+    readonly property color menuText: neutral.text
+    readonly property color menuSecondary: neutral.secondary
+    readonly property color menuDisabled: neutral.disabled
+    readonly property color menuSeparator: css(neutral.separator)
+    readonly property color menuSelection: neutral.selection
+    readonly property color menuOnSelection: neutral.onSelection
+
+    // "#rrggbbaa" (CSS order, as rendered) → color; Qt's own is #aarrggbb.
+    function css(c) {
+        return c.length === 9 ? withAlpha(c.slice(0, 7), parseInt(c.slice(7), 16) / 255) : Qt.color(c);
     }
 
     // Fill of a glass surface of the given strength (1 = as the theme says;
@@ -155,10 +227,10 @@ Singleton {
         const c = mix("#ffffff", glassTint, k);
         return withAlpha(c, a0 + (glassAlpha(strength) - a0) * k);
     }
-    // Reduce transparency: opaque theme colors. Windows (high strength) sit
-    // near bg, cards and tiles inside them (low strength) nearer surface.
+    // Reduce transparency: opaque neutrals. Windows (high strength) sit near
+    // the window grey, cards and tiles inside them (low strength) nearer raised.
     function flatFill(strength) {
-        return mix(bg, surface, clamp(1.15 - 0.45 * strength, 0.15, 0.9));
+        return mix(neutral.window, neutral.raised, clamp(1.15 - 0.45 * strength, 0.15, 0.9));
     }
 
     // ── Contrast-aware text ─────────────────────────────────────────────
@@ -174,11 +246,11 @@ Singleton {
         return mix(wall, Qt.rgba(fill.r, fill.g, fill.b, 1), fill.a);
     }
     function onGlassFor(strength, screen, clear) {
-        return readableOn(glassBackdrop(strength, screen, clear), paletteText);
+        return readableOn(glassBackdrop(strength, screen, clear), text);
     }
     function onGlassSubtextFor(strength, screen) {
         const c = onGlassFor(strength, screen);
-        return Qt.colorEqual(c, paletteText) ? paletteSubtext : withAlpha(c, 0.68);
+        return Qt.colorEqual(c, text) ? subtext : withAlpha(c, 0.68);
     }
     // For a window-strength surface on the first screen.
     readonly property color onGlass: onGlassFor(1.7, "")
@@ -260,7 +332,7 @@ Singleton {
     readonly property color islandText: islandLight ? Qt.color("#f5f5f7") : text
     readonly property color islandSubtext: islandLight ? Qt.color("#a1a1a6") : subtext
     // Content on a filled islandText control (an "on" button).
-    readonly property color islandBg: islandLight ? Qt.color("#1d1d1f") : bg
+    readonly property color islandBg: islandLight || dark ? Qt.color("#1d1d1f") : Qt.color("#ffffff")
 
     // ── Shape ───────────────────────────────────────────────────────────
     // Shell surfaces (legacy glass.radius), then Golden Gate's radii: one
@@ -387,6 +459,8 @@ Singleton {
                 // -1: the polarity's default (older rendered themes lack them).
                 property real edgeDarken: -1
                 property real specular: -1
+                // The neutral material (look.py surfaces).
+                property var neutral: ({})
             }
 
             property JsonObject shape: JsonObject {
@@ -394,6 +468,8 @@ Singleton {
                 property real windowRadius: -1
                 property real panelRadius: 18
                 property real controlRadius: 8
+                // Menu measures (look.py MENU).
+                property var menu: ({})
             }
 
             property JsonObject radii: JsonObject {
@@ -418,6 +494,7 @@ Singleton {
             // appearance status`): { level, blur, terminals, gtk (null =
             // following), reduced, effective: {…}, theme: {…} }.
             property var transparency: ({})
+            property var a11y: ({})
         }
     }
 }

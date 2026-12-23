@@ -28,7 +28,7 @@ A11Y = ("reduceMotion", "reduceTransparency", "increaseContrast")
 # accessibility switches they don't change the resolved facets: the units
 # apply them when they render (render/look.py), so the theme's own material
 # stays what the Theme pages show and what the dials scale from.
-DIALS = ("level", "blur", "terminals", "gtk")
+DIALS = ("level", "glass", "blur", "terminals", "gtk")
 
 
 def dials(raw) -> dict:

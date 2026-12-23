@@ -183,12 +183,12 @@ class Apply(Env):
 
         # The glass slider: shell, GTK + Qt sidebars, walker, not the terminals.
         r = self.apply("material", "set", "glass.opacity", "0.3")
-        self.assertEqual(r["changed"], ["gtk", "qt", "shell", "walker"])
+        self.assertEqual(r["changed"], ["gtk", "kdecoration", "qt", "shell", "walker"])
         self.assertEqual(r["hooks"], ["shell", "gtk", "qt"])
 
         # Blur off: terminals too (their opacity follows blur).
         r = self.apply("material", "set", "blur.enabled", "false")
-        self.assertEqual(r["changed"], ["ghostty", "gtk", "kitty", "qt", "shell"])
+        self.assertEqual(r["changed"], ["ghostty", "gtk", "kdecoration", "kitty", "qt", "shell", "walker"])
 
         # A wallpaper arrangement: wallpapers.json alone — no terminal signal.
         r = self.apply("wallpapers", "set", "arrangement.auto", "true")

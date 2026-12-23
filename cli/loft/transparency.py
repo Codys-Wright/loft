@@ -2,6 +2,7 @@
 
     loft appearance status [--json]
     loft appearance transparency [0..1 | theme]   0 Solid … 0.5 the theme's … 1 Clear
+    loft appearance glass [0..1 | theme]          the Liquid Glass slider: 0 clear … 1 dense
     loft appearance blur [0..1 | theme]           0 Clear (no blur) … 1 Frosted
     loft appearance terminals [0..1 | theme]      terminal background opacity (override)
     loft appearance gtk [0..1 | theme]            GTK glass sidebar alpha (override)
@@ -14,9 +15,9 @@ theme files); the theme's material facet is what they scale from
 the units whose output changed re-render, and only their hooks run
 (ghostty / kitty get their reload signal; the shell re-reads theme.json, and
 loft-kwin the window rules). The window opacity
-overrides of Settings → Spaces & Windows → Window Rules are loft-config's
-(`loft windows glass --focused F`) and still win over the master dial; the shell's own glass
-override is Settings → Appearance → Liquid Glass.
+overrides of Settings → Spaces & Windows → Window Rules are loft-config's (`loft windows glass
+--focused F`) and still win over the master dial. `glass` is Settings →
+Appearance → Liquid Glass; the shell keeps it in step (Transparency.qml).
 
 Writes are serialized with a lock, so a burst of calls (a dragged slider)
 lands in order and the last value wins.
@@ -33,7 +34,7 @@ from .facets import appearance as A
 from .facets import resolve as R
 from .render import look
 
-KEYS = {"transparency": "level", "level": "level", "blur": "blur", "terminals": "terminals", "gtk": "gtk"}
+KEYS = {"transparency": "level", "level": "level", "glass": "glass", "blur": "blur", "terminals": "terminals", "gtk": "gtk"}
 CLEAR_WORDS = ("theme", "default", "reset", "none", "null", "-")
 
 
@@ -103,6 +104,7 @@ def _print(ctx, args) -> None:
         return "" if s["stored"].get(k) is None else " (set)"
 
     print(f"transparency  {pct(e['level'])}{mark('level')}   (0 Solid · 50% the theme · 100% Clear)")
+    print(f"liquid glass  {pct(e['glass'])}{mark('glass')}   (0 clear · 100% dense: shell surfaces, native windows and menus; theme {pct(s['theme']['glass'])})")
     print(f"blur          {pct(e['blur']) if e['blurOn'] else 'off'}{mark('blur')}   (theme {pct(s['theme']['blur'])})")
     print(f"windows       focused {pct(s['windows']['opacity']['focused'])}, others {pct(s['windows']['opacity']['unfocused'])}   (Window Rules overrides win)")
     print(f"terminals     {pct(e['terminals'])}{mark('terminals')}   (theme {pct(s['theme']['terminals'])})")
@@ -146,10 +148,10 @@ def add_parser(top) -> None:
     p = top.add_parser(
         "appearance",
         help="the Transparency and Blur dials (Settings → Appearance)",
-        description="status · transparency [0..1|theme] (0 Solid, 0.5 the theme, 1 Clear) · blur [0..1|theme] (0 no blur, "
+        description="status · transparency [0..1|theme] (0 Solid, 0.5 the theme, 1 Clear) · glass [0..1|theme] (0 clear, 1 dense) · blur [0..1|theme] (0 no blur, "
         "1 frosted) · terminals [0..1|theme] · gtk [0..1|theme] · set KEY=VALUE… · reset. Values may be percentages (80%).",
     )
-    p.add_argument("what", choices=["status", "transparency", "level", "blur", "terminals", "gtk", "set", "reset"])
+    p.add_argument("what", choices=["status", "transparency", "level", "glass", "blur", "terminals", "gtk", "set", "reset"])
     p.add_argument("values", nargs="*")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=lambda ctx, args: _run(ctx, args))

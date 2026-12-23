@@ -1,0 +1,28 @@
+{
+  "$schema": "https://loft.dev/schema/facet-1.json",
+  "kind": "colors",
+  "id": "graphite",
+  "name": "Graphite",
+  "license": "MIT",
+  "data": {
+    "polarity": "dark",
+    "palette": {
+      "bg": "#1f1f1f",
+      "surface": "#2b2b2b",
+      "overlay": "#4a4a4a",
+      "text": "#f2f2f2",
+      "subtext": "#c6c6c6",
+      "accent": "#0a84ff",
+      "accent2": "#bf5af2",
+      "urgent": "#ff453a",
+      "ok": "#30d158",
+      "warn": "#ffd60a"
+    },
+    "ansi": null,
+    "gradient": [
+      "#101010",
+      "#2c2c2e",
+      "#54545a"
+    ]
+  }
+}

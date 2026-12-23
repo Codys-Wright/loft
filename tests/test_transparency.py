@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import re
 import os
 import shutil
 import tempfile
@@ -53,8 +54,8 @@ class Curves(unittest.TestCase):
         self.assertEqual(look.windows(MATERIAL, clear)["opacity"], {"focused": 0.55, "unfocused": 0.4})
         self.assertEqual(look.terminal_opacity(MATERIAL, clear), 0.3)
         self.assertEqual(look.terminal_opacity(MATERIAL, {"level": 1.0, "terminals": 0.6}), 0.6)
-        self.assertEqual(look.gtk_glass_alpha(MATERIAL, True, clear), 0.3)
-        self.assertEqual(look.gtk_glass_alpha(MATERIAL, True, {"level": 0.0}), 1.0)
+        self.assertEqual(look.gtk_glass_alpha(MATERIAL, True, clear), 0.63)  # the legible floor
+        self.assertEqual(look.gtk_glass_alpha(MATERIAL, True, {"level": 0.0}), 0.97)
         self.assertEqual(look.windows(MATERIAL)["opacity"], {"focused": 0.9, "unfocused": 0.8})
 
     def test_blur(self):
@@ -123,6 +124,38 @@ class Cli(unittest.TestCase):
         self.assertEqual(len(self.ran), 1)
         self.assertNotIn("wallpapers", self.ran[0])
         self.assertTrue({"shell", "ghostty", "kitty", "gtk"} <= set(self.ran[0]))
+
+    def test_glass_reaches_native_apps(self):
+        rc, _, err = loft("appearance", "glass", "0")
+        self.assertEqual(rc, 0, err)
+        clear = self.current("kdecoration.ini"), self.current("kvantum.svg"), self.current("gtk.css")
+        rc, _, err = loft("appearance", "glass", "100%")
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(json.loads((self.tmp / "state" / "appearance.json").read_text())["transparency"], {"glass": 1.0})
+        self.assertEqual(json.loads(self.current("theme.json"))["transparency"]["glass"], 1.0)
+        for old, name in zip(clear, ("kdecoration.ini", "kvantum.svg", "gtk.css")):
+            self.assertNotEqual(old, self.current(name), name)
+        loft("appearance", "glass", "theme")
+        self.assertNotIn("glass", json.loads((self.tmp / "state" / "appearance.json").read_text()).get("transparency", {}))
+
+    def test_spotlight_gets_the_menus_glass(self):
+        def defines():
+            return dict(re.findall(r"@define-color loft_menu_(\w+) ([^;]+);", self.current("walker.css")))
+
+        loft("appearance", "glass", "0")
+        clear = defines()
+        self.assertEqual(set(clear), {"fill", "text", "secondary", "selection", "on_selection", "separator", "hairline", "edge_top", "sheen", "field"})
+        loft("appearance", "glass", "0.8")
+        self.assertNotEqual(defines()["fill"], clear["fill"])
+        loft("theme", "accessibility", "--reduce-transparency", "on")
+        self.assertRegex(defines()["fill"], r"^#[0-9a-f]{6}$")
+
+    def test_files_is_opaque_as_nothing_blurs_it(self):
+        def window():
+            css = self.current("gtk.css")
+            return re.search(r"window\.nautilus-file-chooser\.background:backdrop \{\s*background-color: ([^;]+);", css).group(1)
+
+        self.assertRegex(window(), r"^#[0-9a-f]{6}$")
 
     def test_blur_clear_keeps_windows_translucent(self):
         rc, _, err = loft("appearance", "blur", "0")

@@ -22,6 +22,7 @@ from pathlib import Path
 from loft import color, hooks
 from loft.cli import main
 from loft.pack import Pack, PackError, derive_ansi
+from loft.render import look
 
 ROOT = Path(__file__).resolve().parent.parent
 THEMES = ROOT / "themes"
@@ -109,7 +110,7 @@ class Render(unittest.TestCase):
         rc, _, err = loft("theme", "render", str(FIXTURE), str(self.tmp / "legacy"))
         self.assertEqual(rc, 0, err)
         theme = json.loads((self.tmp / "legacy" / "theme.json").read_text())
-        self.assertEqual(theme["shape"], {"windowRadius": 0, "panelRadius": 18, "controlRadius": 8, "focus": "both"})
+        self.assertEqual(theme["shape"], {"windowRadius": 0, "panelRadius": 18, "controlRadius": 8, "focus": "both", "menu": look.MENU})
         self.assertEqual(theme["radii"], {"window": 0})
         self.assertEqual(theme["bar"], {"adaptiveText": True, "background": False})
         self.assertEqual(theme["glass"]["edgeDarken"], 0.18)  # light polarity

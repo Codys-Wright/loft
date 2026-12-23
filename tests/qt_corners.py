@@ -9,6 +9,8 @@ it isn't one of the unittest files).
            for (Kvantum scales that box onto the widget)
   pixels   buttons in every state, combo boxes, fields and group boxes: along
            each edge, between the corners, every pixel is the same
+  menu     the same edges, round corners, no gap between the corner parts
+           and the panel
 """
 
 from __future__ import annotations
@@ -29,7 +31,7 @@ os.environ["XDG_CONFIG_HOME"] = str(home)
 
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtSvg import QSvgRenderer  # noqa: E402
-from PySide6.QtWidgets import QApplication, QComboBox, QGroupBox, QLineEdit, QPushButton, QWidget  # noqa: E402
+from PySide6.QtWidgets import QApplication, QComboBox, QGroupBox, QLineEdit, QMenu, QPushButton, QWidget  # noqa: E402
 
 app = QApplication(sys.argv[:1])
 if "Kvantum" not in app.style().metaObject().className():
@@ -90,7 +92,8 @@ app.processEvents()
 
 shot = window.grab().toImage()
 dpr = shot.devicePixelRatio()
-FRAME = 8  # the largest control radius (render/qt.py _ctl)
+FRAME = 10  # past every corner of a field (render/qt.py FIELD)
+PILL = 20  # and of a button: a capsule as tall as these
 
 
 def line(points) -> int:
@@ -104,23 +107,55 @@ for name, w in widgets.items():
     if name == "group box":  # its frame starts under the title's row
         g.setTop(g.bottom() - 30)
     x0, y0, x1, y1 = (round(v * dpr) for v in (g.left(), g.top(), g.left() + g.width(), g.top() + g.height()))
-    f = round(FRAME * dpr) + 1
+    # Past the corner; a capsule has no straight side, so no left / right edge.
+    capsule = name.startswith("button") or name == "combo box"
+    f = round((PILL if capsule else FRAME) * dpr) + 1
     mid = (x0 + x1) // 2 if name == "combo box" else x1 - f  # its arrow is on the right
-    rows = {"bottom edge": range(y1 - f + 2, y1)}
+    depth_px = round(7 * dpr)
+    rows = {"bottom edge": range(y1 - depth_px, y1)}
     if name != "group box":
-        rows["top edge"] = range(y0, y0 + f - 2)
+        rows["top edge"] = range(y0, y0 + depth_px)
     for edge, ys in rows.items():
         worst = max(line([(x, y) for x in range(x0 + f, mid)]) for y in ys)
         if worst > 3:
             fails.append(f"{name}: {edge} is broken (differs by {worst})")
-    for edge, xs in {"left edge": range(x0, x0 + f - 2), "right edge": range(x1 - f + 2, x1)}.items():
+    if capsule:
+        continue
+    for edge, xs in {"left edge": range(x0, x0 + depth_px), "right edge": range(x1 - depth_px, x1)}.items():
         worst = max(line([(x, y) for y in range(y0 + f, y1 - f)]) for x in xs)
-        if worst > 3 and not (name == "combo box" and edge == "right edge"):
+        if worst > 3:
             fails.append(f"{name}: {edge} is broken (differs by {worst})")
 
+menu = QMenu(window)
+for text in ("New Window", "Open", "Duplicate"):
+    menu.addAction(text)
+menu.popup(window.mapToGlobal(window.rect().topLeft()))
+app.processEvents()
+# Offscreen there is no compositing: Kvantum draws the round panel (menu-normal)
+# on an opaque window, without the shadow parts (those: `bounds`, test_qt.py).
+widgets_shot, shot = shot, menu.grab().toImage()
+W, H = shot.width(), shot.height()
+f = round(16 * dpr)  # past the corner part (render/qt.py MENU_SIDE, MENU_RADIUS)
+depth = range(round(7 * dpr))
+for edge, lines in {
+    "top edge": [[(x, y) for x in range(f, W - f)] for y in depth],
+    "bottom edge": [[(x, H - 1 - y) for x in range(f, W - f)] for y in depth],
+    "left edge": [[(x, y) for y in range(f, H - f)] for x in depth],
+    "right edge": [[(W - 1 - x, y) for y in range(f, H - f)] for x in depth],
+}.items():
+    worst = max(line(pts) for pts in lines)
+    if worst > 3:
+        fails.append(f"menu: {edge} is broken (differs by {worst})")
+panel = (W // 2, round(5 * dpr))
+if line([(0, 0), (W // 2, 0)]) < 8 and line([(0, 0), panel]) < 8:
+    fails.append("menu: the corners are square")
+k = round(6 * dpr)
+if line([(k, k), panel]) > 12:
+    fails.append("menu: a gap inside the corner")
+
 if out := os.environ.get("CORNERS_OUT"):
-    shot.save(out)
-print(f"{theme.name} at {dpr:g}: {n} elements, {len(widgets)} widgets, {len(fails)} problems")
+    widgets_shot.save(out)
+print(f"{theme.name} at {dpr:g}: {n} elements, {len(widgets)} widgets and a menu, {len(fails)} problems")
 for f in fails:
     print("  " + f)
 sys.exit(1 if fails else 0)

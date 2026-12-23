@@ -80,7 +80,7 @@ def document(i: dict) -> dict:
     radii = {"windowRadius": shape["radius"]["window"], "panelRadius": shape["radius"]["panel"], "controlRadius": shape["radius"]["control"]}
     ty = i["typography"]
     tr = i.get("transparency") or {}
-    gl = look.glass(material, shape, tr)
+    gl = look.glass(colors, material, shape, tr, i["a11y"])
     # The Blur dial at Clear: the shell stops asking for blur, too.
     gl["blur"] = gl["blur"] and look.blur(material, tr)["on"]
     return {
@@ -92,7 +92,7 @@ def document(i: dict) -> dict:
         "glass": gl,
         "wallpaper": {"gradient": look.gradient(colors), "image": _asset_name(wp) or (wp["path"] if wp else "")},
         "fonts": look.fonts(ty),
-        "shape": {**radii, "focus": shape["focus"]},
+        "shape": {**radii, "focus": shape["focus"], "menu": dict(look.MENU)},
         "bar": {"adaptiveText": bool(material["menuBar"]["adaptiveText"]), "background": bool(material["menuBar"]["background"])},
         "radii": {"window": radii["windowRadius"]},
         # grouped by kind (§6.4)

@@ -24,7 +24,7 @@
 #   kvantum-corners  the golden Kvantum themes drawn by Qt and Kvantum offscreen
 #                   (tests/qt_corners.py) at scale 1, 1.25, 1.5 and 2: every SVG part's
 #                   box is its frame size, and no gaps beside the corners of buttons (all
-#                   states), combo boxes, fields and group boxes
+#                   states), combo boxes, fields, group boxes and menus
 #   ghostty-config  each rendered ghostty.conf passes `ghostty +validate-config`
 #   loft-config     the crate builds and its tests pass (shortcuts, window rules, an older
 #                   install's niri.json carried over; spaces: roles over the wallsets
@@ -102,6 +102,9 @@
           ../shortcuts
           # tests/test_kwinkeys.py: the launcher's modes.
           ../launcher/loft-launcher.sh
+          # tests/test_glass.py: the shell's glass curve against the renderer's;
+          # tests/test_mcp.py: its IPC handlers.
+          ../src
           # tests/test_mcp.py: the window rule fields.
           ../crates/loft-config/src/window_rules.rs
         ];
