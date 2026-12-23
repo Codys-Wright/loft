@@ -27,18 +27,24 @@ function worst(tint, alpha, dark) {
 }
 
 // White to lay on dark glass so it reads as graphite, not black: 90% of what
-// the text leaves. None on light glass.
-function lift(tint, alpha, text, dark) {
+// the text leaves. None on light glass. `veil` is what the cards on the
+// surface add on top (0: no cards).
+function lift(tint, alpha, text, dark, veil) {
     if (!dark)
         return 0;
     const w = worst(tint, alpha, dark);
-    return Math.max(0, Math.min(0.08, 0.9 * (limit(text, dark) - w) / (1 - w)));
+    return Math.max(0, Math.min(0.08, 0.9 * (limitUnder(text, dark, veil) - w) / (1 - w)));
 }
 
-// The least dense fill whose text still reads on a card (a veil of `veil`,
-// white on dark glass and black on light).
-function floorUnderCards(tint, text, dark, veil) {
+// The limit for the glass itself when its text sits on a card (a veil of
+// `veil`, white on dark glass and black on light).
+function limitUnder(text, dark, veil) {
     const l = limit(text, dark);
-    const under = dark ? (l - veil) / (1 - veil) : l / (1 - veil);
+    return dark ? (l - veil) / (1 - veil) : l / (1 - veil);
+}
+
+// The least dense fill whose text still reads on a card.
+function floorUnderCards(tint, text, dark, veil) {
+    const under = limitUnder(text, dark, veil);
     return Math.max(0, Math.min(1, dark ? (1 - under) / (1 - tint) : under / tint));
 }

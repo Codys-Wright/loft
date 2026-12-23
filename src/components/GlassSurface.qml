@@ -101,6 +101,7 @@ Rectangle {
         sourceComponent: GlassMaterial {
             radius: root.radius
             fill: root.fill
+            veil: root.cards ? root.cardVeil : 0
             shadow: root.shadow
             outline: root.showBorder
             flush: !root.showEdge

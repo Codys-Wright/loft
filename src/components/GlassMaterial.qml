@@ -15,6 +15,8 @@ ShaderEffect {
     property bool outline: true
     // Square against the compositor's own frame: a plain fill that continues it.
     property bool flush: false
+    // What the cards on this surface lay over it; the lift leaves them that.
+    property real veil: 0
 
     // An opaque surface (a popup over its own window) is no lens either.
     readonly property bool optical: !flush && fill.a < 0.99 && Theme.menuBlur && !Theme.increaseContrast && !Theme.reduceTransparency
@@ -37,7 +39,7 @@ ShaderEffect {
     // Theme.menuFill; fully tinted glass has no lens left.
     readonly property real band: Math.min(12, (Math.min(width, height) / 2 - margin) * 0.7)
     readonly property real edgeFill: Theme.dark ? 0.4 : 0.6
-    readonly property vector4d optics: Qt.vector4d(band, optical ? edgeFill + (0.95 - edgeFill) * Theme.glass * Theme.glass : 1, optical ? Glass.lift(fill.g, fill.a, Theme.menuSecondary.g, Theme.dark) : 0, optical ? (Theme.dark ? 0.2 : 0.5) * (1 - 0.7 * Theme.glass) : 0)
+    readonly property vector4d optics: Qt.vector4d(band, optical ? edgeFill + (0.95 - edgeFill) * Theme.glass * Theme.glass : 1, optical ? Glass.lift(fill.g, fill.a, Theme.menuSecondary.g, Theme.dark, veil) : 0, optical ? (Theme.dark ? 0.2 : 0.5) * (1 - 0.7 * Theme.glass) : 0)
 
     blending: true
     fragmentShader: Qt.resolvedUrl("shaders/glass.frag.qsb")
