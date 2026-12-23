@@ -39,6 +39,8 @@
 //! - Self-healing (src/heal.rs, docs/KWIN.md §4.18): the bridge script and
 //!   Loft's shortcuts script (`loft-keys`) are loaded again when KWin loses
 //!   them (a KWin restart, an unload, a script that never started).
+//! - One at a time (src/owner.rs): a second loft-kwin is refused while the
+//!   running one answers, and only the owner of the name unloads on exit.
 //! - stdout `{"Shortcut": {"name": "loft-…", "state": "pressed"|"repeated"|
 //!   "released"}}`: Loft's global shortcuts held and let go (src/keys.rs).
 //! - Where windows open (src/placement.rs, docs/KWIN.md §4.17): Loft's
@@ -65,6 +67,7 @@ mod keys;
 mod launcher;
 mod motion;
 mod manage;
+mod owner;
 mod placement;
 mod record;
 mod shot;
@@ -72,6 +75,7 @@ mod spinup;
 mod state;
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -466,13 +470,34 @@ fn write_instant(dir: &std::path::Path) -> std::io::Result<()> {
     Ok(())
 }
 
-async fn instant_on(conn: &Connection) {
-    let Some(dir) = instant_dir() else { return };
-    if let Err(e) = write_instant(&dir) {
-        eprintln!("loft-kwin: can't install {INSTANT} in {}: {e}", dir.display());
+/// The effect being loaded, for the healer.
+#[derive(Default)]
+struct InstantState {
+    busy: AtomicBool,
+    /// KWin wouldn't load it: don't ask again until KWin or the bridge restarts.
+    gave_up: AtomicBool,
+}
+
+/// Load the effect in the background, unless that's going on already.
+fn spawn_instant(conn: &Connection, state: &Arc<InstantState>) {
+    if state.busy.swap(true, Ordering::SeqCst) {
         return;
     }
-    let Ok(fx) = kwin_proxy(conn, "/Effects", "org.kde.kwin.Effects").await else { return };
+    let (conn, state) = (conn.clone(), state.clone());
+    tokio::spawn(async move {
+        let loaded = instant_on(&conn).await;
+        state.gave_up.store(!loaded, Ordering::SeqCst);
+        state.busy.store(false, Ordering::SeqCst);
+    });
+}
+
+async fn instant_on(conn: &Connection) -> bool {
+    let Some(dir) = instant_dir() else { return false };
+    if let Err(e) = write_instant(&dir) {
+        eprintln!("loft-kwin: can't install {INSTANT} in {}: {e}", dir.display());
+        return false;
+    }
+    let Ok(fx) = kwin_proxy(conn, "/Effects", "org.kde.kwin.Effects").await else { return false };
     // Loaded again, so a changed main.js (a new Loft) takes.
     let _: zbus::Result<()> = fx.call("unloadEffect", &(INSTANT,)).await;
     // KWin finds effect packages through KPackage, which caches its listing
@@ -482,15 +507,16 @@ async fn instant_on(conn: &Connection) {
     // can also still count as loaded for a moment. So: try for 30 s.
     for attempt in 0..60 {
         match fx.call::<_, _, bool>("loadEffect", &(INSTANT,)).await {
-            Ok(true) => return,
+            Ok(true) => return true,
             Ok(false) if attempt < 59 => tokio::time::sleep(Duration::from_millis(500)).await,
             Ok(false) => eprintln!("loft-kwin: KWin didn't load {INSTANT} (from {})", dir.display()),
             Err(e) => {
                 eprintln!("loft-kwin: loading {INSTANT}: {e}");
-                return;
+                return false;
             }
         }
     }
+    false
 }
 
 async fn instant_off(conn: &Connection) {
@@ -924,66 +950,74 @@ async fn watch_layouts(conn: Connection) {
     }
 }
 
+fn print_help() {
+    println!(
+        "loft-kwin — Loft's KWin backend daemon (no arguments: run it; one at a time)\n\n\
+         Loads the loft-bridge KWin script and relays: stdout {{\"State\"}} /\n\
+         {{\"KeyboardLayouts\"}} / {{\"Error\"}} lines, stdin one command per line\n\
+         ({{\"cmd\":\"focusWindow\",\"window\":\"{{uuid}}\"}}, …). docs/KWIN.md.\n\n\
+         loft-kwin send JSON                             one command to the running daemon (no window: the active one)\n\
+         loft-kwin state                                 the running daemon's state, as JSON\n\
+         loft-kwin expect JSON                           place the next windows of a started pid (loft open)\n\
+         loft-kwin shot screen|window|area|workspace …   a screenshot (ScreenShot2)\n\
+         loft-kwin thumbs DIR MAX_PX UUID…               window stills for the dock and switcher\n\
+         loft-kwin record screen|area|window …           a screen recording (zkde_screencast)\n\
+         loft-kwin displays [set JSON]                   outputs through KScreen\n\
+         loft-kwin input [set JSON]                      keyboard layouts (kxkbrc), mouse and trackpad (KWin's InputDevice)\n\
+         loft-kwin motion [set JSON]                     animation speed (kdeglobals) and KWin's effects\n\
+         loft-kwin spaces list                           the Activities (= Spaces), in Loft's order\n\
+         loft-kwin spaces prune [--dry-run]              undo what older Loft builds did to Activities"
+    );
+}
+
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.first().is_some_and(|a| a == "shot") {
-        return shot::run(&shot::parse(&args[1..])?).await;
-    }
-    if args.first().is_some_and(|a| a == "send" || a == "state" || a == "expect") {
-        return client(&args).await;
-    }
-    if args.first().is_some_and(|a| a == "thumbs") {
-        return shot::thumbs(&shot::parse_thumbs(&args[1..])?).await;
-    }
-    if args.first().is_some_and(|a| a == "record") {
-        return record::run(&record::parse(&args[1..])?).await;
-    }
-    if args.first().is_some_and(|a| a == "displays") {
-        return displays::run(&args[1..]);
-    }
-    if args.first().is_some_and(|a| a == "input") {
-        return input::cli(&args[1..]).await;
-    }
-    if args.first().is_some_and(|a| a == "motion") {
-        return motion::cli(&args[1..]).await;
-    }
-    if args.first().is_some_and(|a| a == "spaces") {
-        if let Some(cmd) = manage::parse_cli(&args[1..]) {
-            return edit_cli(cmd.map_err(anyhow::Error::msg)?).await;
+    // Only no arguments at all is the daemon: anything unknown is an error.
+    let Some((verb, rest)) = args.split_first() else { return daemon().await };
+    match verb.as_str() {
+        "shot" => shot::run(&shot::parse(rest)?).await,
+        "send" | "state" | "expect" => client(&args).await,
+        "thumbs" => shot::thumbs(&shot::parse_thumbs(rest)?).await,
+        "record" => record::run(&record::parse(rest)?).await,
+        "displays" | "input" | "motion" => {
+            list_or_set(verb, rest)?;
+            match verb.as_str() {
+                "displays" => displays::run(rest),
+                "input" => input::cli(rest).await,
+                _ => motion::cli(rest).await,
+            }
         }
-        return activities::cli(&args[1..]).await;
+        "spaces" => match manage::parse_cli(rest) {
+            Some(cmd) => edit_cli(cmd.map_err(anyhow::Error::msg)?).await,
+            None => activities::cli(rest).await,
+        },
+        "--help" | "-h" => {
+            print_help();
+            Ok(())
+        }
+        other => anyhow::bail!("unknown command {other:?} (loft-kwin --help lists them; the Activities: loft-kwin spaces list)"),
     }
-    if args.first().is_some_and(|a| a == "--help" || a == "-h") {
-        println!(
-            "loft-kwin — Loft's KWin backend daemon\n\n\
-             Loads the loft-bridge KWin script and relays: stdout {{\"State\"}} /\n\
-             {{\"KeyboardLayouts\"}} / {{\"Error\"}} lines, stdin one command per line\n\
-             ({{\"cmd\":\"focusWindow\",\"window\":\"{{uuid}}\"}}, …). docs/KWIN.md.\n\n\
-             loft-kwin send JSON                             one command to the running daemon (no window: the active one)\n\
-             loft-kwin state                                 the running daemon's state, as JSON\n\
-             loft-kwin expect JSON                           place the next windows of a started pid (loft open)\n\
-             loft-kwin shot screen|window|area|workspace …   a screenshot (ScreenShot2)\n\
-             loft-kwin thumbs DIR MAX_PX UUID…               window stills for the dock and switcher\n\
-             loft-kwin record screen|area|window …           a screen recording (zkde_screencast)\n\
-             loft-kwin displays [set JSON]                   outputs through KScreen\n\
-             loft-kwin input [set JSON]                      keyboard layouts (kxkbrc), mouse and trackpad (KWin's InputDevice)\n\
-             loft-kwin motion [set JSON]                     animation speed (kdeglobals) and KWin's effects\n\
-             loft-kwin spaces list                           the Activities (= Spaces), in Loft's order\n\
-             loft-kwin spaces prune [--dry-run]              undo what older Loft builds did to Activities"
-        );
-        return Ok(());
-    }
+}
 
+/// `displays`, `input`, `motion`: `[list]` or `set JSON`, nothing more.
+fn list_or_set(verb: &str, args: &[String]) -> Result<()> {
+    match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        [] | ["list"] | ["set", _] => Ok(()),
+        _ => anyhow::bail!("usage: loft-kwin {verb} [list | set JSON]"),
+    }
+}
+
+/// The bridge: runs until stdin closes or it is told to stop.
+async fn daemon() -> Result<()> {
     let (snapshots_tx, mut snapshots) = mpsc::unbounded_channel::<String>();
     let (commands_tx, mut commands) = mpsc::unbounded_channel::<Incoming>();
     let state = Arc::new(Mutex::new(String::new()));
     let queue = Arc::new(Queue::default());
     let live = Arc::new(heal::Liveness::default());
-    let stopping = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let stopping = Arc::new(AtomicBool::new(false));
 
     let conn = match zbus::connection::Builder::session()?
-        .name(BUS_NAME)?
         .serve_at(
             "/Bridge",
             Bridge {
@@ -1000,16 +1034,24 @@ async fn main() -> Result<()> {
     {
         Ok(c) => c,
         Err(e) => {
-            emit(&json!({ "Error": format!("can't own {BUS_NAME}: {e}") }));
+            emit(&json!({ "Error": format!("the session bus: {e}") }));
             return Err(e.into());
         }
     };
 
     // Spotlight for Loft's shortcuts (src/launcher.rs): its own name, so the
     // keys script can tell the method is here.
-    let served = conn.object_server().at(launcher::PATH, launcher::Launcher { conn: conn.clone() }).await;
-    if let Err(e) = served.and(conn.request_name(launcher::BUS_NAME).await.map(drop)) {
+    if let Err(e) = conn.object_server().at(launcher::PATH, launcher::Launcher { conn: conn.clone() }).await {
         eprintln!("loft-kwin: can't serve {}: {e}", launcher::BUS_NAME);
+    }
+    // Everything is served: ask for the names, before touching KWin.
+    let names = owner::Names::new(conn.clone());
+    if let Err(e) = names.acquire().await {
+        emit(&json!({ "Error": format!("{e:#}") }));
+        return Err(e);
+    }
+    if let Err(e) = names.take_launcher().await {
+        eprintln!("loft-kwin: can't serve {}: {e:#}", launcher::BUS_NAME);
     }
 
     if let Err(e) = load_script(&conn).await {
@@ -1017,10 +1059,8 @@ async fn main() -> Result<()> {
         return Err(e);
     }
     effects_off(&conn).await;
-    {
-        let conn = conn.clone();
-        tokio::spawn(async move { instant_on(&conn).await });
-    }
+    let instant = Arc::new(InstantState::default());
+    spawn_instant(&conn, &instant);
 
     tokio::spawn(watch_layouts(conn.clone()));
     tokio::spawn(keys::watch(conn.clone(), emit));
@@ -1028,7 +1068,7 @@ async fn main() -> Result<()> {
     // keeps the names for the window rules.
     let (reports_tx, mut reports) = mpsc::unbounded_channel::<Value>();
     tokio::spawn(activities::watch(conn.clone(), move |r: &Value| drop(reports_tx.send(r.clone()))));
-    tokio::spawn(heal::watch(conn.clone(), live, stopping.clone()));
+    tokio::spawn(heal::watch(conn.clone(), names.clone(), instant, live, stopping.clone()));
     {
         let tx = commands_tx.clone();
         tokio::spawn(idle::watch(conn.clone(), move || drop(tx.send((json!({ "cmd": "keepAwakeRefresh" }), None)))));
@@ -1101,10 +1141,14 @@ async fn main() -> Result<()> {
     }
 
     // Before unloading: the healer must not put the bridge back.
-    stopping.store(true, std::sync::atomic::Ordering::SeqCst);
-    unload_script(&conn).await;
-    effects_restore(&conn).await;
-    instant_off(&conn).await;
+    stopping.store(true, Ordering::SeqCst);
+    // Still the owner until we exit, so a loft-kwin waiting for the name loads
+    // its own after this. Without the name they are someone else's.
+    if names.ours().await {
+        unload_script(&conn).await;
+        effects_restore(&conn).await;
+        instant_off(&conn).await;
+    }
     // Exit now: tokio's stdin reader is a blocking thread that the runtime
     // would wait for on shutdown, so after SIGTERM the process would linger
     // without its bus name and the shell (which restarts loft-kwin when it
