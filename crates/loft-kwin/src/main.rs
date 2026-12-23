@@ -712,7 +712,7 @@ struct Places {
 }
 
 impl Places {
-    /// Ask loft-niri for the rules and send them to the script.
+    /// Ask loft-config for the rules and send them to the script.
     async fn reload(&mut self, queue: &Queue, state: &Value) {
         match placement::fetch_rules(&placement::displays_arg(state)).await {
             Ok(v) => {

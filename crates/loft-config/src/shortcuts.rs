@@ -1,15 +1,8 @@
-//! Settings → Keyboard Shortcuts: user changes to keybinds.
+//! Settings → Keyboard Shortcuts: the user's changes to Loft's shortcuts.
 //!
-//! niri merges `binds` across includes and a later bind of the same key
-//! replaces an earlier one (a duplicate *within* one `binds` block is an
-//! error; checked against niri 26.04 with `niri validate`). The overrides
-//! fragment is included last, so a bind written there wins over Loft's own
-//! (base.kdl, shell-binds) and over the user's niri config alike. niri has no
-//! way to *remove* a bind set in an earlier file, so a disabled shortcut is
-//! rebound to a no-op (`spawn "true"`): the key does nothing (it doesn't reach
-//! apps either).
-//!
-//! Stored in niri.json under `binds`, keyed by the normalized combo:
+//! Stored in desktop.json under `binds`, keyed by the normalized combo, and
+//! turned into KWin's global shortcuts by `loft keys kwin render`
+//! (cli/loft/kwinkeys.py `apply_overrides`):
 //!
 //! ```json
 //! "binds": {
@@ -21,11 +14,11 @@
 //! }
 //! ```
 //!
-//! - `disabled`: the key is swallowed. With `moved_to`, the bind moved there
+//! - `disabled`: Loft leaves the key alone. With `moved_to`, the bind moved there
 //!   (the record at `moved_to` carries `moved_from` back).
 //! - an action record without `moved_from` is a custom shortcut (or one that
 //!   took a default's key; that default shows as replaced).
-//! - `off`: a custom shortcut switched off (not rendered).
+//! - `off`: a custom shortcut switched off.
 //!
 //! Extra fields are kept as they are (the shell stores `loft`: the Quick
 //! Panel action id a custom shortcut runs).
@@ -37,7 +30,6 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use crate::binds::{Bind, normalize};
-use crate::kdl_out::{Node, Val};
 use crate::state::Overrides;
 
 /// `Mod+Shift+T` from any spelling (`shift+mod+t`); errors on an unknown
@@ -132,79 +124,17 @@ fn drop_targets(recs: &mut Records, key: &str) {
     });
 }
 
-fn json_val(v: &Value) -> Val {
-    match v {
-        Value::String(s) => Val::Str(s.clone()),
-        Value::Bool(b) => Val::Bool(*b),
-        Value::Number(n) => match n.as_i64() {
-            Some(i) => Val::Int(i),
-            None => Val::Float(n.as_f64().unwrap_or(0.0)),
-        },
-        Value::Null => Val::Null,
-        other => Val::Str(other.to_string()),
-    }
-}
-
-/// The fragment's `binds { … }` section (None when nothing is overridden).
-pub fn render(ov: &Overrides) -> Option<Node> {
-    let mut section = Node::new("binds");
-    for (combo, r) in records(ov).into_values() {
-        if flag(&r, "disabled") {
-            section.children.push(
-                Node::new(combo)
-                    .prop("hotkey-overlay-title", Val::Null)
-                    .child(Node::new("spawn").arg(Val::Str("true".into()))),
-            );
-            continue;
-        }
-        if flag(&r, "off") || !is_action(&r) {
-            continue;
-        }
-        let mut n = Node::new(combo);
-        if let Some(props) = r.get("props").and_then(Value::as_object) {
-            for (k, v) in props {
-                if k != "hotkey-overlay-title" {
-                    n.props.push((k.clone(), json_val(v)));
-                }
-            }
-        }
-        match r.get("title") {
-            Some(Value::String(t)) => n
-                .props
-                .push(("hotkey-overlay-title".into(), Val::Str(t.clone()))),
-            Some(Value::Null) => n.props.push(("hotkey-overlay-title".into(), Val::Null)),
-            _ => {}
-        }
-        let mut a = Node::new(str_field(&r, "action").unwrap());
-        for v in r
-            .get("args")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-        {
-            a.args.push(json_val(v));
-        }
-        if let Some(ap) = r.get("action_props").and_then(Value::as_object) {
-            for (k, v) in ap {
-                a.props.push((k.clone(), json_val(v)));
-            }
-        }
-        section.children.push(n.child(a));
-    }
-    (!section.children.is_empty()).then_some(section)
-}
-
 // ── Rows for the Settings page ──────────────────────────────────────────
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Shortcut {
-    /// `d:<default combo>` for a bind from the config, `c:<combo>` for a custom one.
+    /// `d:<default combo>` for a default, `c:<combo>` for a custom one.
     pub id: String,
     /// The key it's on now (None: disabled).
     pub combo: Option<String>,
     pub modifiers: Vec<String>,
     pub trigger: String,
-    /// The config's key (None for custom shortcuts).
+    /// The default key (None for custom shortcuts).
     pub default_combo: Option<String>,
     /// hotkey-overlay-title, or a readable name made from the action.
     pub label: String,
@@ -219,8 +149,7 @@ pub struct Shortcut {
     /// Loft, Windows, Workspaces, Displays, Screenshots, Media & Hardware,
     /// System, Apps, Custom, Other.
     pub category: String,
-    /// loft (base.kdl / shell-binds), config (the user's niri config),
-    /// theme, custom.
+    /// loft (a default), custom.
     pub origin: String,
     pub file: Option<String>,
     pub line: Option<usize>,
@@ -228,30 +157,12 @@ pub struct Shortcut {
     pub state: String,
     /// The row now on this default's key (state `replaced`).
     pub replaced_by: Option<String>,
-    /// Earlier definitions of the same key in the config (file:line).
+    /// Earlier definitions of the same key in the file (file:line).
     pub also_defined: Vec<String>,
     /// The record to recreate this shortcut elsewhere.
     pub record: Map<String, Value>,
     /// The Quick Panel action a custom shortcut runs (shell-owned field).
     pub loft: Option<String>,
-}
-
-/// Where a config file comes from, by its path.
-pub fn origin_of(file: &str) -> &'static str {
-    let p = std::path::Path::new(file);
-    let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    let parent = p
-        .parent()
-        .and_then(|d| d.file_name())
-        .and_then(|n| n.to_str())
-        .unwrap_or("");
-    if name.contains("shell-binds") || (name == "base.kdl" && parent.ends_with("niri")) {
-        "loft"
-    } else if name == "niri.kdl" && parent == "current" {
-        "theme"
-    } else {
-        "config"
-    }
 }
 
 fn arg_strs(args: &[Value]) -> Vec<String> {
@@ -451,8 +362,8 @@ fn action_text_of(r: &Map<String, Value>) -> String {
     s
 }
 
-/// The effective binds of the config (without our fragment): lowercase
-/// combo → the winning definition, plus the earlier ones it shadows.
+/// The effective defaults: the winning definition of each key, and
+/// lowercase combo → the earlier ones it shadows.
 fn defaults(base: &[Bind]) -> (Vec<&Bind>, BTreeMap<String, Vec<String>>) {
     let mut eff = Vec::new();
     let mut shadowed: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -496,7 +407,7 @@ pub fn rows(base: &[Bind], ov: &Overrides) -> Vec<Shortcut> {
             action_text: b.action_text.clone(),
             detail: detail(&b.action, &b.args, &b.action_text),
             category: category(&b.action, &b.args, &b.trigger).to_string(),
-            origin: origin_of(&b.file).to_string(),
+            origin: "loft".to_string(),
             file: Some(b.file.clone()),
             line: Some(b.line),
             state: "default".into(),
@@ -607,7 +518,7 @@ pub fn apply_ops(ov: &mut Overrides, base: &[Bind], ops: &[Value]) -> Result<()>
             let k = lc(&canonical(c)?);
             match default_set.get(&k) {
                 Some(b) => Ok(Target::Default(k, b.combo.clone())),
-                None => bail!("no shortcut `{c}` in the niri config"),
+                None => bail!("Loft has no shortcut `{c}`"),
             }
         } else if let Some(c) = id.strip_prefix("c:") {
             let k = lc(&canonical(c)?);
@@ -728,48 +639,25 @@ pub fn apply_ops(ov: &mut Overrides, base: &[Bind], ops: &[Value]) -> Result<()>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::binds::collect;
-    use crate::config::ConfigTree;
-    use crate::config::tests_support::scratch;
-    use crate::kdl_out::write_doc;
+    use crate::binds::{Source, parse};
 
-    fn base(name: &str) -> Vec<Bind> {
-        let d = scratch(name);
-        std::fs::create_dir_all(d.join("niri")).unwrap();
-        std::fs::write(
-            d.join("niri/base.kdl"),
-            r#"binds {
+    fn base() -> Vec<Bind> {
+        parse(&Source {
+            path: "shell-binds.kdl".into(),
+            text: r#"binds {
     Mod+O { toggle-overview; }
     Mod+Q { close-window; }
     Mod+1 { focus-workspace 1; }
-}
-"#,
-        )
-        .unwrap();
-        std::fs::write(
-            d.join("loft-shell-binds.kdl"),
-            r#"binds {
     Mod+Shift+T hotkey-overlay-title="Themes" { spawn "timeout" "-k" "1" "5" "/qs" "ipc" "--path" "/src" "call" "themes" "open"; }
     Super+Shift+4 hotkey-overlay-title="Capture Area" { spawn "/qs" "ipc" "call" "capture" "area"; }
     Mod+Q cooldown-ms=100 hotkey-overlay-title="Close Window" { spawn "sh" "-c" "x" "loft-quit"; }
-}
-"#,
-        )
-        .unwrap();
-        std::fs::write(
-            d.join("config.kdl"),
-            r#"include "niri/base.kdl"
-include "loft-shell-binds.kdl"
-binds {
     Mod+Return { spawn "kitty"; }
     XF86AudioRaiseVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%+"; }
 }
-"#,
-        )
-        .unwrap();
-        let t = ConfigTree::load(&d.join("config.kdl"), &|_| false).unwrap();
-        assert!(t.errors.is_empty(), "{:?}", t.errors);
-        collect(&t)
+"#
+            .into(),
+        })
+        .unwrap()
     }
 
     fn row<'a>(rows: &'a [Shortcut], id: &str) -> &'a Shortcut {
@@ -789,7 +677,7 @@ binds {
 
     #[test]
     fn rows_categories_and_origins() {
-        let b = base("sc-rows");
+        let b = base();
         let r = rows(&b, &Overrides::default());
         assert_eq!(row(&r, "d:Mod+O").category, "System");
         assert_eq!(row(&r, "d:Mod+O").label, "Toggle overview");
@@ -799,23 +687,22 @@ binds {
         assert_eq!(row(&r, "d:Mod+Shift+T").label, "Themes");
         assert_eq!(row(&r, "d:Super+Shift+4").category, "Screenshots");
         assert_eq!(row(&r, "d:Mod+Return").category, "Apps");
-        assert_eq!(row(&r, "d:Mod+Return").origin, "config");
         assert_eq!(
             row(&r, "d:XF86AudioRaiseVolume").category,
             "Media & Hardware"
         );
-        // Mod+Q: the shell-binds one wins, base.kdl's is listed as shadowed.
+        // Mod+Q: the later one wins, the earlier is listed as shadowed.
         let q = row(&r, "d:Mod+Q");
         assert_eq!(q.category, "Loft");
         assert_eq!(q.also_defined.len(), 1);
-        assert!(q.also_defined[0].contains("base.kdl"));
+        assert!(q.also_defined[0].ends_with(":3"));
         assert_eq!(r.iter().filter(|x| x.id == "d:Mod+Q").count(), 1);
         assert!(r.iter().all(|x| x.state == "default"));
     }
 
     #[test]
     fn move_disable_replace_reset() {
-        let b = base("sc-ops");
+        let b = base();
         let mut ov = Overrides::default();
         // Move Themes to Mod+Alt+T.
         apply_ops(
@@ -891,7 +778,7 @@ binds {
 
     #[test]
     fn moving_a_replaced_default_keeps_the_one_on_its_key() {
-        let b = base("sc-replaced-move");
+        let b = base();
         let mut ov = Overrides::default();
         apply_ops(
             &mut ov,
@@ -913,15 +800,8 @@ binds {
             (one.state.as_str(), one.combo.as_deref()),
             ("moved", Some("Mod+2"))
         );
-        let text = write_doc(&[render(&ov).unwrap()]);
-        assert!(
-            text.contains("Mod+1 {\n        toggle-overview\n"),
-            "{text}"
-        );
-        assert!(
-            text.contains("Mod+2 {\n        focus-workspace 1\n"),
-            "{text}"
-        );
+        assert_eq!(ov.0["binds"]["Mod+1"]["action"], json!("toggle-overview"));
+        assert_eq!(ov.0["binds"]["Mod+2"]["action"], json!("focus-workspace"));
         // Disabling the workspace bind leaves the overview on Mod+1.
         apply_ops(&mut ov, &b, &[json!({ "op": "disable", "id": "d:Mod+1" })]).unwrap();
         let r = rows(&b, &ov);
@@ -935,7 +815,7 @@ binds {
 
     #[test]
     fn custom_shortcuts() {
-        let b = base("sc-custom");
+        let b = base();
         let mut ov = Overrides::default();
         apply_ops(
             &mut ov,
@@ -968,11 +848,6 @@ binds {
         assert_eq!(row(&r, "d:Mod+Return").state, "default");
         assert_eq!(row(&r, "c:Mod+Ctrl+Return").state, "custom-off");
         assert!(
-            render(&ov).is_none(),
-            "an off custom shortcut renders nothing"
-        );
-
-        assert!(
             apply_ops(
                 &mut ov,
                 &b,
@@ -990,82 +865,5 @@ binds {
         );
         apply_ops(&mut ov, &b, &[json!({ "op": "reset_all" })]).unwrap();
         assert!(ov.0.get("binds").is_none());
-    }
-
-    #[test]
-    fn renders_binds() {
-        let b = base("sc-render");
-        let mut ov = Overrides::default();
-        apply_ops(
-            &mut ov,
-            &b,
-            &[
-                json!({ "op": "set", "id": "d:Mod+Q", "combo": "Mod+W" }),
-                json!({ "op": "disable", "id": "d:Mod+O" }),
-            ],
-        )
-        .unwrap();
-        let text = write_doc(&[render(&ov).unwrap()]);
-        assert_eq!(
-            text,
-            r#"binds {
-    Mod+O hotkey-overlay-title=null {
-        spawn "true"
-    }
-    Mod+Q hotkey-overlay-title=null {
-        spawn "true"
-    }
-    Mod+W cooldown-ms=100 hotkey-overlay-title="Close Window" {
-        spawn "sh" "-c" "x" "loft-quit"
-    }
-}
-"#
-        );
-    }
-
-    #[test]
-    fn apply_validates_and_rolls_back() {
-        let Some(_) = crate::render::find_niri() else {
-            eprintln!("niri not on PATH; skipping");
-            return;
-        };
-        let d = scratch("sc-apply");
-        let paths = crate::state::Paths::new(d.join("state"));
-        std::fs::write(
-            d.join("config.kdl"),
-            format!(
-                "include optional=true \"{0}\"\nbinds {{\n    Mod+T {{ spawn \"foot\"; }}\n    Mod+O {{ toggle-overview; }}\n}}\ninclude optional=true \"{0}\"\n",
-                paths.kdl.display()
-            ),
-        )
-        .unwrap();
-        let opts = crate::ApplyOpts {
-            entry: Some(&d.join("config.kdl")),
-            validate: true,
-            reload: false,
-        };
-        // Moving Mod+T onto Mod+O and disabling nothing else: the fragment
-        // (included twice) redefines keys from the config, which niri allows.
-        crate::apply(
-            &paths,
-            &json!({ "bind_ops": [{ "op": "set", "id": "d:Mod+T", "combo": "Mod+O" }] }),
-            opts,
-        )
-        .unwrap();
-        let text = std::fs::read_to_string(&paths.kdl).unwrap();
-        assert!(text.contains("Mod+O {\n        spawn \"foot\""), "{text}");
-        let saved = std::fs::read_to_string(&paths.json).unwrap();
-
-        // A key niri doesn't know: rejected by `niri validate`, and the
-        // previous overrides stay.
-        let err = crate::apply(
-            &paths,
-            &json!({ "bind_ops": [{ "op": "add", "combo": "Mod+NoSuchKey", "record": { "action": "spawn", "args": ["x"] } }] }),
-            opts,
-        )
-        .unwrap_err();
-        assert!(format!("{err:#}").contains("niri rejected"), "{err:#}");
-        assert_eq!(std::fs::read_to_string(&paths.json).unwrap(), saved);
-        assert_eq!(std::fs::read_to_string(&paths.kdl).unwrap(), text);
     }
 }

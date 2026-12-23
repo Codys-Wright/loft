@@ -1,17 +1,24 @@
-//! Every keybind in the active niri config tree, with where it comes from and
-//! whether a later definition overrides it (niri: a later `binds` section
-//! replaces earlier binds of the same key).
+//! Loft's default shortcuts, read from shortcuts/shell-binds.kdl.in as KDL
+//! `binds { COMBO props { action args } }`. A later bind of a key wins.
+//!
+//! The file, first found: `$LOFT_SHORTCUTS`, `~/.config/loft/shortcuts.kdl`
+//! (written by the home-manager module, with the command that calls the
+//! running shell filled in), else the copy built in here.
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
+use anyhow::{Context, Result, anyhow};
+use kdl::KdlDocument;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use crate::config::ConfigTree;
+/// The built-in copy, for a shell that runs without the module.
+const BUILTIN: &str = include_str!("../../../shortcuts/shell-binds.kdl.in");
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Bind {
-    /// As written in the config.
+    /// As written in the file.
     pub key: String,
     /// Normalized: canonical modifier names and order (`Mod+Shift+T`).
     pub combo: String,
@@ -29,9 +36,8 @@ pub struct Bind {
     pub props: Map<String, Value>,
     pub file: String,
     pub line: usize,
+    #[serde(skip)]
     pub shadowed: bool,
-    /// `file:line` of the definition that wins, when shadowed.
-    pub shadowed_by: Option<String>,
 }
 
 const MODS: &[(&[&str], &str)] = &[
@@ -60,8 +66,8 @@ const TRIGGERS: &[&str] = &[
     "TouchpadScrollRight",
 ];
 
-/// (modifiers in canonical order, trigger) — niri matches modifiers as a set
-/// and key names case-insensitively.
+/// (modifiers in canonical order, trigger): modifiers are a set, key names
+/// are case-insensitive.
 pub fn normalize(key: &str) -> (Vec<String>, String) {
     let mut parts: Vec<&str> = key.split('+').collect();
     let trigger = parts.pop().unwrap_or("").trim();
@@ -116,10 +122,76 @@ fn action_text(name: &str, args: &[Value], props: &Map<String, Value>) -> String
     s
 }
 
-pub fn collect(tree: &ConfigTree) -> Vec<Bind> {
+/// Where the defaults are, and their text.
+#[derive(Debug, Clone)]
+pub struct Source {
+    /// The file, or "built-in".
+    pub path: String,
+    pub text: String,
+}
+
+/// The shortcut file of this session (see the module docs).
+pub fn source() -> Result<Source> {
+    let var = |k: &str| {
+        std::env::var_os(k)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+    };
+    let named = var("LOFT_SHORTCUTS");
+    let installed = var("XDG_CONFIG_HOME")
+        .or_else(|| std::env::home_dir().map(|h| h.join(".config")))
+        .map(|d| d.join("loft/shortcuts.kdl"))
+        .filter(|p| p.exists());
+    if let Some(p) = named.or(installed) {
+        let text =
+            std::fs::read_to_string(&p).with_context(|| format!("reading {}", p.display()))?;
+        return Ok(Source {
+            path: p.display().to_string(),
+            text,
+        });
+    }
+    let shell = std::env::var("LOFT_SHELL_SRC").unwrap_or_default();
+    Ok(Source {
+        path: "built-in".into(),
+        text: builtin(&shell),
+    })
+}
+
+/// The built-in file, calling the shell at `shell` (its QML directory).
+fn builtin(shell: &str) -> String {
+    let quote = |s: &str| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""));
+    let ipc = match shell {
+        "" => r#""quickshell" "ipc" "call""#.to_string(),
+        s => format!(r#""quickshell" "ipc" "--path" {} "call""#, quote(s)),
+    };
+    BUILTIN.replace("@IPC@", &ipc)
+}
+
+pub fn parse(src: &Source) -> Result<Vec<Bind>> {
+    let doc = KdlDocument::parse_v1(&src.text).map_err(|e| {
+        let d = e.diagnostics.first();
+        let at = d.map_or(0, |d| d.span.offset()).min(src.text.len());
+        let line = src.text.as_bytes()[..at]
+            .iter()
+            .filter(|b| **b == b'\n')
+            .count()
+            + 1;
+        let msg = d
+            .and_then(|d| d.message.clone())
+            .unwrap_or_else(|| e.to_string());
+        anyhow!("{}:{line}: {msg}", src.path)
+    })?;
+    let line_of = |n: &kdl::KdlNode| {
+        let at = n.span().offset().min(src.text.len());
+        src.text.as_bytes()[..at]
+            .iter()
+            .filter(|b| **b == b'\n')
+            .count()
+            + 1
+    };
     let mut binds = Vec::new();
-    for section in tree.find_all(&["binds"]) {
-        for n in section.node.iter_children() {
+    for section in doc.nodes().iter().filter(|n| n.name().value() == "binds") {
+        for n in section.iter_children() {
             let key = n.name().value().to_string();
             let (modifiers, trigger) = normalize(&key);
             let combo = modifiers
@@ -166,10 +238,9 @@ pub fn collect(tree: &ConfigTree) -> Vec<Bind> {
                 action_props,
                 title,
                 props,
-                file: section.file.path.display().to_string(),
-                line: section.file.line_of(n),
+                file: src.path.clone(),
+                line: line_of(n),
                 shadowed: false,
-                shadowed_by: None,
             });
         }
     }
@@ -180,31 +251,14 @@ pub fn collect(tree: &ConfigTree) -> Vec<Bind> {
     }
     for i in 0..binds.len() {
         let w = last[&binds[i].combo.to_lowercase()];
-        if w != i {
-            let by = format!("{}:{}", binds[w].file, binds[w].line);
-            binds[i].shadowed = true;
-            binds[i].shadowed_by = Some(by);
-        }
+        binds[i].shadowed = w != i;
     }
-    binds
-}
-
-/// Keys bound more than once: combo → indices into `binds`, in order.
-pub fn conflicts(binds: &[Bind]) -> BTreeMap<String, Vec<usize>> {
-    let mut by: BTreeMap<String, (String, Vec<usize>)> = BTreeMap::new();
-    for (i, b) in binds.iter().enumerate() {
-        by.entry(b.combo.to_lowercase())
-            .or_insert_with(|| (b.combo.clone(), Vec::new()))
-            .1
-            .push(i);
-    }
-    by.into_values().filter(|(_, v)| v.len() > 1).collect()
+    Ok(binds)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::tests_support::scratch;
 
     #[test]
     fn normalizes_modifiers() {
@@ -223,73 +277,62 @@ mod tests {
         );
     }
 
+    fn src(text: &str) -> Source {
+        Source {
+            path: "t.kdl".into(),
+            text: text.into(),
+        }
+    }
+
     #[test]
-    fn lists_binds_across_includes_with_shadowing() {
-        let d = scratch("binds");
-        std::fs::create_dir_all(d.join("parts")).unwrap();
-        std::fs::write(
-            d.join("config.kdl"),
-            r#"// entry
-include "parts/base.kdl"
+    fn reads_binds_and_the_last_one_wins() {
+        let b = parse(&src(r#"// comment
 binds {
-    Mod+T hotkey-overlay-title="Terminal" { spawn "foot"; }
-    Mod+Shift+Slash { show-hotkey-overlay; }
-}
-include optional=true "parts/missing.kdl"
-include "parts/late.kdl"
-"#,
-        )
-        .unwrap();
-        std::fs::write(
-            d.join("parts/base.kdl"),
-            r#"binds {
-    Mod+T { spawn "alacritty"; }
+    Mod+T hotkey-overlay-title="Terminal" { spawn "foot" "-e"; }
     Mod+Q repeat=false { close-window; }
-    XF86AudioRaiseVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "0.05+"; }
+    shift+mod+slash hotkey-overlay-title=null { spawn "help"; }
+    mod+t { spawn "kitty"; }
 }
-"#,
-        )
+"#))
         .unwrap();
-        std::fs::write(
-            d.join("parts/late.kdl"),
-            "binds {\n    shift+mod+slash hotkey-overlay-title=null { spawn \"help\"; }\n}\n",
-        )
-        .unwrap();
-        let tree = ConfigTree::load(&d.join("config.kdl"), &|_| false).unwrap();
-        assert!(tree.errors.is_empty(), "{:?}", tree.errors);
-        let b = collect(&tree);
         let summary: Vec<_> = b
             .iter()
-            .map(|b| (b.combo.as_str(), b.action.as_str(), b.line, b.shadowed))
+            .map(|b| (b.combo.as_str(), b.action_text.as_str(), b.line, b.shadowed))
             .collect();
         assert_eq!(
             summary,
-            vec![
-                ("Mod+T", "spawn", 2, true),
-                ("Mod+Q", "close-window", 3, false),
-                ("XF86AudioRaiseVolume", "spawn", 4, false),
-                ("Mod+T", "spawn", 4, false),
-                ("Mod+Shift+Slash", "show-hotkey-overlay", 5, true),
-                ("Mod+Shift+Slash", "spawn", 2, false),
+            [
+                ("Mod+T", r#"spawn "foot" "-e""#, 3, true),
+                ("Mod+Q", "close-window", 4, false),
+                ("Mod+Shift+Slash", r#"spawn "help""#, 5, false),
+                ("Mod+T", r#"spawn "kitty""#, 6, false),
             ]
         );
-        assert!(b[0].file.ends_with("parts/base.kdl"));
-        assert!(
-            b[0].shadowed_by
-                .as_deref()
-                .unwrap()
-                .ends_with("config.kdl:4")
-        );
-        assert_eq!(b[3].title, Some(json!("Terminal")));
-        assert_eq!(b[5].title, Some(Value::Null));
+        assert_eq!(b[0].title, Some(json!("Terminal")));
+        assert_eq!(b[2].title, Some(Value::Null));
         assert_eq!(b[1].props["repeat"], json!(false));
+        let e = parse(&src("binds {\n    Mod+T {\n")).unwrap_err();
+        assert!(e.to_string().starts_with("t.kdl:"), "{e}");
+    }
+
+    #[test]
+    fn the_built_in_file_is_complete() {
+        let b = parse(&src(&builtin(r#"/a "b"/src"#))).unwrap();
+        assert!(b.len() > 50, "{}", b.len());
+        assert!(b.iter().all(|b| !b.shadowed), "a key is bound twice");
+        assert!(b.iter().all(|b| !b.action_text.contains("niri")));
+        let r = b.iter().find(|b| b.combo == "Mod+Shift+R").unwrap();
         assert_eq!(
-            b[2].action_text,
-            r#"spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "0.05+""#
+            r.args[4..],
+            [
+                json!("quickshell"),
+                json!("ipc"),
+                json!("--path"),
+                json!(r#"/a "b"/src"#),
+                json!("call"),
+                json!("shell"),
+                json!("reload")
+            ]
         );
-        let c = conflicts(&b);
-        assert_eq!(c.len(), 2);
-        assert_eq!(c["Mod+T"], vec![0, 3]);
-        assert_eq!(c["Mod+Shift+Slash"], vec![4, 5]);
     }
 }

@@ -1,19 +1,15 @@
-//! Settings → Window Rules: translucent windows ("window glass") and the
-//! per-app niri window rules Loft writes.
+//! Settings → Window Rules: translucent windows ("window glass") and what
+//! each app's windows do when they open.
 //!
-//! Stored in niri.json, rendered into overrides/niri.kdl (included last, so
-//! these rules win over earlier ones that set the same property):
+//! Stored in desktop.json:
 //!
 //! ```json
 //! "window-glass": { "enabled": true, "focused": 0.9, "unfocused": 0.8, "blur": true,
 //!                   "defaults-off": ["reaper"] },
 //! "window-rules": {
-//!   "org.gnome.Nautilus": { "open-on-workspace": "Desktop 2" },
+//!   "org.gnome.Nautilus": { "open-on-desktop": "Two" },
 //!   "com.mitchellh.ghostty": { "glass": "native" },
-//!   "code": { "glass": "custom", "opacity": 0.97, "opacity-unfocused": 0.9, "blur": false,
-//!             "open-floating": true, "open-maximized": true, "open-fullscreen": false,
-//!             "default-column-width": 0.5, "square-corners": true,
-//!             "block-out-from": "screencast" }
+//!   "code": { "glass": "custom", "opacity": 0.97, "open-maximized": true }
 //! }
 //! ```
 //!
@@ -21,45 +17,34 @@
 //!   the theme's (`windows` in `<state>/current/theme.json`, the material
 //!   facet's `windows`), then to [`GlassTheme::default`]. `defaults-off`:
 //!   built-in "keep opaque" entries ([`DEFAULT_OPAQUE`]) the user turned off.
-//! - `glass` per app: absent = the global look; `opaque` = opacity 1;
-//!   `custom` = its own `opacity` / `opacity-unfocused` (translucent even
-//!   with the global switch off); `native` = opacity 1 + blur, for apps that
-//!   draw their own translucent background (terminals' background-opacity),
-//!   so their text stays fully opaque. `blur` (true/false) is separate.
+//! - `glass` per app: absent = the global look; `opaque`; `custom` = its own
+//!   `opacity` / `opacity-unfocused`; `native` = opaque + blur, for apps that
+//!   draw their own translucent background.
 //!
-//! Order in the fragment: the global rules, then the built-in opaque list,
-//! then the per-app rules (sorted by app id), so a user's per-app choice
-//! beats the built-in list, which beats the global look. Window rules in the
-//! user's own niri config that set `opacity` are excluded from the global
-//! rules: niri applies later rules over earlier ones, and the overrides come
-//! last, so without that a config's `opacity 0.8` would silently lose.
+//! **Where a window opens** (docs/KWIN.md §4.17), done by loft-bridge.js from
+//! [`kwin_rules`]. A record's key is the app id it matches exactly, unless
+//! `match-app-id` (a regex) replaces that; then the key is just the rule's
+//! name (`agents-coding`). `match-title` adds a title regex, `exclude-app-id`
+//! / `exclude-title` leave windows out. Then:
 //!
-//! **Where a window opens** (docs/KWIN.md §4.17). A record's key is the app
-//! id it matches exactly, unless `match-app-id` (a regex) replaces that; then
-//! the key is just the rule's name (`agents-coding`). `match-title` adds a
-//! title regex, `exclude-app-id` / `exclude-title` leave windows out. Then:
+//! | field | |
+//! |---|---|
+//! | `open-on-output` | connector / identity, or a display role (`main`, `right`, …) |
+//! | `open-on-desktop` | virtual desktop: number (1 = first) or name |
+//! | `open-on-workspace` | the same by name (older records), when there is no `open-on-desktop` |
+//! | `open-on-activity` | the KDE Activity, by name (case and `-`/`_`/space ignored) |
+//! | `open-fullscreen` / `open-maximized` | |
+//! | `open-size` | `WxH` / `W%xH%`: the frame's size |
+//! | `open-position` | `center`, `left` / `right` (that half of the work area), `X,Y` (in the output) |
+//! | `keep-above` | |
+//! | `follow` | true: switch to its Activity / desktop and focus it; false: you stay where you are |
 //!
-//! | field | niri | KWin (loft-bridge.js) |
-//! |---|---|---|
-//! | `open-on-output` | connector / identity, or a display role (`main`, `right`, …) resolved on the live outputs | same, resolved on KWin's outputs |
-//! | `open-on-workspace` | named workspace | the virtual desktop of that name (when no `open-on-desktop`) |
-//! | `open-on-desktop` | a name becomes `open-on-workspace` (when that is unset); a number is ignored | virtual desktop: number (1 = first) or name |
-//! | `open-on-activity` | ignored | the user's KDE Activity, by name (case and `-`/`_`/space ignored) |
-//! | `open-fullscreen` / `open-maximized` | same | same |
-//! | `open-size` | `WxH` / `W%xH%`: `default-column-width` (unless that is set) + `default-window-height` | the frame's size |
-//! | `open-position` | ignored | `center`, `left` / `right` (that half of the work area), `X,Y` (in the output) |
-//! | `keep-above` | ignored | keep above |
-//! | `follow` | `open-focused` | true: switch to its Activity / desktop and focus it; false: you stay where you are |
+//! [`RETIRED_FIELDS`] meant something to niri only: they're accepted and
+//! dropped, so older files and Nix configs keep working.
 //!
 //! **Nix seed.** `programs.loft.windowRules` writes the same records to
 //! `$XDG_CONFIG_HOME/loft/window-rules.json` ([`seed_path`]); per field the
 //! runtime record (Settings, `loft windows rule`) wins over it.
-//!
-//! niri has no fullscreen matcher (26.04: `is-focused`, `is-active`,
-//! `is-floating`, … but no `is-fullscreen`), so a translucent app stays
-//! translucent when fullscreened. Video players and games are on the opaque
-//! list for that reason; anything else that goes fullscreen with video
-//! (a browser) can be kept opaque per app.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -67,15 +52,9 @@ use std::path::Path;
 use anyhow::{Result, bail};
 use serde_json::{Map, Value, json};
 
-use crate::config::ConfigTree;
-use crate::kdl_out::{Node, Val};
-use crate::render::regex_literal;
-use crate::shortcuts::origin_of;
 use crate::state::Overrides;
 
 pub const GLASS: &str = "window-glass";
-/// The shell's own windows (Quickshell's app id).
-pub const SHELL_APP_ID: &str = "^org\\.quickshell$";
 pub const RULES: &str = "window-rules";
 
 /// Fields a per-app record may carry (anything else is kept but ignored).
@@ -86,10 +65,8 @@ pub const RULE_FIELDS: &[&str] = &[
     "opacity",
     "opacity-unfocused",
     "blur",
-    "open-floating",
     "open-maximized",
     "open-fullscreen",
-    "default-column-width",
     "square-corners",
     "block-out-from",
     "match-app-id",
@@ -104,15 +81,32 @@ pub const RULE_FIELDS: &[&str] = &[
     "follow",
 ];
 
-/// Fields only KWin acts on (niri ignores them; `open-on-desktop` partly).
-pub const KWIN_FIELDS: &[&str] = &["open-on-activity", "open-on-desktop", "open-position", "keep-above"];
+/// Fields without a meaning under KWin, where every window floats.
+pub const RETIRED_FIELDS: &[&str] = &["open-floating", "default-column-width"];
+
+/// Forget the retired fields of saved records.
+pub fn drop_retired(ov: &mut Overrides) {
+    let Some(rules) = ov.0.get_mut(RULES).and_then(Value::as_object_mut) else {
+        return;
+    };
+    rules.retain(|_, r| {
+        let Some(r) = r.as_object_mut() else {
+            return true;
+        };
+        let had = !r.is_empty();
+        r.retain(|k, _| !RETIRED_FIELDS.contains(&k.as_str()));
+        // A record of nothing else goes too.
+        !(had && r.is_empty())
+    });
+    ov.prune();
+}
 
 /// One built-in "keep opaque" entry: apps where see-through windows hurt
 /// (video, games, color-critical and pro-audio/video work).
 pub struct DefaultOpaque {
     pub id: &'static str,
     pub label: &'static str,
-    /// niri `app-id` regexes (any of them).
+    /// App id regexes (any of them).
     pub app_ids: &'static [&'static str],
     /// Or a `title` regex (any app).
     pub titles: &'static [&'static str],
@@ -357,28 +351,10 @@ fn str_field<'a>(rec: &'a Map<String, Value>, k: &str) -> Option<&'a str> {
 
 /// The app-id regex a record matches: `match-app-id`, else its key exactly.
 pub fn app_id_regex(app: &str, rec: &Map<String, Value>) -> String {
-    str_field(rec, "match-app-id").map_or_else(|| format!("^{}$", regex_literal(app)), str::to_string)
-}
-
-/// A record's `match` node (app id, and title when given).
-fn rule_match(app: &str, rec: &Map<String, Value>) -> Node {
-    let mut m = Node::new("match").prop("app-id", Val::Str(app_id_regex(app, rec)));
-    if let Some(t) = str_field(rec, "match-title") {
-        m = m.prop("title", Val::Str(t.to_string()));
-    }
-    m
-}
-
-/// A record's `exclude` nodes (each leaves out what it matches).
-fn rule_excludes(rec: &Map<String, Value>) -> Vec<Node> {
-    let mut v = Vec::new();
-    if let Some(a) = str_field(rec, "exclude-app-id") {
-        v.push(Node::new("exclude").prop("app-id", Val::Str(a.to_string())));
-    }
-    if let Some(t) = str_field(rec, "exclude-title") {
-        v.push(Node::new("exclude").prop("title", Val::Str(t.to_string())));
-    }
-    v
+    str_field(rec, "match-app-id").map_or_else(
+        || format!("^{}$", crate::regex_literal(app)),
+        str::to_string,
+    )
 }
 
 /// One side of `open-size`.
@@ -404,14 +380,6 @@ impl Dim {
         match self {
             Dim::Px(n) => json!({ "px": n }),
             Dim::Share(f) => json!({ "share": f }),
-        }
-    }
-
-    /// niri's `{ fixed N }` / `{ proportion F }`.
-    fn node(self, name: &str) -> Node {
-        match self {
-            Dim::Px(n) => Node::new(name).child(Node::new("fixed").arg(Val::Int(i64::from(n)))),
-            Dim::Share(f) => Node::new(name).child(Node::new("proportion").arg(Val::Float(f))),
         }
     }
 }
@@ -450,7 +418,10 @@ pub fn resolve_output(target: &str, roles: &RoleMap) -> Option<String> {
         if t == "*" {
             return None;
         }
-        return roles.iter().find(|(_, rs)| rs.iter().any(|r| r == t)).map(|(c, _)| c.clone());
+        return roles
+            .iter()
+            .find(|(_, rs)| rs.iter().any(|r| r == t))
+            .map(|(c, _)| c.clone());
     }
     Some(t.to_string())
 }
@@ -464,14 +435,18 @@ pub fn seed_path() -> std::path::PathBuf {
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .filter(|d| !d.is_empty())
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"));
+        .unwrap_or_else(|| {
+            std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config")
+        });
     base.join("loft").join("window-rules.json")
 }
 
 /// The seed's records (`{name: {field: value}}`); none when it's missing.
 /// A bad file is reported on stderr and ignored.
 pub fn load_seed(path: &Path) -> Map<String, Value> {
-    let Ok(text) = std::fs::read_to_string(path) else { return Map::new() };
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return Map::new();
+    };
     match serde_json::from_str::<Value>(&text) {
         Ok(Value::Object(m)) => {
             // `{"window-rules": {...}}` too.
@@ -481,7 +456,10 @@ pub fn load_seed(path: &Path) -> Map<String, Value> {
             }
         }
         Ok(_) | Err(_) => {
-            eprintln!("loft-niri: {}: expected {{\"app\": {{field: value}}}}; ignored", path.display());
+            eprintln!(
+                "loft-config: {}: expected {{\"app\": {{field: value}}}}; ignored",
+                path.display()
+            );
             Map::new()
         }
     }
@@ -499,17 +477,24 @@ pub fn with_seed(ov: &Overrides, seed: &Map<String, Value>) -> Overrides {
         let Some(rec) = rec.as_object() else { continue };
         let mut clean = Map::new();
         for (k, v) in rec {
+            if RETIRED_FIELDS.contains(&k.as_str()) {
+                continue;
+            }
             match validate_field(app, k, v) {
                 Ok(()) => drop(clean.insert(k.clone(), v.clone())),
-                Err(e) => eprintln!("loft-niri: window-rules seed: {e}"),
+                Err(e) => eprintln!("loft-config: window-rules seed: {e}"),
             }
         }
-        merged.insert(app.clone(), Value::Object(clean));
+        if !clean.is_empty() {
+            merged.insert(app.clone(), Value::Object(clean));
+        }
     }
     if let Some(runtime) = ov.0.get(RULES).and_then(Value::as_object) {
         for (app, rec) in runtime {
             let Some(rec) = rec.as_object() else { continue };
-            let entry = merged.entry(app.clone()).or_insert_with(|| Value::Object(Map::new()));
+            let entry = merged
+                .entry(app.clone())
+                .or_insert_with(|| Value::Object(Map::new()));
             let e = entry.as_object_mut().unwrap();
             for (k, v) in rec {
                 e.insert(k.clone(), v.clone());
@@ -518,15 +503,6 @@ pub fn with_seed(ov: &Overrides, seed: &Map<String, Value>) -> Overrides {
     }
     out.0.insert(RULES.into(), Value::Object(merged));
     out
-}
-
-/// The roles of niri's live outputs (`main` from Settings → Displays).
-pub fn niri_roles(live: Option<&crate::outputs::Outputs>, main: Option<&str>) -> RoleMap {
-    live.map(|o| {
-        let ds = crate::spaces::roles::displays_from_niri(o);
-        crate::spaces::roles::roles(&ds, main)
-    })
-    .unwrap_or_default()
 }
 
 /// The records as loft-bridge.js applies them under KWin (docs/KWIN.md
@@ -553,7 +529,13 @@ pub fn kwin_rules(ov: &Overrides, roles: &RoleMap) -> Value {
         let position = str_field(rec, "open-position").and_then(parse_position);
         let activity = str_field(rec, "open-on-activity");
         let keep_above = b("keep-above");
-        let places = !open.is_empty() || desktop.is_some() || role.is_some() || size.is_some() || position.is_some() || activity.is_some() || keep_above.is_some();
+        let places = !open.is_empty()
+            || desktop.is_some()
+            || role.is_some()
+            || size.is_some()
+            || position.is_some()
+            || activity.is_some()
+            || keep_above.is_some();
         if !places {
             continue;
         }
@@ -577,221 +559,27 @@ pub fn kwin_rules(ov: &Overrides, roles: &RoleMap) -> Value {
     Value::Array(out)
 }
 
-/// niri draws the focus ring / border as a solid rectangle behind a window
-/// by default (`draw-border-with-background`), which a translucent window
-/// shows instead of the blurred desktop as soon as it's focused. Every rule
-/// that makes windows see-through turns it off.
-fn no_border_background() -> Node {
-    Node::new("draw-border-with-background").arg(Val::Bool(false))
-}
-
-fn blur_node(on: bool) -> Node {
-    Node::new("background-effect").child(Node::new("blur").arg(Val::Bool(on)))
-}
-
-/// A config window-rule's `match` turned into an `exclude` with the same
-/// properties (so the global glass leaves those windows to the config).
-fn as_exclude(m: &kdl::KdlNode) -> Node {
-    let mut n = Node::from_kdl(m);
-    n.name = "exclude".into();
-    n
-}
-
-/// Window rules in the user's own config (not Loft's base.kdl / theme) that
-/// set `opacity`: their matches.
-fn config_opacity_matches(base: Option<&ConfigTree>) -> Vec<Node> {
-    let Some(t) = base else { return Vec::new() };
-    let mut out: Vec<Node> = Vec::new();
-    for r in t.find_all(&["window-rule"]) {
-        if origin_of(&r.file.path.display().to_string()) != "config" {
-            continue;
-        }
-        if !r
-            .node
-            .iter_children()
-            .any(|c| c.name().value() == "opacity")
-        {
-            continue;
-        }
-        for m in r
-            .node
-            .iter_children()
-            .filter(|c| c.name().value() == "match")
-        {
-            let n = as_exclude(m);
-            if !out.contains(&n) {
-                out.push(n);
-            }
-        }
-    }
-    out
-}
-
-/// The global rules + the built-in opaque list + the per-app rules.
-/// `theme`: None leaves the global look and the built-in list out (only the
-/// per-app rules), for callers that don't manage window glass.
-/// `roles`: the live outputs' display roles, for `open-on-output` roles.
-pub fn render(ov: &Overrides, base: Option<&ConfigTree>, theme: Option<&GlassTheme>, roles: &RoleMap) -> Vec<Node> {
-    let managed = theme.is_some();
-    let g = effective(ov, theme.unwrap_or(&GlassTheme::default()));
-    let mut nodes = Vec::new();
-    if managed && g.enabled {
-        // Loft's own windows (Settings, Utilities, …: Quickshell) draw their
-        // own glass; niri's opacity would only fade their text.
-        let mut excludes = vec![Node::new("exclude").prop("app-id", Val::Str(SHELL_APP_ID.into()))];
-        excludes.extend(config_opacity_matches(base));
-        let mut all = Node::new("window-rule");
-        all.children.extend(excludes.iter().cloned());
-        all = all.child(Node::new("opacity").arg(Val::Float(g.focused)));
-        all = all.child(no_border_background());
-        if g.blur {
-            all = all.child(blur_node(true));
-        }
-        nodes.push(all);
-        let mut unf =
-            Node::new("window-rule").child(Node::new("match").prop("is-focused", Val::Bool(false)));
-        unf.children.extend(excludes);
-        nodes.push(unf.child(Node::new("opacity").arg(Val::Float(g.unfocused))));
-
-        let off = defaults_off(ov);
-        let mut keep = Node::new("window-rule");
-        for d in DEFAULT_OPAQUE
-            .iter()
-            .filter(|d| !off.iter().any(|o| o == d.id))
-        {
-            for r in d.app_ids {
-                keep = keep.child(Node::new("match").prop("app-id", Val::Str((*r).into())));
-            }
-            for r in d.titles {
-                keep = keep.child(Node::new("match").prop("title", Val::Str((*r).into())));
-            }
-        }
-        if !keep.children.is_empty() {
-            nodes.push(
-                keep.child(Node::new("opacity").arg(Val::Float(1.0)))
-                    .child(blur_node(false)),
-            );
-        }
-    }
-    for (app, rec) in rules(ov) {
-        nodes.extend(render_app(app, rec, &g, roles));
-    }
-    nodes
-}
-
-/// One app's rules (none when its record is empty).
-pub fn render_app(app: &str, rec: &Map<String, Value>, g: &GlassTheme, roles: &RoleMap) -> Vec<Node> {
-    let excludes = rule_excludes(rec);
-    let mut n = Node::new("window-rule").child(rule_match(app, rec));
-    n.children.extend(excludes.iter().cloned());
-    let head = n.children.len();
-    let mut unfocused = None;
-    let blur = rec.get("blur").and_then(Value::as_bool);
-    match rec.get("glass").and_then(Value::as_str) {
-        Some("opaque") => {
-            n = n.child(Node::new("opacity").arg(Val::Float(1.0)));
-            if let Some(b) = blur {
-                n = n.child(blur_node(b));
-            }
-        }
-        Some("native") => {
-            n = n.child(Node::new("opacity").arg(Val::Float(1.0)));
-            n = n.child(no_border_background());
-            n = n.child(blur_node(blur.unwrap_or(true)));
-        }
-        Some("custom") => {
-            let f = rec
-                .get("opacity")
-                .and_then(Value::as_f64)
-                .map(clamp)
-                .unwrap_or(g.focused);
-            let u = rec
-                .get("opacity-unfocused")
-                .and_then(Value::as_f64)
-                .map(clamp)
-                .unwrap_or_else(|| clamp(f - (g.focused - g.unfocused).max(0.0)));
-            n = n.child(Node::new("opacity").arg(Val::Float(f)));
-            n = n.child(no_border_background());
-            n = n.child(blur_node(blur.unwrap_or(true)));
-            unfocused = Some(u);
-        }
-        _ => {
-            if let Some(b) = blur {
-                n = n.child(blur_node(b));
-            }
-        }
-    }
-    // A desktop name stands for a named workspace on niri; a number has no
-    // niri meaning (workspace indexes shift), so it's KWin's only.
-    let workspace = str_field(rec, "open-on-workspace").or_else(|| str_field(rec, "open-on-desktop"));
-    if let Some(v) = workspace {
-        n = n.child(Node::new("open-on-workspace").arg(Val::Str(v.to_string())));
-    }
-    if let Some(v) = str_field(rec, "open-on-output").and_then(|o| resolve_output(o, roles)) {
-        n = n.child(Node::new("open-on-output").arg(Val::Str(v)));
-    }
-    for key in ["open-floating", "open-maximized", "open-fullscreen"] {
-        if let Some(b) = rec.get(key).and_then(Value::as_bool) {
-            n = n.child(Node::new(key).arg(Val::Bool(b)));
-        }
-    }
-    if let Some(b) = rec.get("follow").and_then(Value::as_bool) {
-        n = n.child(Node::new("open-focused").arg(Val::Bool(b)));
-    }
-    let size = str_field(rec, "open-size").and_then(parse_size);
-    if let Some(p) = rec.get("default-column-width").and_then(Value::as_f64) {
-        n = n.child(
-            Node::new("default-column-width")
-                .child(Node::new("proportion").arg(Val::Float(p.clamp(0.05, 1.0)))),
-        );
-    } else if let Some((w, _)) = size {
-        n = n.child(w.node("default-column-width"));
-    }
-    if let Some((_, h)) = size {
-        n = n.child(h.node("default-window-height"));
-    }
-    if rec.get("square-corners").and_then(Value::as_bool) == Some(true) {
-        n = n.child(Node::new("geometry-corner-radius").arg(Val::Int(0)));
-    }
-    if let Some(b) = rec
-        .get("block-out-from")
-        .and_then(Value::as_str)
-        .filter(|s| matches!(*s, "screencast" | "screen-capture"))
-    {
-        n = n.child(Node::new("block-out-from").arg(Val::Str(b.to_string())));
-    }
-    let mut out = Vec::new();
-    if n.children.len() > head {
-        out.push(n);
-    }
-    if let Some(u) = unfocused {
-        let mut r = Node::new("window-rule").child(rule_match(app, rec).prop("is-focused", Val::Bool(false)));
-        r.children.extend(excludes);
-        out.push(r.child(Node::new("opacity").arg(Val::Float(u))));
-    }
-    out
-}
-
 fn validate_field(app: &str, k: &str, v: &Value) -> Result<()> {
     let ok = match k {
         "open-on-workspace" | "open-on-output" | "open-on-activity" => v.is_string(),
         "match-app-id" | "match-title" | "exclude-app-id" | "exclude-title" => {
-            let Some(r) = v.as_str() else { bail!("window_rules.{app}.{k}: expected a regex string") };
+            let Some(r) = v.as_str() else {
+                bail!("window_rules.{app}.{k}: expected a regex string")
+            };
             if let Err(e) = regex::Regex::new(r) {
                 bail!("window_rules.{app}.{k}: bad regex `{r}`: {e}");
             }
             true
         }
-        "open-on-desktop" => v.as_u64().is_some_and(|n| n >= 1) || v.as_str().is_some_and(|s| !s.trim().is_empty()),
+        "open-on-desktop" => {
+            v.as_u64().is_some_and(|n| n >= 1) || v.as_str().is_some_and(|s| !s.trim().is_empty())
+        }
         "open-size" => v.as_str().is_some_and(|s| parse_size(s).is_some()),
         "open-position" => v.as_str().is_some_and(|s| parse_position(s).is_some()),
         "keep-above" | "follow" => v.is_boolean(),
         "glass" => matches!(v.as_str(), Some("opaque" | "custom" | "native")),
         "opacity" | "opacity-unfocused" => v.as_f64().is_some_and(|f| (0.0..=1.0).contains(&f)),
-        "default-column-width" => v.as_f64().is_some_and(|f| f > 0.0 && f <= 1.0),
-        "blur" | "open-floating" | "open-maximized" | "open-fullscreen" | "square-corners" => {
-            v.is_boolean()
-        }
+        "blur" | "open-maximized" | "open-fullscreen" | "square-corners" => v.is_boolean(),
         "block-out-from" => matches!(v.as_str(), Some("screencast" | "screen-capture")),
         _ => bail!(
             "window_rules.{app}: unknown field `{k}` (known: {})",
@@ -818,7 +606,12 @@ pub fn apply_rules(ov: &mut Overrides, m: &Map<String, Value>) -> Result<()> {
                 }
             }
             Value::Object(fields) => {
-                for (k, x) in fields {
+                let fields: Map<String, Value> = fields
+                    .iter()
+                    .filter(|(k, _)| !RETIRED_FIELDS.contains(&k.as_str()))
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect();
+                for (k, x) in &fields {
                     if !x.is_null() {
                         validate_field(app, k, x)?;
                     }
@@ -838,7 +631,7 @@ pub fn apply_rules(ov: &mut Overrides, m: &Map<String, Value>) -> Result<()> {
                     *rec = Value::Object(Map::new());
                 }
                 let rec = rec.as_object_mut().unwrap();
-                for (k, x) in fields {
+                for (k, x) in &fields {
                     if x.is_null() {
                         rec.remove(k);
                     } else {
@@ -933,72 +726,8 @@ pub fn opaque_batch(ov: &Overrides, app: &str, on: bool) -> Value {
     }
 }
 
-/// A written node on one line: `shadow { softness 40; spread 4 }`.
-fn one_line(text: &str) -> String {
-    let mut out = String::new();
-    for l in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
-        if !out.is_empty() {
-            out.push_str(if out.ends_with('{') || l == "}" {
-                " "
-            } else {
-                "; "
-            });
-        }
-        out.push_str(l);
-    }
-    out
-}
-
-/// One window-rule from the config tree, for the Window Rules page.
-fn describe_config_rule(r: crate::config::NodeRef<'_>) -> Value {
-    let mut matches = Vec::new();
-    let mut excludes = Vec::new();
-    let mut app_ids = Vec::new();
-    let mut settings = Vec::new();
-    let mut sets_opacity = false;
-    for c in r.node.iter_children() {
-        let name = c.name().value();
-        let text = {
-            let mut s = String::new();
-            Node::from_kdl(c).write(&mut s, 0);
-            let s = one_line(&s);
-            // `match app-id="…"` → `app-id="…"` (the list says match / except).
-            match name {
-                "match" | "exclude" => s[name.len()..].trim().to_string(),
-                _ => s,
-            }
-        };
-        match name {
-            "match" => {
-                if let Some(a) = c.get("app-id").and_then(|v| v.as_string()) {
-                    app_ids.push(a.to_string());
-                }
-                matches.push(text);
-            }
-            "exclude" => excludes.push(text),
-            _ => {
-                if name == "opacity" {
-                    sets_opacity = true;
-                }
-                settings.push(text);
-            }
-        }
-    }
-    let file = r.file.path.display().to_string();
-    json!({
-        "file": file,
-        "line": r.line(),
-        "origin": origin_of(&file),
-        "app_ids": app_ids,
-        "matches": matches,
-        "excludes": excludes,
-        "settings": settings,
-        "sets_opacity": sets_opacity,
-    })
-}
-
 /// Everything the Window Rules page shows.
-pub fn list(ov: &Overrides, base: Option<&ConfigTree>, theme: &GlassTheme) -> Value {
+pub fn list(ov: &Overrides, theme: &GlassTheme) -> Value {
     let g = effective(ov, theme);
     let off = defaults_off(ov);
     let user = glass_section(ov).cloned().unwrap_or_default();
@@ -1011,14 +740,6 @@ pub fn list(ov: &Overrides, base: Option<&ConfigTree>, theme: &GlassTheme) -> Va
             })
         })
         .collect();
-    let config: Vec<Value> = base
-        .map(|t| {
-            t.find_all(&["window-rule"])
-                .into_iter()
-                .map(describe_config_rule)
-                .collect()
-        })
-        .unwrap_or_default();
     json!({
         "glass": {
             "effective": g.json(),
@@ -1027,7 +748,6 @@ pub fn list(ov: &Overrides, base: Option<&ConfigTree>, theme: &GlassTheme) -> Va
         },
         "defaults": defaults,
         "rules": ov.0.get(RULES).cloned().unwrap_or_else(|| json!({})),
-        "config": config,
         "fields": RULE_FIELDS,
     })
 }
@@ -1035,108 +755,37 @@ pub fn list(ov: &Overrides, base: Option<&ConfigTree>, theme: &GlassTheme) -> Va
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kdl_out::write_doc;
 
     fn ov(v: Value) -> Overrides {
         Overrides(v.as_object().unwrap().clone())
     }
 
     #[test]
-    fn global_rules_then_defaults_then_apps() {
-        let o = ov(json!({
-            "window-glass": { "focused": 0.85, "defaults-off": ["reaper"] },
-            "window-rules": {
-                "kitty": { "glass": "native" },
-                "code": { "glass": "custom", "opacity": 0.8, "open-floating": true, "square-corners": true },
-                "mpv": { "blur": true }
-            }
-        }));
-        let out = write_doc(&render(&o, None, Some(&GlassTheme::default()), &RoleMap::new()));
-        assert!(out.starts_with("window-rule {\n    exclude app-id=\"^org\\\\.quickshell$\"\n    opacity 0.85\n    draw-border-with-background false\n    background-effect {\n        blur true\n    }\n}\n"), "{out}");
-        assert!(
-            out.contains("window-rule {\n    match is-focused=false\n    exclude app-id=\"^org\\\\.quickshell$\"\n    opacity 0.8\n}\n"),
-            "{out}"
-        );
-        assert!(
-            out.contains("    match app-id=\"^mpv$\"\n    match app-id=\"^vlc$\"\n"),
-            "{out}"
-        );
-        assert!(!out.contains("REAPER"), "{out}");
-        assert!(
-            out.contains("    match title=\"^Picture-in-Picture$\"\n"),
-            "{out}"
-        );
-        assert!(out.contains("window-rule {\n    match app-id=\"^code$\"\n    opacity 0.8\n    draw-border-with-background false\n    background-effect {\n        blur true\n    }\n    open-floating true\n    geometry-corner-radius 0\n}\n"), "{out}");
-        // Unfocused follows the focused value down by the global step (0.85 → 0.8).
-        assert!(
-            out.contains(
-                "window-rule {\n    match app-id=\"^code$\" is-focused=false\n    opacity 0.75\n}\n"
-            ),
-            "{out}"
-        );
-        assert!(out.contains("window-rule {\n    match app-id=\"^kitty$\"\n    opacity 1.0\n    draw-border-with-background false\n    background-effect {\n        blur true\n    }\n}\n"), "{out}");
-        // Per-app rules come after the built-in list.
-        let defaults_at = out.find("^vlc$").unwrap();
-        assert!(
-            out.find("^mpv$\"\n    background-effect").unwrap() > defaults_at,
-            "{out}"
-        );
-    }
-
-    #[test]
-    fn switched_off_leaves_only_per_app_rules() {
-        let o = ov(json!({
-            "window-glass": { "enabled": false },
-            "window-rules": { "foot": { "glass": "custom", "opacity": 0.9, "opacity-unfocused": 0.85 } }
-        }));
-        let out = write_doc(&render(&o, None, Some(&GlassTheme::default()), &RoleMap::new()));
+    fn retired_fields_are_accepted_and_forgotten() {
+        let mut o = ov(json!({ "window-rules": {
+            "code": { "open-floating": true, "open-maximized": true },
+            "foot": { "default-column-width": 0.5 },
+        }}));
+        drop_retired(&mut o);
         assert_eq!(
-            out,
-            "window-rule {\n    match app-id=\"^foot$\"\n    opacity 0.9\n    draw-border-with-background false\n    background-effect {\n        blur true\n    }\n}\n\nwindow-rule {\n    match app-id=\"^foot$\" is-focused=false\n    opacity 0.85\n}\n"
+            Value::Object(o.0.clone()),
+            json!({ "window-rules": { "code": { "open-maximized": true } } })
         );
-        let themed_off = GlassTheme {
-            enabled: false,
-            ..GlassTheme::default()
-        };
-        assert!(render(&Overrides::default(), None, Some(&themed_off), &RoleMap::new()).is_empty());
-    }
-
-    #[test]
-    fn config_opacity_rules_are_excluded() {
-        let d = crate::config::tests_support::scratch("glass-config");
-        std::fs::write(
-            d.join("config.kdl"),
-            "window-rule {\n    match app-id=\"^kitty$\" is-focused=false\n    opacity 0.9\n}\nwindow-rule {\n    match app-id=\"^firefox$\"\n    open-maximized true\n}\n",
-        )
-        .unwrap();
-        let tree = ConfigTree::load(&d.join("config.kdl"), &|_| false).unwrap();
-        let out = write_doc(&render(
+        // Any value: an older caller's batch still goes through.
+        let batch = json!({ "code": { "open-floating": false, "default-column-width": null, "blur": true } });
+        apply_rules(&mut o, batch.as_object().unwrap()).unwrap();
+        assert_eq!(
+            o.0[RULES]["code"],
+            json!({ "open-maximized": true, "blur": true })
+        );
+        let seeded = with_seed(
             &Overrides::default(),
-            Some(&tree),
-            Some(&GlassTheme::default()),
-            &RoleMap::new(),
-        ));
-        assert!(
-            out.starts_with(
-                "window-rule {\n    exclude app-id=\"^org\\\\.quickshell$\"\n    exclude app-id=\"^kitty$\" is-focused=false\n    opacity 0.9\n"
-            ),
-            "{out}"
+            json!({ "a": { "open-floating": true, "follow": true } })
+                .as_object()
+                .unwrap(),
         );
-        assert!(!out.contains("firefox"), "{out}");
-        let l = list(&Overrides::default(), Some(&tree), &GlassTheme::default());
-        assert_eq!(l["config"][0]["line"], 1);
-        assert_eq!(l["config"][0]["origin"], "config");
-        assert_eq!(l["config"][0]["sets_opacity"], true);
-        assert_eq!(l["config"][0]["app_ids"][0], "^kitty$");
-        assert_eq!(l["config"][1]["settings"][0], "open-maximized true");
-        assert_eq!(
-            l["config"][0]["matches"][0],
-            "app-id=\"^kitty$\" is-focused=false"
-        );
-        assert_eq!(
-            one_line("shadow {\n    softness 40\n    offset x=0 y=4\n}\n"),
-            "shadow { softness 40; offset x=0 y=4 }"
-        );
+        assert_eq!(seeded.0[RULES]["a"], json!({ "follow": true }));
+        assert!(!RULE_FIELDS.iter().any(|f| RETIRED_FIELDS.contains(f)));
     }
 
     #[test]
@@ -1231,26 +880,24 @@ mod tests {
 
     fn two_displays() -> RoleMap {
         let ds = vec![
-            crate::spaces::roles::Display { name: "WL-0".into(), identity: String::new(), x: 0, y: 0, width: 1920, height: 1080 },
-            crate::spaces::roles::Display { name: "WL-1".into(), identity: String::new(), x: 1920, y: 0, width: 1920, height: 1080 },
+            crate::spaces::roles::Display {
+                name: "WL-0".into(),
+                identity: String::new(),
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1080,
+            },
+            crate::spaces::roles::Display {
+                name: "WL-1".into(),
+                identity: String::new(),
+                x: 1920,
+                y: 0,
+                width: 1920,
+                height: 1080,
+            },
         ];
         crate::spaces::roles::roles(&ds, Some("WL-0"))
-    }
-
-    #[test]
-    fn placement_fields_on_niri() {
-        let o = ov(json!({ "window-rules": {
-            "agents": { "match-app-id": "^com\\.mitchellh\\.ghostty$", "match-title": "^claude",
-                        "exclude-title": "scratch", "open-on-output": "right", "open-on-desktop": "code",
-                        "open-on-activity": "Coding", "open-size": "60%x900", "follow": false,
-                        "keep-above": true, "open-position": "center" },
-            "org.kde.kwrite": { "open-on-desktop": 2, "open-on-output": "left-3", "open-fullscreen": true }
-        }}));
-        let out = write_doc(&render(&o, None, None, &two_displays()));
-        assert!(out.contains("window-rule {\n    match app-id=\"^com\\\\.mitchellh\\\\.ghostty$\" title=\"^claude\"\n    exclude title=\"scratch\"\n    open-on-workspace \"code\"\n    open-on-output \"WL-1\"\n    open-focused false\n    default-column-width {\n        proportion 0.6\n    }\n    default-window-height {\n        fixed 900\n    }\n}\n"), "{out}");
-        // A numbered desktop and a role no display has: only what niri can do.
-        assert!(out.contains("window-rule {\n    match app-id=\"^org\\\\.kde\\\\.kwrite$\"\n    open-fullscreen true\n}\n"), "{out}");
-        assert!(!out.contains("Coding") && !out.contains("keep"), "{out}");
     }
 
     #[test]
@@ -1273,7 +920,10 @@ mod tests {
         assert_eq!(k["open"], "fullscreen");
         assert_eq!(k["follow"], false);
         let c = r.iter().find(|x| x["name"] == "konsole").unwrap();
-        assert_eq!(c["size"], json!({ "w": { "px": 1200 }, "h": { "px": 800 } }));
+        assert_eq!(
+            c["size"],
+            json!({ "w": { "px": 1200 }, "h": { "px": 800 } })
+        );
         assert_eq!(c["position"], json!([10, 20]));
         assert_eq!(c["desktop"], "Work");
         assert_eq!(c["output"], Value::Null);
@@ -1285,7 +935,9 @@ mod tests {
             "org.kde.kwrite": { "open-on-activity": "Coding", "open-fullscreen": true },
             "bad": { "open-size": "huge", "follow": true }
         });
-        let o = ov(json!({ "window-rules": { "org.kde.kwrite": { "open-fullscreen": false, "blur": true } } }));
+        let o = ov(
+            json!({ "window-rules": { "org.kde.kwrite": { "open-fullscreen": false, "blur": true } } }),
+        );
         let m = with_seed(&o, seed.as_object().unwrap());
         assert_eq!(
             m.0[RULES],
@@ -1307,14 +959,23 @@ mod tests {
             json!({ "a": { "match-title": "(" } }),
             json!({ "a": { "follow": "yes" } }),
         ] {
-            assert!(apply_rules(&mut o, bad.as_object().unwrap()).is_err(), "{bad}");
+            assert!(
+                apply_rules(&mut o, bad.as_object().unwrap()).is_err(),
+                "{bad}"
+            );
         }
         let good = json!({ "a": { "open-size": "50%x100%", "open-position": "right", "open-on-desktop": "Two",
                                   "match-title": "^x$", "keep-above": true } });
         apply_rules(&mut o, good.as_object().unwrap()).unwrap();
         assert_eq!(parse_size("1200×800"), Some((Dim::Px(1200), Dim::Px(800))));
-        assert_eq!(resolve_output("DP-4", &two_displays()).as_deref(), Some("DP-4"));
-        assert_eq!(resolve_output("main", &two_displays()).as_deref(), Some("WL-0"));
+        assert_eq!(
+            resolve_output("DP-4", &two_displays()).as_deref(),
+            Some("DP-4")
+        );
+        assert_eq!(
+            resolve_output("main", &two_displays()).as_deref(),
+            Some("WL-0")
+        );
         assert_eq!(resolve_output("*", &two_displays()), None);
     }
 }

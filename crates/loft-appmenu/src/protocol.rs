@@ -27,7 +27,7 @@ pub enum Command {
         #[serde(default)]
         pid: Option<u32>,
         /// Position of the focused window among the windows of this pid,
-        /// ordered by niri window id, and how many there are. Picks between
+        /// ordered by window id, and how many there are. Picks between
         /// several menubars of one process (one per main window).
         #[serde(default)]
         index: Option<usize>,

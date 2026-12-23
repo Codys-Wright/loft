@@ -367,8 +367,7 @@ void Decoration::showWindowMenu(const QString &kind, const QPointF &anchor)
 
 namespace
 {
-// How long green is held before the menu opens (niri-loft's title bar: the
-// same ~350 ms).
+// How long green is held before the menu opens (~350 ms).
 constexpr int HoldMs = 350;
 // How long the pointer rests on green before the menu opens, as macOS 26
 // does (Tahoe's menu shows after ~0.6 s; leaving the bead first cancels).

@@ -327,7 +327,7 @@ fn call(name: &str, args: &[Value]) -> Result<Value> {
         "slug" => Value::String(slug(&s)),
         "basename" => Value::String(basename(&s)),
         "isUrl" => Value::Bool(is_url(&s)),
-        "re" => Value::String(crate::render::regex_literal(&s)),
+        "re" => Value::String(crate::regex_literal(&s)),
         "chromeApp" => Value::String(chrome_app(&s)),
         _ => bail!("unknown function `{name}`"),
     })
@@ -434,5 +434,4 @@ mod tests {
         );
         assert_eq!(chrome_app("http://localhost:8080"), "localhost__");
     }
-
 }

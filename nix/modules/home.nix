@@ -23,7 +23,7 @@
 
       shellBinds = pkgs.runCommand "loft-shell-binds.kdl" { } ''
         sed 's|@IPC@|"${lib.getExe pkgs.quickshell}" "ipc" "--path" "${shellSrc}" "call"|g' \
-          ${self}/niri/shell-binds.kdl.in > $out
+          ${self}/shortcuts/shell-binds.kdl.in > $out
       '';
 
       # nix/migrate.sh, with the dirs this module uses (the activation may
@@ -104,7 +104,7 @@
           }
           ''
             HOME=$TMPDIR LOFT_STATE_DIR=$TMPDIR/state LOFT_KEYMAP_SEED=$seedPath \
-              ${lib.getExe sp.loft} keys render --wm-key meta --out $out
+              ${lib.getExe sp.loft} keys render --out $out
           '';
       keymapStart = pkgs.writeShellScript "loft-keys-render" ''
         ${lib.concatMapStrings (e: "export ${lib.escapeShellArg e}\n") env}
@@ -243,10 +243,7 @@
         Service = {
           ExecCondition = "${lib.getExe loftPlasma} check loft";
           ExecStart = exec;
-          # KWin's shortcuts take Meta: holding Caps
-          # Lock / Esc renders as a private key that sends Meta
-          # (cli/loft/keys.py, docs/KWIN.md §4).
-          Environment = env ++ [ "LOFT_WM_KEY=meta" ];
+          Environment = env;
           Restart = "on-failure";
           RestartSec = 2;
         };
@@ -643,7 +640,7 @@
         qt = {
           enable = lib.mkEnableOption ''
             Qt / KDE apps (Dolphin) in the active theme's Golden Gate look:
-            the `qt` render unit's Kvantum theme "Loft" (glass window that niri
+            the `qt` render unit's Kvantum theme "Loft" (glass window that KWin
             blurs, opaque file view, rounded selection pills) and KDE color
             scheme "Loft". Scoped to the apps in `apps`: Kvantum gets them in
             ~/.config/Kvantum/kvantum.kvconfig [Applications] (the global
@@ -665,8 +662,7 @@
               `apps`: kdeglobals `[KDE] widgetStyle=kvantum` (`kvantum-dark`
               for a dark theme), `[General] ColorScheme=Loft` with the scheme's
               colour groups, and Kvantum's global `theme=Loft`. The previous
-              values are recorded and put back when the shell stops (Plasma or
-              niri), so plain Plasma keeps its look (docs/KWIN.md §4.14). The
+              values are recorded and put back when the shell stops, so plain Plasma keeps its look (docs/KWIN.md §4.14). The
               default for Settings → Appearance → "Theme all Qt apps", which
               wins once used (`loft qt global on|off`).
             '';
@@ -754,10 +750,10 @@
           default = { };
           example = lib.literalExpression ''
             {
-              # app id → where its windows open, under KDE.
+              # app id → where its windows open.
               "org.kde.kwrite" = {
-                open-on-activity = "Coding";   # a KDE Activity, by name (KWin)
-                open-on-desktop = 2;           # KWin: desktop number or name
+                open-on-activity = "Coding";   # a KDE Activity, by name
+                open-on-desktop = 2;           # desktop number or name
                 open-on-output = "right";      # a display role (main, left, right, …) or a connector
                 open-fullscreen = true;
                 follow = false;                # stay where you are
@@ -774,11 +770,11 @@
           description = ''
             Per-app window rules shipped with the config, the same records as
             Settings → Window Rules and `loft windows rule` (fields:
-            crates/loft-niri/src/window_rules.rs, docs/KWIN.md §4.17). Written
-            to ~/.config/loft/window-rules.json; loft-niri renders them for
-            niri under the runtime rules, and under KDE loft-kwin applies
+            crates/loft-config/src/window_rules.rs, docs/KWIN.md §4.17). Written
+            to ~/.config/loft/window-rules.json; loft-kwin applies
             them as windows open (reloaded when the file changes). A field set
-            in Settings / the CLI wins over the same field here.
+            in Settings / the CLI wins over the same field here. `open-floating` and
+            `default-column-width` do nothing any more (KWin windows float).
           '';
         };
 
@@ -931,6 +927,8 @@
         home.packages = [
           sp.loft
           sp.loft-launcher
+          # `loft-config binds`: the desktop's shortcuts, in a terminal.
+          sp.loft-config
         ]
         ++ lib.optional cfg.phone.enable cfg.phone.package
         ++ lib.optionals cfg.plasma.enable [
@@ -975,8 +973,11 @@
         xdg.configFile."loft/gtk-base-light.css" = lib.mkIf (cfg.gtk && cfg.gtkBase.light != null) {
           text = ''@import url("file://${cfg.gtkBase.light}");'';
         };
-        # programs.loft.windowRules: the seed loft-niri merges under the
-        # runtime window rules (and loft-kwin applies under KDE).
+        # The default shortcuts, calling this shell: Settings → Keyboard
+        # Shortcuts lists them (crates/loft-config/src/binds.rs).
+        xdg.configFile."loft/shortcuts.kdl".source = shellBinds;
+        # programs.loft.windowRules: the seed loft-config merges under the
+        # runtime window rules, for loft-kwin.
         xdg.configFile."loft/window-rules.json" = lib.mkIf (cfg.windowRules != { }) {
           text = builtins.toJSON cfg.windowRules;
         };
@@ -1067,7 +1068,6 @@
           lib.recursiveUpdate (plasmaService "Loft shell in Plasma (Quickshell)" (lib.getExe sp.loft-shell)) {
             Service.Environment = env ++ [
               "QS_DISABLE_CRASH_HANDLER=1"
-              "LOFT_WM_KEY=meta"
               # loft-kwin's healer reloads Loft's shortcuts through it
               # (`heal`, docs/KWIN.md §4.18).
               "LOFT_PLASMA_SHORTCUTS=${plasmaShortcuts}"
@@ -1134,7 +1134,6 @@
             {
               Service.Environment = env ++ [
                 "KDE_SESSION_VERSION=6"
-                "LOFT_WM_KEY=meta"
               ];
               Service.ExecStartPre = [ "${keymapStart}" ];
               # xremap's focus script ("xremap") outlives xremap in KWin.

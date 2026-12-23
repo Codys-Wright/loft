@@ -5,8 +5,8 @@
 #   loft-shell             the Quickshell shell (./src) with its runtime deps on PATH
 #   loft-dev               a KDE session (KWin nested in a headless host), loading QML,
 #                          templates and themes from a checkout so everything hot-reloads
-#   loft-niri              settings backend KWin still uses (crates/loft-niri): spaces,
-#                          window rules, keybind changes
+#   loft-config            desktop settings (crates/loft-config): spaces, window rules,
+#                          keyboard shortcut changes
 #   loft-appmenu           global menu daemon (crates/loft-appmenu): AppMenu registrar
 #                          + DBusMenu / org.gtk.Menus reader for the bar
 #   loft-sleep             sleep watcher (crates/loft-sleep): Bluetooth off before
@@ -36,9 +36,6 @@
       # Programs the shell calls at runtime.
       runtimeDeps = with pkgs; [
         quickshell
-        # Stock, never run as a compositor: loft-niri checks what it writes with
-        # `niri validate`. Goes when that crate stops rendering KDL (#91).
-        niri
         gammastep # Night Light
         wf-recorder # Screen recording
         gawk # System Monitor: processes (/proc/<pid>/stat)
@@ -154,7 +151,7 @@
           name = "loft-shell";
           runtimeInputs = runtimeDeps ++ [
             self'.packages.loft
-            self'.packages.loft-niri
+            self'.packages.loft-config
             self'.packages.loft-appmenu
             self'.packages.loft-kwin # the KWin backend (src/services/KWin.qml)
             self'.packages.loft-sleep # Settings → Everyday: `loft-sleep status`
@@ -218,7 +215,7 @@
           runtimeInputs = runtimeDeps ++ [
             self'.packages.loft-launcher
             self'.packages.loft
-            self'.packages.loft-niri
+            self'.packages.loft-config
             self'.packages.loft-appmenu
             self'.packages.loft-sleep
             self'.packages.loft-input # loft-input / loft-shot inside the session
@@ -257,7 +254,7 @@
           runtimeInputs = runtimeDeps ++ [
             self'.packages.loft-launcher
             self'.packages.loft
-            self'.packages.loft-niri
+            self'.packages.loft-config
             self'.packages.loft-appmenu
             self'.packages.loft-kwin # the KWin backend, on Plasma
           ];
@@ -394,7 +391,7 @@
             cp -r cli templates themes packs schemas spicetify $out/share/loft/
             # Utilities + Media Tools: Spotlight finds them; "Open With" in any file manager.
             install -Dm644 -t $out/share/applications ${../applications}/*.desktop
-            # Reload hooks call quickshell/niri; installs and importers use git;
+            # Reload hooks call quickshell; installs and importers use git;
             # the qylock importer samples (video) backgrounds with ffmpeg, whose
             # libraries Quickshell's closure already carries. The user's own
             # (newer) ones win on PATH.
@@ -404,13 +401,12 @@
               --suffix PATH : ${
                 lib.makeBinPath [
                   pkgs.quickshell
-                  self'.packages.loft-niri # `loft windows …`, panorama
-                  pkgs.niri
+                  self'.packages.loft-config # `loft windows …`
                   pkgs.git
                   pkgs.ffmpeg-headless
                   pkgs.imagemagick # loft media convert / watermark; `loft mcp` downscales screenshots
                   pkgs.grim # `loft mcp`: screenshot_output / screenshot_window
-                  pkgs.wl-clipboard # `loft mcp`: keeps the clipboard text across niri's window render
+                  pkgs.wl-clipboard # `loft mcp`: the clipboard tools
                   pkgs.systemd # busctl: `loft keys kwin`, `loft qt global`'s KConfig notifications
                 ]
               }
@@ -455,10 +451,10 @@
           ln -s "$(readlink ${cliSrc}/themes/default)" $out/default
         '';
 
-        # niri settings backend for the shell's Displays / Input / Layout /
-        # Keybinds pages. Its tests run `niri validate` on rendered fragments.
-        loft-niri = pkgs.rustPlatform.buildRustPackage {
-          pname = "loft-niri";
+        # What Settings → Keyboard Shortcuts, Window Rules and Spaces write, and
+        # loft-kwin and `loft keys kwin` apply.
+        loft-config = pkgs.rustPlatform.buildRustPackage {
+          pname = "loft-config";
           version = "0.1.0";
           src = lib.fileset.toSource {
             root = ../.;
@@ -466,25 +462,26 @@
               ../Cargo.toml
               ../Cargo.lock
               ../crates
-              # Spaces: built-in templates (compiled in), the shared wallsets
-              # role fixtures, instance fixtures, and base.kdl for `niri validate`.
+              # Compiled in: the built-in spaces and shortcuts. The rest is
+              # for the tests: display roles, space instances.
               ../spaces
               ../tests/fixtures/wallsets
               ../tests/fixtures/spaces
-              ../niri/base.kdl
+              ../shortcuts
             ];
           };
           cargoLock.lockFile = ../Cargo.lock;
           cargoBuildFlags = [
             "-p"
-            "loft-niri"
+            "loft-config"
           ];
           cargoTestFlags = [
             "-p"
-            "loft-niri"
+            "loft-config"
           ];
-          nativeCheckInputs = [ pkgs.niri ];
-          meta.mainProgram = "loft-niri";
+          # The old name, until the shell stops calling it (#95).
+          postInstall = "ln -s loft-config $out/bin/loft-niri";
+          meta.mainProgram = "loft-config";
         };
 
         # Global menu daemon for the bar (src/services/AppMenu.qml runs it).
@@ -533,7 +530,7 @@
             "-p"
             "loft-kwin"
           ];
-          # Display identities spell the EDID vendor out like niri does.
+          # Display identities spell the EDID vendor out.
           # `loft-kwin displays` runs kscreen-doctor: the system's (it
           # matches the running KWin) when on PATH, else libkscreen's.
           # `loft-kwin input` (src/input.rs) runs kreadconfig6 / kwriteconfig6
@@ -595,7 +592,7 @@
 
         # Test driver for agents (crates/loft-input): `loft-input` — a
         # virtual mouse + keyboard for a session (Wayland virtual-pointer /
-        # virtual-keyboard; niri binds via IPC) — and `loft-shot` —
+        # virtual-keyboard) — and `loft-shot` —
         # screenshots with crop/zoom/grid/marks in global coordinates.
         # See docs/TESTING.md.
         loft-input = pkgs.rustPlatform.buildRustPackage {
@@ -607,7 +604,6 @@
               ../Cargo.toml
               ../Cargo.lock
               ../crates
-              ../spaces # loft-niri (a dependency) compiles the built-in spaces in
             ];
           };
           cargoLock.lockFile = ../Cargo.lock;
@@ -625,7 +621,6 @@
               wrapProgram $out/bin/$b --prefix PATH : ${
                 lib.makeBinPath [
                   pkgs.grim
-                  pkgs.niri
                 ]
               }
             done

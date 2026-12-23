@@ -20,7 +20,6 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::model::{Binding, Fold, Space};
-use crate::outputs::{self, Outputs};
 
 pub const ULTRAWIDE: f64 = 2.2;
 pub const DIRECTIONS: [&str; 4] = ["left", "right", "top", "bottom"];
@@ -30,7 +29,7 @@ pub const DIRECTIONS: [&str; 4] = ["left", "right", "top", "bottom"];
 pub struct Display {
     /// Connector (`DP-4`, `headless-2`).
     pub name: String,
-    /// niri's stable "Make Model Serial" (the connector when nothing is known).
+    /// The stable "Make Model Serial" (the connector when nothing is known).
     #[serde(default)]
     pub identity: String,
     pub x: i32,
@@ -73,26 +72,6 @@ impl Display {
     pub fn matches(&self, target: &str) -> bool {
         target.eq_ignore_ascii_case(&self.name) || target.eq_ignore_ascii_case(self.identity())
     }
-}
-
-/// The enabled outputs niri reports, left to right.
-pub fn displays_from_niri(outs: &Outputs) -> Vec<Display> {
-    let mut v: Vec<Display> = outs
-        .values()
-        .filter_map(|o| {
-            let l = o.logical?;
-            Some(Display {
-                name: o.name.clone(),
-                identity: outputs::identity(o),
-                x: l.x,
-                y: l.y,
-                width: l.width as i32,
-                height: l.height as i32,
-            })
-        })
-        .collect();
-    v.sort_by(|a, b| (a.x, a.y, &a.name).cmp(&(b.x, b.y, &b.name)));
-    v
 }
 
 /// The display named by `main` (connector or identity), else the largest
@@ -364,23 +343,6 @@ pub mod tests {
         let ds = vec![d("R", 1920, 1920, 1080), d("L", 0, 1920, 1080)];
         assert_eq!(main_display(&ds, None).unwrap().name, "L");
         assert!(main_display(&[], None).is_none());
-    }
-
-    #[test]
-    fn niri_outputs_become_displays() {
-        let outs: Outputs =
-            serde_json::from_str(include_str!("../../tests/fixtures/outputs-three.json")).unwrap();
-        let ds = displays_from_niri(&outs);
-        let names: Vec<_> = ds.iter().map(|d| d.name.as_str()).collect();
-        assert_eq!(names, vec!["DP-2", "DP-1", "HDMI-A-1"]);
-        let rs = roles(&ds, None);
-        assert_eq!(rs["DP-1"][0], "main");
-        assert_eq!(rs["DP-2"][..2], ["left", "portrait"]);
-        assert_eq!(rs["HDMI-A-1"][0], "right");
-        assert_eq!(
-            ds[1].identity(),
-            "Samsung Electric Company Odyssey G95NC H1AK500000"
-        );
     }
 
     #[test]

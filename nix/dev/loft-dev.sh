@@ -346,7 +346,7 @@ EOF
 # would map their surfaces on the host, over KWin, and take its input.
 set -u
 d="$LOFT_DEV_DIR"
-env -u DBUS_SESSION_BUS_ADDRESS -u WAYLAND_DISPLAY -u DISPLAY -u NIRI_SOCKET XDG_RUNTIME_DIR="$d/host" \
+env -u DBUS_SESSION_BUS_ADDRESS -u WAYLAND_DISPLAY -u DISPLAY XDG_RUNTIME_DIR="$d/host" \
   WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_RENDER_DRM_DEVICE="$LOFT_DEV_NODE" WLR_LIBINPUT_NO_DEVICES=1 \
   WLR_HEADLESS_OUTPUTS=1 \
   "$LOFT_DEV_SWAY" --unsupported-gpu -c "$d/host-sway.conf" > "$d/host.log" 2>&1 &
@@ -388,7 +388,7 @@ CONF
   [ -S "$d/run/system-bus" ] || { echo "loft-dev: the stub system bus did not start (see $d/system-bus.log)" >&2; exit 1; }
   sys_bus=(DBUS_SYSTEM_BUS_ADDRESS="unix:path=$d/run/system-bus")
 fi
-exec env -u DBUS_SESSION_BUS_ADDRESS -u DISPLAY -u NIRI_SOCKET -u WAYLAND_SOCKET -u SWAYSOCK "${sys_bus[@]}" \
+exec env -u DBUS_SESSION_BUS_ADDRESS -u DISPLAY -u WAYLAND_SOCKET -u SWAYSOCK "${sys_bus[@]}" \
   HOME="$d/home" XDG_CONFIG_HOME="$d/home/.config" XDG_DATA_HOME="$d/home/.local/share" \
   XDG_CACHE_HOME="$d/home/.cache" XDG_STATE_HOME="$d/home/.local/state" \
   XDG_RUNTIME_DIR="$d/run" WAYLAND_DISPLAY="$d/run/wayland-loft" \

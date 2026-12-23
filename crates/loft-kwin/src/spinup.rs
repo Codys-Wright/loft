@@ -1,6 +1,6 @@
 //! Opening a Space's apps under KWin (docs/KWIN.md §4.15): the shell sends
 //! `{"cmd": "openSpace", "space", "activity", "focus", "apps": [...]}` with
-//! the apps `loft-niri space specs --displays` resolved (each with the
+//! the apps `loft-config space specs --displays` resolved (each with the
 //! display its role is on). Here:
 //!
 //! - **find**: a window of the Space's Activity that matches the app

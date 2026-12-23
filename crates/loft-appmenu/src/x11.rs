@@ -1,6 +1,6 @@
-//! X11 windows under niri's xwayland-satellite.
+//! X11 windows whose pid is the X server's.
 //!
-//! niri reports xwayland-satellite's pid for every X11 window, so the pid
+//! A compositor may report Xwayland's own pid for an X11 window, which
 //! can't identify the app. The X server can: `_NET_ACTIVE_WINDOW` on the
 //! root is the focused X11 window — the very id X11 apps (Electron, GTK with
 //! appmenu-gtk-module) pass to RegisterWindow — and its `_NET_WM_PID` is the
@@ -9,7 +9,7 @@
 use x11rb::connection::Connection as _;
 use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _};
 
-/// The pid niri reports for X11 windows.
+/// Whether a window's pid is the X server's.
 pub fn is_xwayland_bridge(pid: u32) -> bool {
     std::fs::read_to_string(format!("/proc/{pid}/comm"))
         .map(|c| is_bridge_comm(c.trim()))

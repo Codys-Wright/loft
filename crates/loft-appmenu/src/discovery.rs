@@ -4,8 +4,8 @@
 //!
 //! This is what makes the global menu work when another registrar (Plasma's
 //! kded appmenu) owns the name, and the only way to see GTK menubars at all
-//! (GTK publishes their paths through X11 properties / gtk-shell, which niri
-//! doesn't have).
+//! (GTK publishes their paths through X11 properties / gtk-shell, which KWin
+//! doesn't speak).
 
 use std::collections::{HashMap, HashSet, VecDeque};
 

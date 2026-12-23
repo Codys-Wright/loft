@@ -2,8 +2,8 @@
 //! and the expected windows of `loft open` and of a Space's apps (`openSpace`,
 //! §4.15). bridge.js does the placing; here:
 //!
-//! - **rules**: `loft-niri --json windows kwin-rules --displays …` turns the
-//!   `window-rules` records (niri.json + the Nix seed) into what the script
+//! - **rules**: `loft-config --json windows kwin-rules --displays …` turns the
+//!   `window-rules` records (desktop.json + the Nix seed) into what the script
 //!   matches, with display roles resolved on KWin's outputs. Sent to the
 //!   script as `setWindowRules` (with the Activities' names, which the script
 //!   can't read: from activities.rs's report, the one the shell gets) at
@@ -126,7 +126,7 @@ pub fn find_activity<'a>(want: &str, list: &'a [ActivityName]) -> Option<&'a Act
 }
 
 /// The roles, plus every output of the state as a connector (so a connector
-/// is known even when loft-niri's rules couldn't be read).
+/// is known even when loft-config's rules couldn't be read).
 pub fn with_outputs(roles: &BTreeMap<String, Vec<String>>, state: &Value) -> BTreeMap<String, Vec<String>> {
     let mut out = roles.clone();
     for o in state["outputs"].as_array().into_iter().flatten() {
@@ -303,7 +303,7 @@ pub fn describe_roles(roles: &BTreeMap<String, Vec<String>>) -> String {
     roles.iter().map(|(c, rs)| format!("{c}: {}", rs.join(" "))).collect::<Vec<_>>().join(", ")
 }
 
-/// `--displays` for loft-niri, from the state's outputs.
+/// `--displays` for loft-config, from the state's outputs.
 pub fn displays_arg(state: &Value) -> String {
     let ds: Vec<Value> = state["outputs"]
         .as_array()
@@ -331,9 +331,9 @@ pub fn mtimes(paths: &[PathBuf]) -> Vec<Option<SystemTime>> {
     paths.iter().map(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok()).collect()
 }
 
-/// `loft-niri windows kwin-rules`: `{rules, roles, sources}`.
+/// `loft-config windows kwin-rules`: `{rules, roles, sources}`.
 pub async fn fetch_rules(displays: &str) -> Result<Value, String> {
-    let bin = std::env::var("LOFT_NIRI").unwrap_or_else(|_| "loft-niri".into());
+    let bin = std::env::var("LOFT_CONFIG_BIN").unwrap_or_else(|_| "loft-config".into());
     let out = tokio::process::Command::new(&bin)
         .args(["--json", "windows", "kwin-rules", "--displays", displays])
         .stdin(std::process::Stdio::null())
@@ -343,7 +343,7 @@ pub async fn fetch_rules(displays: &str) -> Result<Value, String> {
     let v: Value = serde_json::from_slice(&out.stdout)
         .map_err(|e| format!("{bin} windows kwin-rules: {e}: {}", String::from_utf8_lossy(&out.stderr).trim()))?;
     if v["ok"] == false {
-        return Err(v["error"].as_str().unwrap_or("loft-niri failed").to_string());
+        return Err(v["error"].as_str().unwrap_or("loft-config failed").to_string());
     }
     Ok(v)
 }

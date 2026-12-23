@@ -8,8 +8,7 @@
 #                   helpers (ports, flake updates, cleaner, media tools), the capture
 #                   helpers (scrolling-capture stitcher down and sideways — sticky panels,
 #                   no-overlap fallback, direction detection —, Auto Scroll's stop logic with
-#                   a fake loft-pointer, recording zooms, the workspace panorama's layout math
-#                   on recorded niri JSON and a run against a fake niri), Apps to leave alone
+#                   a fake loft-pointer, recording zooms), Apps to leave alone
 #                   → xremap (tests/test_keys.py), spaces/templates and the instance fixtures
 #                   against schemas/space-1.json, shell-binds → the Plasma session's KWin
 #                   shortcut script and the record/revert of taken keys (tests/test_kwinkeys.py),
@@ -23,14 +22,14 @@
 #                   against the frozen v1 renderer, tests/v1_reference.py, and
 #                   tests/test_render_units.py the per-unit cache keys and hook diffing)
 #   ghostty-config  each rendered ghostty.conf passes `ghostty +validate-config`
-#   loft-niri       the crate builds and its tests pass (incl. `niri validate`; spaces:
-#                   roles over the wallsets fixtures, templates + instances, golden
-#                   spaces.kdl validated with base.kdl, activation plans)
-#   loft-niri-clippy  `cargo clippy --all-targets -D warnings`
+#   loft-config     the crate builds and its tests pass (shortcuts, window rules, an older
+#                   install's niri.json carried over; spaces: roles over the wallsets
+#                   fixtures, templates + instances)
+#   loft-config-clippy  `cargo clippy --all-targets -D warnings`
 #   loft-appmenu    the global menu daemon builds and its tests pass
 #   loft-appmenu-clippy  the same clippy gate for it
 #   loft-kwin       the KWin backend daemon builds and its tests pass (KWin snapshots →
-#                   niri-shaped windows/workspaces: stable ids, one workspace per
+#                   windows/workspaces: stable ids, one workspace per
 #                   desktop × output, focus and timestamps)
 #   loft-kwin-clippy  the same clippy gate for it
 #   loft-sleep      the sleep watcher builds and its tests pass (fake BlueZ adapters +
@@ -42,7 +41,7 @@
 #   spicetify-live  Spotify's live recolor extension (spicetify/loft-live.js): colors.css
 #                   re-read cache-busted and swapped in at the same cascade slot
 #   loft-input      the test driver builds and its tests pass (keymaps, combos,
-#                   script parsing, bind lookup, screenshot geometry), and loft-pointer's
+#                   script parsing, screenshot geometry), and loft-pointer's
 #                   Auto Scroll pacing / stop / restore logic (motion + wheel only, vertical
 #                   or horizontal)
 #   loft-input-clippy  the same clippy gate for it
@@ -88,10 +87,12 @@
           ../tests
           ../schemas
           ../spaces
-          # tests/test_parity.py: the shell binds' generated block, and the
-          # binds niri already has.
-          ../niri/shell-binds.kdl.in
-          ../niri/base.kdl
+          # tests/test_parity.py, tests/test_kwinkeys.py: the default shortcuts.
+          ../shortcuts
+          # tests/test_kwinkeys.py: the launcher's modes.
+          ../launcher/loft-launcher.sh
+          # tests/test_mcp.py: the window rule fields.
+          ../crates/loft-config/src/window_rules.rs
         ];
       };
       check =
@@ -177,15 +178,15 @@
           touch $out
         '';
 
-        loft-niri = self'.packages.loft-niri;
+        loft-config = self'.packages.loft-config;
 
-        loft-niri-clippy = self'.packages.loft-niri.overrideAttrs (old: {
-          pname = "loft-niri-clippy";
+        loft-config-clippy = self'.packages.loft-config.overrideAttrs (old: {
+          pname = "loft-config-clippy";
           nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.clippy ];
           dontCargoBuild = true;
           doCheck = false;
           buildPhase = ''
-            cargo clippy --offline -p loft-niri --all-targets -- -D warnings
+            cargo clippy --offline -p loft-config --all-targets -- -D warnings
           '';
           installPhase = "touch $out";
         });

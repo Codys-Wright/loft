@@ -18,11 +18,10 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use serde_json::{Map, Value, json};
 
-use super::apps::Win;
 use super::expr::slug;
+use super::kwin::KWinWindow;
 use super::model::{BUILTIN, Catalog, Env, Overlay, merge_patch};
-use super::plan::State;
-use super::roles;
+use super::roles::{self, Display};
 use crate::state::write_atomic;
 
 /// Ids name files and workspaces: lowercase letters, digits, `-` and `_`.
@@ -388,24 +387,23 @@ pub fn portable_command(mut args: Vec<String>) -> Option<Vec<String>> {
     Some(args)
 }
 
-/// A space document capturing what the displays show now: each display's
-/// active workspace becomes the space's workspace on that display's role,
-/// with its windows as apps (column order and widths; `exec` from the
-/// process's command line). Displays showing nothing are `keep`. The space
-/// gets its own workspaces (`<id>`, `<id>/<role>`): its first activation
-/// gathers the windows there.
+/// A space document capturing the current Activity's windows: each display's
+/// become the apps of its role, left to right, maximized or at their share
+/// of the width (`exec` from the process's command line). Displays showing
+/// nothing are `keep`.
 pub fn capture(
-    st: &State,
-    wins: &[Win],
+    all: &[Display],
+    main: Option<&str>,
+    wins: &[KWinWindow],
     commands: &dyn Fn(i32) -> Option<Vec<String>>,
     id: &str,
     name: &str,
     icon: &str,
 ) -> Value {
-    let roles_of = roles::roles(&st.displays, st.main.as_deref());
-    let main = roles::main_display(&st.displays, st.main.as_deref()).map(|d| d.name.clone());
+    let roles_of = roles::roles(all, main);
+    let main = roles::main_display(all, main).map(|d| d.name.clone());
     let mut displays = Map::new();
-    let mut ordered: Vec<&roles::Display> = st.displays.iter().collect();
+    let mut ordered: Vec<&Display> = all.iter().collect();
     ordered.sort_by_key(|d| (Some(&d.name) != main.as_ref(), d.x, d.y));
     for d in ordered {
         let rs = roles_of.get(&d.name).cloned().unwrap_or_default();
@@ -414,23 +412,15 @@ pub fn capture(
             .find(|r| !displays.contains_key(*r) && *r != "*")
             .cloned();
         let Some(role) = role else { continue };
-        let ws = st
-            .workspaces
+        let mut on: Vec<&KWinWindow> = wins
             .iter()
-            .find(|w| w.output.as_deref() == Some(&d.name) && w.is_active);
-        let mut on: Vec<&Win> = ws
-            .map(|ws| {
-                wins.iter()
-                    .filter(|w| {
-                        w.workspace_id == Some(ws.id)
-                            && w.app_id
-                                .as_deref()
-                                .is_some_and(|a| !SHELL_APP_IDS.contains(&a))
-                    })
-                    .collect()
+            .filter(|w| {
+                w.output == d.name
+                    && !w.app_id.is_empty()
+                    && !SHELL_APP_IDS.contains(&w.app_id.as_str())
             })
-            .unwrap_or_default();
-        on.sort_by_key(|w| (w.floating, w.column.unwrap_or(usize::MAX), w.id));
+            .collect();
+        on.sort_by(|a, b| a.geometry[0].total_cmp(&b.geometry[0]));
         if on.is_empty() && role != "main" {
             displays.insert(role, json!("keep"));
             continue;
@@ -438,8 +428,8 @@ pub fn capture(
         let mut apps: Vec<Value> = Vec::new();
         let mut ids: Vec<String> = Vec::new();
         for w in on {
-            let app_id = w.app_id.clone().unwrap_or_default();
-            let short = app_id.rsplit('.').next().unwrap_or(&app_id);
+            let app_id = &w.app_id;
+            let short = app_id.rsplit('.').next().unwrap_or(app_id);
             let mut aid = slug(short);
             if aid.is_empty() {
                 aid = "app".into();
@@ -453,7 +443,7 @@ pub fn capture(
             ids.push(aid.clone());
             let mut app = Map::new();
             app.insert("id".into(), json!(aid));
-            match w.pid.and_then(commands) {
+            match (w.pid > 0).then_some(w.pid).and_then(commands) {
                 Some(cmd) => {
                     app.insert("exec".into(), json!(cmd));
                 }
@@ -463,12 +453,12 @@ pub fn capture(
             }
             app.insert(
                 "match".into(),
-                json!({ "appId": format!("^{}$", regex::escape(&app_id)) }),
+                json!({ "appId": format!("^{}$", regex::escape(app_id)) }),
             );
-            if w.floating {
-                app.insert("open".into(), json!("floating"));
+            if w.maximized {
+                app.insert("open".into(), json!("maximized"));
             } else if d.width > 0 {
-                let f = f64::from(w.size.0) / f64::from(d.width);
+                let f = w.geometry[2] / f64::from(d.width);
                 if f >= 0.95 {
                     app.insert("open".into(), json!("maximized"));
                 } else if f > 0.05 {
@@ -530,7 +520,7 @@ mod tests {
     use crate::spaces::roles::Display;
 
     fn scratch(name: &str) -> PathBuf {
-        crate::config::tests_support::scratch(name)
+        crate::state::tests::scratch(name)
     }
 
     fn names(cat: &Catalog) -> Vec<String> {
@@ -711,51 +701,28 @@ mod tests {
             width: w,
             height: h,
         };
-        let ws = |id: u64, out: &str, active: bool| niri_ipc::Workspace {
-            id,
-            idx: 1,
-            name: None,
-            output: Some(out.into()),
-            is_urgent: false,
-            is_active: active,
-            is_focused: false,
-            active_window_id: None,
-        };
-        let st = State {
-            displays: vec![
-                disp("L", 0, 1440, 2560),
-                disp("C", 1440, 3440, 1440),
-                disp("R", 4880, 2560, 1440),
-            ],
-            workspaces: vec![
-                ws(1, "L", true),
-                ws(2, "C", true),
-                ws(3, "R", true),
-                ws(4, "C", false),
-            ],
-            focused_window: None,
-            main: None,
-        };
-        let win = |id: u64, app: &str, wsid: u64, col: usize, w: i32, pid: i32| Win {
-            id,
-            app_id: Some(app.into()),
-            workspace_id: Some(wsid),
-            column: Some(col),
-            size: (w, 1000),
-            pid: Some(pid),
-            ..Default::default()
+        let displays = [
+            disp("L", 0, 1440, 2560),
+            disp("C", 1440, 3440, 1440),
+            disp("R", 4880, 2560, 1440),
+        ];
+        let win = |app: &str, out: &str, x: f64, w: f64, pid: i32| KWinWindow {
+            app_id: app.into(),
+            pid,
+            output: out.into(),
+            geometry: [x, 0.0, w, 1000.0],
+            maximized: false,
         };
         let wins = vec![
-            win(10, "kitty", 2, 2, 1135, 100),
-            win(11, "dev.zed.Zed", 2, 1, 2305, 101),
-            win(12, "kitty", 2, 3, 1135, 102),
-            win(13, "org.rncbc.qpwgraph", 3, 1, 2560, 103),
-            win(14, "elsewhere", 4, 1, 100, 104),
-            win(15, "org.quickshell", 2, 4, 800, 105),
-            win(16, "half", 2, 5, 1700, 106),
+            win("kitty", "C", 100.0, 1135.0, 100),
+            win("dev.zed.Zed", "C", 0.0, 2305.0, 101),
+            win("kitty", "C", 200.0, 1135.0, 102),
+            win("org.rncbc.qpwgraph", "R", 0.0, 2560.0, 103),
+            win("org.quickshell", "C", 300.0, 800.0, 105),
+            win("half", "C", 400.0, 1700.0, 106),
         ];
         let cmds = |pid: i32| (pid != 101).then(|| vec![format!("cmd{pid}")]);
-        let doc = capture(&st, &wins, &cmds, "now", "Now", "󰕰");
+        let doc = capture(&displays, None, &wins, &cmds, "now", "Now", "󰕰");
         let d = &doc["displays"];
         let ids: Vec<_> = d["main"]["apps"]
             .as_array()

@@ -98,7 +98,7 @@ pub struct Bound {
     pub workspace: String,
     /// Apps in column order (resolved JSON; spin-up is phase P3's).
     pub apps: Vec<Value>,
-    /// niri workspace `layout {}` overrides, KDL as JSON (see `render`).
+    /// Kept from older documents (niri's per-workspace layout); nothing reads it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub layout: Option<Map<String, Value>>,
 }
@@ -117,11 +117,10 @@ pub struct Space {
     pub target: Target,
     pub startup: String,
     pub archived: bool,
-    /// A niri Space. false: only Loft settings for a KDE Activity
-    /// (docs/KWIN.md §4.2), which niri leaves out of its Spaces (Mod+N,
-    /// the switcher, spaces.kdl): `"niri": false`, or an `activity` link
-    /// that binds no workspace (nothing niri could show).
-    pub niri: bool,
+    /// In the order the switcher goes through. false: only Loft settings for
+    /// a KDE Activity (docs/KWIN.md §4.2): `"niri": false` in the document
+    /// (the key's old name), or an `activity` link that binds no workspace.
+    pub listed: bool,
     /// The whole resolved document (dock, bar, menubar, focus, theme,
     /// facets, wallpapers … for the shell).
     pub doc: Value,
@@ -157,7 +156,7 @@ impl Space {
         }
     }
 
-    /// niri matches workspace names case-insensitively.
+    /// Workspace names are case-insensitive.
     pub fn owns(&self, workspace: &str) -> bool {
         self.workspaces()
             .iter()
@@ -397,7 +396,7 @@ fn parse_space(doc: Value, base: &str) -> Result<Space> {
     let startup = enum_field("startup", &["first-activate", "login", "never"])?
         .unwrap_or_else(|| "first-activate".into());
     let linked = str_field(&doc, "activity").is_some_and(|a| !a.is_empty());
-    let niri = match doc.get("niri") {
+    let listed = match doc.get("niri") {
         None | Some(Value::Null) => {
             !linked || displays.values().any(|b| matches!(b, Binding::Bound(_)))
         }
@@ -417,7 +416,7 @@ fn parse_space(doc: Value, base: &str) -> Result<Space> {
         fold,
         target,
         startup,
-        niri,
+        listed,
         id,
         doc,
         source: None,
@@ -484,8 +483,7 @@ fn read_docs(dir: &Path, overlay: &Overlay) -> Vec<(PathBuf, Result<Value>)> {
                 None => std::fs::read_to_string(&p)
                     .with_context(|| format!("reading {}", p.display()))
                     .and_then(|t| {
-                        serde_json::from_str(&t)
-                            .with_context(|| format!("parsing {}", p.display()))
+                        serde_json::from_str(&t).with_context(|| format!("parsing {}", p.display()))
                     }),
             };
             Some((p, v))
@@ -627,10 +625,13 @@ impl Catalog {
         self.spaces = keep;
     }
 
-    /// The spaces Mod+1…9 and the switcher cycle through, in order (niri's:
-    /// not archived, not KDE-only).
+    /// The spaces the switcher goes through, in order: not archived, not
+    /// only settings for an Activity.
     pub fn active(&self) -> Vec<&Space> {
-        self.spaces.iter().filter(|s| !s.archived && s.niri).collect()
+        self.spaces
+            .iter()
+            .filter(|s| !s.archived && s.listed)
+            .collect()
     }
 
     /// By id, or by 1-based position among the active spaces.
@@ -691,12 +692,12 @@ pub mod tests {
     }
 
     #[test]
-    fn kde_only_documents_stay_out_of_niri() {
-        let dir = std::env::temp_dir().join(format!("loft-niri-kde-only-{}", std::process::id()));
+    fn kde_only_documents_are_not_listed() {
+        let dir = std::env::temp_dir().join(format!("loft-config-kde-only-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let docs = [
-            // A niri Space linked to an Activity by name: still niri's.
+            // A Space linked to an Activity by name: still listed.
             json!({"kind": "space", "id": "music", "name": "Music", "activity": "Music",
                    "displays": {"main": {}}}),
             // Settings made for an Activity (no workspace bound): KDE-only.
@@ -708,16 +709,19 @@ pub mod tests {
             json!({"kind": "space", "id": "plain", "name": "Plain", "displays": {"main": {}}}),
         ];
         for d in &docs {
-            std::fs::write(dir.join(format!("{}.json", d["id"].as_str().unwrap())), d.to_string())
-                .unwrap();
+            std::fs::write(
+                dir.join(format!("{}.json", d["id"].as_str().unwrap())),
+                d.to_string(),
+            )
+            .unwrap();
         }
         let cat = Catalog::load(Some(&dir), &env());
         assert!(cat.problems.is_empty(), "{:?}", cat.problems);
         let ids: Vec<_> = cat.active().iter().map(|s| s.id.as_str()).collect();
         assert_eq!(ids, ["music", "plain"]);
         // Still in the catalog (KWin finds them by id).
-        assert!(!cat.find("coding").unwrap().niri);
-        assert!(!cat.find("edit").unwrap().niri);
+        assert!(!cat.find("coding").unwrap().listed);
+        assert!(!cat.find("edit").unwrap().listed);
         assert_eq!(cat.find("2").unwrap().id, "plain");
         let bad = json!({"kind": "space", "id": "x", "name": "X", "niri": "no", "displays": {}});
         assert!(instantiate(&bad, None, &env()).is_err());
@@ -885,7 +889,7 @@ pub mod tests {
 
     #[test]
     fn clashing_workspaces_and_ids_are_reported() {
-        let d = crate::config::tests_support::scratch("spaces-clash");
+        let d = crate::state::tests::scratch("spaces-clash");
         std::fs::create_dir_all(d.join("instances")).unwrap();
         // A project named "music" would take the Music space's workspace.
         std::fs::write(
