@@ -1,0 +1,48 @@
+Backport, unmodified, from KWin's Plasma/6.8 branch:
+https://invent.kde.org/plasma/kwin/-/commit/66623b13a41c17e85cfef2246427b9cbb2bce571
+(master: 8bd4598834180631b8fd16657c941d943cdd5105)
+
+Drop this file once the packaged KWin has that commit. 6.8.0 to 6.8.4 don't;
+no released version did when this was added. The build then stops here with
+"Reversed (or previously applied) patch detected". 6.7 has different code and
+doesn't get it (nix/packages.nix).
+
+From 66623b13a41c17e85cfef2246427b9cbb2bce571 Mon Sep 17 00:00:00 2001
+From: Xaver Hugl <xaver.hugl@kde.org>
+Date: Tue, 1 Dec 2026 15:54:36 +0100
+Subject: [PATCH] plugins/blur: map the client-side decorated blur region from
+ the surface to the frame
+
+The blur region of a window without server-side decoration is relative to its
+surface. Client-side decorated windows (GTK) put shadows and resize borders
+around the frame, so the surface starts outside the frame and the blurred area
+was shifted right and down by that margin while the window wasn't maximized or
+fullscreen.
+
+BUG: 529559
+
+
+(cherry picked from commit 8bd4598834180631b8fd16657c941d943cdd5105)
+
+Co-authored-by: Petru Mare <marepetru2015@gmail.com>
+---
+ src/plugins/blur/blur.cpp | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/src/plugins/blur/blur.cpp b/src/plugins/blur/blur.cpp
+index f81c644..bce8002 100644
+--- a/src/plugins/blur/blur.cpp
++++ b/src/plugins/blur/blur.cpp
+@@ -465,7 +465,8 @@ RegionF BlurEffect::blurRegion(EffectWindow *w) const
+             } else if (w->decoration()) {
+                 region = content->translated(w->contentsRect().topLeft()) & w->contentsRect();
+             } else {
+-                region = *content & w->contentsRect();
++                // Relative to the surface, which can start outside the frame (client-side shadows)
++                region = content->translated(w->bufferGeometry().topLeft() - w->frameGeometry().topLeft()) & w->contentsRect();
+             }
+             if (frame.has_value()) {
+                 region += frame.value();
+-- 
+2.56.1
+

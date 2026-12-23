@@ -921,6 +921,15 @@ window menus apps with their own title bars ask for go to Loft, §4.4). The thir
 `nix/kwin/unique-script-ids.patch`, is always on: a KWin script id is never handed out
 twice, so a client churning throwaway scripts (kdotool) can't stop Loft's (§4.18).
 
+On KWin 6.8 it also carries `nix/kwin/blur-region-client-side-shadow.patch`, upstream's
+[66623b13](https://invent.kde.org/plasma/kwin/-/commit/66623b13a41c17e85cfef2246427b9cbb2bce571)
+unmodified, always on. KWin placed the blur region of a window that draws its own shadow
+(GTK 4.24 menus with `backdrop-filter`) relative to its frame, not its surface, so the blur
+was shifted right and down by the shadow's margin. It is on the Plasma/6.8 branch but in
+no release up to 6.8.4. **Drop it when the packaged KWin has it**: the build then stops with
+"Reversed (or previously applied) patch detected". 6.7 has other code there and doesn't
+get the patch.
+
 **The patch** (`nix/kwin/tile-while-moving-modifier.patch`, ~30 lines, upstreamable):
 a kcfg entry `[Windows] TileWhileMovingModifier` = `Shift` (default) | `Alt` | `Ctrl` |
 `Meta`, read in `Options::syncFromKcfgc()` next to `ElectricBorderTiling` into
