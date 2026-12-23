@@ -20,7 +20,6 @@ import Quickshell.Services.UPower
 Singleton {
     id: root
 
-    readonly property bool kde: Compositor.backend === "kwin"
     readonly property var times: LockSleepConfig
 
     property string applyError: ""
@@ -55,11 +54,10 @@ Singleton {
     readonly property string lockKey: `${times.ready} ${after("lock")}`
     onLockKeyChanged: schedule()
     onGivenChanged: schedule()
-    onKdeChanged: schedule()
     Component.onCompleted: schedule()
 
     function schedule() {
-        if (kde && times.ready)
+        if (times.ready)
             debounce.restart();
     }
 

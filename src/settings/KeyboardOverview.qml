@@ -11,12 +11,11 @@ ColumnLayout {
     id: overview
     spacing: 12
 
-    readonly property bool kde: Compositor.backend === "kwin"
-    readonly property string layout: kde ? "" : (NiriSettings.value("input.keyboard.xkb.layout") || "us")
-    readonly property int delay: kde ? KdeInput.repeatDelay : (NiriSettings.value("input.keyboard.repeat-delay") ?? 600)
-    readonly property int rate: kde ? KdeInput.repeatRate : (NiriSettings.value("input.keyboard.repeat-rate") ?? 25)
+    readonly property string layout: KdeInput.xkbLayout
+    readonly property int delay: KdeInput.repeatDelay
+    readonly property int rate: KdeInput.repeatRate
     readonly property int remapCount: Object.keys(KeyRemaps.everywhere ?? {}).length + Object.keys(KeyRemaps.appRules ?? {}).length
-    readonly property int shortcutCount: NiriSettings.shortcuts.length
+    readonly property int shortcutCount: LoftConfig.shortcuts.length
 
     PageIntro {
         icon: "󰌌"

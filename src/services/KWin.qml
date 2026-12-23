@@ -7,7 +7,7 @@ import Quickshell.Io
 // Live KWin state + actions: the KWin backend of services/Compositor.qml
 // (docs/KWIN.md §3). `loft-kwin` (crates/loft-kwin) loads the loft-bridge
 // KWin script and relays its snapshots as niri-shaped records, so this file
-// has the same surface as Niri.qml. Only runs in a KWin session.
+// is Compositor's only backend. Only runs in a KWin session.
 Singleton {
     id: root
 
@@ -24,7 +24,7 @@ Singleton {
     readonly property var focusedWorkspace: workspaces.find(w => w.is_focused) ?? null
     // KWin's Overview / Grid View / Present Windows effect is running
     // (loft-bridge asks KWin, docs/KWIN.md §4.9): wallpapers and the bar
-    // react as they do to niri's overview.
+    // react to it.
     property bool overviewOpen: false
     property var keyboardLayouts: ({ names: [], current_idx: 0 })
     property var activities: []
@@ -42,8 +42,6 @@ Singleton {
 
     // What KWin offers, for Compositor.capabilities (menus hide the rest).
     readonly property var capabilities: ({
-            columns: false,
-            floating: false,
             minimize: true,
             overview: true,
             // loft-kwin shot (KWin's ScreenShot2).
@@ -58,12 +56,13 @@ Singleton {
             // Loft's decoration: right-click / held green → the window
             // menu (windowActionsMenuRequested). Minimize is KWin's own.
             titleBarEvents: true,
-            configReload: false,
             // KWin puts its title bar (Loft's decoration) on the shell's own
             // windows too: WindowChrome leaves out its traffic lights.
             serverDecorations: true,
             // Spaces are KDE Activities, one per Space (Spaces.qml).
             spaces: true,
+            // No ext-session-lock: Plasma's locker locks (Lock.qml).
+            sessionLock: false,
             // Loft's shortcuts report press, repeat and release
             // (shortcutKey; docs/KWIN.md §4.13): the quit guard's hold.
             shortcutKeys: true
@@ -277,13 +276,6 @@ Singleton {
             moveWindowToOutput(w.id, outputs[(outputs.indexOf(here) + 1) % outputs.length]);
     }
 
-    // KWin windows all float; there's no tiling to toggle (capabilities.floating).
-    function toggleFloating(id) {
-    }
-
-    function setFloating(id, floating) {
-    }
-
     function setMinimized(id, minimized) {
         windowCmd("setMinimized", id, { value: minimized });
     }
@@ -306,9 +298,6 @@ Singleton {
 
     function setWindowHeightPercent(id, percent) {
         windowCmd("geometryPercent", id, { height: percent });
-    }
-
-    function resetWindowHeight(id) {
     }
 
     function moveFloatingWindowPercent(id, x, y) {
@@ -335,7 +324,7 @@ Singleton {
         send({ cmd: "toggleOverview" });
     }
 
-    // Like niri's screenshot-window: writes `path`, copies it, then
+    // Writes `path`, copies it, then
     // screenshotTaken(path).
     function screenshotWindow(id, path, showPointer) {
         const w = windowMap[id];
@@ -373,7 +362,7 @@ Singleton {
         send({ cmd: "activities" });
     }
 
-    // A space's apps (`loft-niri space specs`) into its Activity: loft-kwin
+    // A space's apps (`space specs`) into its Activity: loft-kwin
     // finds the open ones, moves them to their displays, starts the rest
     // (crates/loft-kwin/src/spinup.rs). focus: switch to the Activity first.
     function openSpace(space, activity, apps, notes, focus) {
@@ -389,27 +378,6 @@ Singleton {
     // Put a window on these activities ([] = all); follow: switch there too.
     function setWindowActivities(id, activities, follow) {
         windowCmd("setWindowActivities", id, { activities: activities, follow: follow === true });
-    }
-
-    // Scrolling-layout columns: niri only (capabilities.columns).
-    function maximizeColumn(id) {
-        if (id !== undefined && id !== null)
-            maximizeToEdges(id);
-    }
-
-    function setColumnWidthPercent(id, percent) {
-    }
-
-    function expandColumn(id) {
-    }
-
-    function centerVisibleColumns(id) {
-    }
-
-    function expelWindowFromColumn(id) {
-    }
-
-    function consumeOrExpelWindowLeft(id) {
     }
 
     Component.onCompleted: if (wanted)

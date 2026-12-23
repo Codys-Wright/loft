@@ -123,7 +123,7 @@ FloatingWindow {
         }
     }
 
-    // Active = niri's focused window is this one (the glass dims, the
+    // Active = the focused window is this one (the glass dims, the
     // traffic lights turn grey otherwise).
     readonly property bool focusedHere: !Compositor.available || (Compositor.focusedWindow?.title === window.title)
 

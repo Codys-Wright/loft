@@ -250,7 +250,7 @@ Singleton {
     // stream_window, which follows the window as it moves).
     function recordWindow() {
         const w = Compositor.focusedWindow;
-        const uuid = Compositor.backend === "kwin" && w ? KWin.uuid(w.id) : "";
+        const uuid = w ? KWin.uuid(w.id) : "";
         if (!(Compositor.capabilities.windowRecording ?? false) || uuid === "") {
             failed("No window to record", "Focus a window first");
             return;
@@ -270,7 +270,7 @@ Singleton {
         const name = screenFocused?.name ?? "";
         Compositor.shutter();
         // KWin has no wlr-screencopy (grim): its ScreenShot2, via loft-kwin.
-        const argv = Compositor.backend === "kwin" ? KWin.screenshotArgv(name, out, cfg.showPointer) : ["sh", "-c", 'mkdir -p "$(dirname "$2")" && exec grim ${3:+-c} ${1:+-o "$1"} "$2"', "sh", name, out, cfg.showPointer ? "1" : ""];
+        const argv = KWin.screenshotArgv(name, out, cfg.showPointer);
         exec(argv, (code, _out, err) => code === 0 ? shotDone(out) : failed("Screenshot failed", err));
     }
 
@@ -319,7 +319,7 @@ Singleton {
             const f = `${tmp}/frozen-${s.name}-${Date.now()}.png`;
             shots[s.name] = f;
             const name = s.name.replace(/'/g, "");
-            cmds.push(Compositor.backend === "kwin" ? `'${KWin.bin}' shot screen '${name}' '${f}'` : `grim -o '${name}' '${f}'`);
+            cmds.push(`'${KWin.bin}' shot screen '${name}' '${f}'`);
         }
         exec(["sh", "-c", `rm -f "$1"/frozen-*.png; mkdir -p "$1" && ${cmds.join(" && ")}`, "sh", tmp], (code, _out, err) => {
             if (code !== 0) {

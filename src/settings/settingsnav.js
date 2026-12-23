@@ -36,10 +36,10 @@ var pages = {
     locksleep: { label: "Lock & Sleep", icon: "󰒲", badge: "indigo", keywords: ["lock and sleep", "screen saver", "idle", "dim", "display off", "screen off", "displays off", "timeout", "auto lock", "grace", "suspend", "sleep", "hibernate", "hybrid sleep", "power", "power button", "battery", "lid", "keep awake", "caffeine", "bluetooth"] },
     notifications: { label: "Notifications", icon: "󰂚", badge: "red", keywords: ["do not disturb", "dnd", "banners", "alerts", "focus", "schedule"] },
     displays: { label: "Displays", icon: "󰍹", badge: "teal", keywords: ["monitors", "resolution", "scale", "arrangement", "refresh rate"] },
-    windows: { label: "Spaces & Windows", icon: "󰖲", badge: "indigo", children: ["spaces", "layout", "windowrules"], keywords: ["windows", "workspaces", "tiling"] },
+    windows: { label: "Spaces & Windows", icon: "󰖲", badge: "indigo", children: ["spaces", "layout", "windowrules"], keywords: ["windows", "workspaces"] },
     spaces: { label: "Spaces", icon: "󰕰", badge: "indigo", parent: "windows", feature: "spaces", summary: "Functional desktops across every display", keywords: ["workspaces", "desktops", "activities"] },
-    layout: { label: "Layout & Motion", icon: "󰕰", badge: "mint", parent: "windows", summary: "Gaps, column widths, animations", keywords: ["gaps", "animations", "window layout", "struts", "animation speed", "effects", "desktop effects", "wobbly windows", "magic lamp", "blur", "overview"] },
-    windowrules: { label: "Window Rules", icon: "󰖲", badge: "teal", parent: "windows", summary: "Where and how each app's windows open", keywords: ["rules", "floating", "opacity", "glass windows"] },
+    layout: { label: "Layout & Motion", icon: "󰕰", badge: "mint", parent: "windows", summary: "Animation speed and KWin's effects", keywords: ["animations", "window layout", "animation speed", "effects", "desktop effects", "wobbly windows", "magic lamp", "blur", "overview"] },
+    windowrules: { label: "Window Rules", icon: "󰖲", badge: "teal", parent: "windows", summary: "Where and how each app's windows open", keywords: ["rules", "opacity", "glass windows"] },
 
     // ── Tools ───────────────────────────────────────────────────────────
     spotlight: { label: "Spotlight", icon: "󰍉", badge: "blue", keywords: ["quicklinks", "scripts", "bangs", "search engine", "launcher"] },

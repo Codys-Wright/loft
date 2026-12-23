@@ -4,10 +4,10 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// What the dock knows beyond niri: recent files per app (recently-used.xbel
+// What the dock knows beyond the windows: recent files per app (recently-used.xbel
 // + editor workspaces, via `loft dock recents`), Open at Login (XDG
-// autostart, `loft dock autostart`), Assign To (niri window rules in
-// overrides/niri.json, written through loft-niri), docked folders and the
+// autostart, `loft dock autostart`), Assign To (a window rule, written
+// through LoftConfig), docked folders and the
 // Trash (DockFolder), and which stack popup is open.
 Singleton {
     id: root
@@ -279,30 +279,46 @@ Singleton {
         onTriggered: loginList.running = true
     }
 
-    // Start the Open-at-Login apps once per niri session (unless systemd's
+    // Start the Open-at-Login apps once per session (unless systemd's
     // xdg-desktop-autostart.target already does).
     Process {
         id: autostartRun
-        command: ["loft", "dock", "autostart", "run", "--once", Quickshell.env("NIRI_SOCKET") || "session"]
+        command: ["loft", "dock", "autostart", "run", "--once", "session"]
     }
 
-    // ── Assign To (niri window rules) ────────────────────────────────────
-    property var rules: ({})
+    // ── Assign To (a window rule) ────────────────────────────────────────
+    // The user's rules, as LoftConfig stores them: overrides/desktop.json,
+    // else niri.json (before the move to desktop.json).
+    property var savedRules: null
+    property var legacyRules: null
+    readonly property var rules: savedRules ?? legacyRules ?? ({})
+
+    function parseRules(text) {
+        try {
+            return JSON.parse(text)["window-rules"] ?? {};
+        } catch (e) {
+            return {};
+        }
+    }
 
     FileView {
+        id: rulesFile
+        path: `${root.stateDir}/overrides/desktop.json`
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.savedRules = root.parseRules(text())
+        onLoadFailed: root.savedRules = null
+    }
+
+    FileView {
+        id: legacyRulesFile
         path: `${root.stateDir}/overrides/niri.json`
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: {
-            try {
-                const o = JSON.parse(text());
-                root.rules = o["window-rules"] ?? {};
-            } catch (e) {
-                root.rules = {};
-            }
-        }
-        onLoadFailed: root.rules = {}
+        onLoaded: root.legacyRules = root.parseRules(text())
+        onLoadFailed: root.legacyRules = null
     }
 
     // The workspace name the app is assigned to, or "".
@@ -317,15 +333,14 @@ Singleton {
         return clash ? `Desktop ${ws.idx} (${ws.output})` : `Desktop ${ws.idx}`;
     }
 
-    // Assign the app to a workspace (niri: open-on-workspace, which needs a
-    // named workspace), or null for none. An unnamed workspace is named
+    // Assign the app to a workspace (open-on-workspace, which goes
+    // by the workspace's name), or null for none. An unnamed workspace is named
     // "Desktop N" (+ " (OUTPUT)" when N is ambiguous) now, and again by
-    // ensureNamed() whenever niri starts without it — the overrides can't
-    // declare it (the fragment is included twice: it would exist twice).
+    // ensureNamed() whenever the session starts without it.
     function assign(appId, ws) {
         const batch = { window_rules: {} };
         if (!ws) {
-            // Fields merge per app (crates/loft-niri window_rules): drop only this one.
+            // Fields merge per app (window_rules): drop only this one.
             batch.window_rules[appId] = { "open-on-workspace": null };
         } else {
             const name = wsName(ws);
@@ -333,10 +348,14 @@ Singleton {
                 Compositor.setWorkspaceName(ws.id, name);
             batch.window_rules[appId] = { "open-on-workspace": name };
         }
-        NiriSettings.apply(batch);
+        LoftConfig.apply(batch, () => {
+            // The first change creates the file.
+            rulesFile.reload();
+            legacyRulesFile.reload();
+        });
     }
 
-    // Rules point at "Desktop N" names that may not exist (niri restarted):
+    // Rules point at "Desktop N" names that may not exist (a new session):
     // name the matching unnamed workspace again.
     function ensureNamed() {
         const wanted = [...new Set(Object.values(rules).map(r => r["open-on-workspace"]).filter(n => n))];

@@ -111,8 +111,8 @@ Singleton {
         anchor = null;
         open = true;
         notifyOpened(index);
-        if (index === 0 && (NiriSettings.bindsData.binds ?? []).length === 0)
-            NiriSettings.refreshBinds();
+        if (index === 0 && (LoftConfig.bindsData.binds ?? []).length === 0)
+            LoftConfig.refreshBinds();
     }
 
     function toggleTitle(screenName, index) {
@@ -519,9 +519,10 @@ Singleton {
         return { key: key, separator: true, label: "", enabled: true };
     }
 
-    // niri's bind for an action (no args), as a shortcut chord.
-    function niriShortcut(action, args) {
-        const binds = NiriSettings.bindsData.binds ?? [];
+    // The shortcut for a window action (Loft's shortcut file names them as niri
+    // did: "close-window"), as a chord.
+    function shortcutFor(action, args) {
+        const binds = LoftConfig.bindsData.binds ?? [];
         const b = binds.find(x => x.action === action && !x.shadowed && JSON.stringify(x.args ?? []) === JSON.stringify(args ?? []));
         if (!b)
             return [];
@@ -529,13 +530,13 @@ Singleton {
         return [(b.modifiers ?? []).map(m => names[m] ?? m).concat([b.trigger.length === 1 ? b.trigger.toUpperCase() : b.trigger])];
     }
 
-    // Close Window's chord: niri's close-window bind, else the shell's ⌘Q
+    // Close Window's chord: the close-window shortcut, else the shell's ⌘Q
     // bind (`quit keyAt`, everyday/QuitGuard.qml), which closes it too.
     function closeShortcut() {
-        const own = niriShortcut("close-window");
+        const own = shortcutFor("close-window");
         if (own.length > 0)
             return own;
-        const b = (NiriSettings.bindsData.binds ?? []).find(x => x.action === "spawn" && !x.shadowed && (x.args ?? []).some(a => / quit key(At)?\b/.test(String(a))) && (x.modifiers ?? []).length > 0 && x.trigger.length === 1);
+        const b = (LoftConfig.bindsData.binds ?? []).find(x => x.action === "spawn" && !x.shadowed && (x.args ?? []).some(a => / quit key(At)?\b/.test(String(a))) && (x.modifiers ?? []).length > 0 && x.trigger.length === 1);
         if (!b)
             return [];
         const names = { Mod: "Super", Super: "Super", Ctrl: "Control", Control: "Control", Alt: "Alt", Shift: "Shift" };
@@ -568,7 +569,7 @@ Singleton {
         if (AppMenu.pref("moveCommands")) {
             items.push(sep("s-move"));
             items.push({ key: "workspace", label: "Move to Workspace", enabled: true, submenu: true, children: workspaceItems(w) });
-            if (Spaces.enabled && Spaces.byActivity)
+            if (Spaces.enabled)
                 items.push({ key: "space", label: "Move to Space", enabled: true, submenu: true, children: spaceItems(w) });
             const displays = displayItems(w);
             items.push({ key: "display", label: "Move to Display", enabled: displays.length > 0, submenu: displays.length > 0, children: displays });
@@ -576,16 +577,9 @@ Singleton {
 
         if (AppMenu.pref("windowCommands")) {
             items.push(sep("s-window"));
-            if (Compositor.capabilities.floating)
-                items.push({ key: "float", label: w.is_floating ? "Tile Window" : "Float Window", enabled: true, shortcut: niriShortcut("toggle-window-floating"), run: () => Compositor.toggleFloating(w.id) });
-            items.push({ key: "fullscreen", label: "Toggle Full Screen", enabled: true, shortcut: niriShortcut("fullscreen-window"), run: () => Compositor.toggleFullscreen(w.id) });
-            if (Compositor.capabilities.columns)
-                items.push({ key: "maximize", label: "Maximize Column", enabled: !w.is_floating, shortcut: niriShortcut("maximize-column"), run: () => {
-                        Compositor.maximizeColumn(w.id);
-                    } });
-            else
-                items.push({ key: "maximize", label: "Zoom", enabled: true, run: () => Compositor.maximizeToEdges(w.id) });
-            items.push({ key: "center", label: "Center", enabled: true, shortcut: niriShortcut("center-column"), run: () => Compositor.centerWindow(w.id) });
+            items.push({ key: "fullscreen", label: "Toggle Full Screen", enabled: true, shortcut: shortcutFor("fullscreen-window"), run: () => Compositor.toggleFullscreen(w.id) });
+            items.push({ key: "maximize", label: "Zoom", enabled: true, run: () => Compositor.maximizeToEdges(w.id) });
+            items.push({ key: "center", label: "Center", enabled: true, shortcut: shortcutFor("center-column"), run: () => Compositor.centerWindow(w.id) });
             if (Features.on("arrange"))
                 items.push({ key: "arrange", label: "Arrange", enabled: true, submenu: true, children: Arrange.items(w) });
             if (!own)
@@ -611,7 +605,7 @@ Singleton {
             { key: "about", label: "About loft", enabled: true, run: () => root.showAbout(null) },
             sep("s1"),
             { key: "settings", label: "Settings…", enabled: true, shortcut: [["Super", ","]], run: () => Panels.settingsOpen = true },
-            { key: "overview", label: "Overview", enabled: true, shortcut: niriShortcut("toggle-overview"), run: () => Compositor.toggleOverview() },
+            { key: "overview", label: "Overview", enabled: true, shortcut: shortcutFor("toggle-overview"), run: () => Compositor.toggleOverview() },
             sep("s2"),
             { key: "show-all", label: "Show All", enabled: hidden.length > 0, run: () => root.showAll() }
         ];
@@ -718,7 +712,7 @@ Singleton {
     }
 
     // Log Out: let the shell write what it has pending first (Scratchpad's
-    // debounced save; Settings write at once), then quit niri.
+    // debounced save; Settings write at once), then end the session.
     function logOut() {
         Scratchpad.flush();
         logOutLater.restart();
@@ -765,8 +759,6 @@ Singleton {
             if (outputs.length > 1)
                 items.push({ key: `h-${o}`, label: o, enabled: false });
             for (const ws of Compositor.workspacesOn(o)) {
-                if (isParking(ws))
-                    continue;
                 items.push({
                     key: `ws-${ws.id}`,
                     label: wsLabel(ws),
@@ -797,59 +789,21 @@ Singleton {
                 }));
     }
 
-    // ── Hide: niri has no minimize, so windows park on a named workspace
-    // at the bottom of their output ("hidden-<output>"), and Show All
-    // brings them back. The parking workspace is unnamed again once empty.
-    function parkingName(output) {
-        return `hidden-${output}`;
-    }
-
-    function isParking(ws) {
-        return (ws.name ?? "").startsWith("hidden-");
-    }
-
+    // ── Hide: minimize; Show All and the dock bring them back ────────────
     function hideWindows(windows) {
         const moved = [];
-        // KWin: real minimize (Show All / the dock bring them back).
-        if (Compositor.capabilities.minimize) {
-            for (const x of windows) {
-                if (x.is_minimized)
-                    continue;
-                Compositor.setMinimized(x.id, true);
-                moved.push({ id: x.id, workspace: x.workspace_id, appId: x.app_id });
-            }
-            hidden = hidden.filter(h => !moved.some(m => m.id === h.id)).concat(moved);
-            return;
-        }
         for (const x of windows) {
-            const ws = Compositor.workspaces.find(s => s.id === x.workspace_id);
-            if (!ws || isParking(ws))
+            if (x.is_minimized)
                 continue;
-            const name = parkingName(ws.output ?? "");
-            let park = Compositor.workspaces.find(s => s.name === name);
-            if (!park) {
-                // niri keeps an empty workspace last on each output: claim it.
-                const last = Compositor.workspacesOn(ws.output).slice(-1)[0];
-                if (!last || last.id === ws.id)
-                    continue;
-                Compositor.setWorkspaceName(last.id, name);
-                park = last;
-            }
-            Compositor.moveWindowToWorkspace(x.id, park.id, false);
+            Compositor.setMinimized(x.id, true);
             moved.push({ id: x.id, workspace: x.workspace_id, appId: x.app_id });
         }
         hidden = hidden.filter(h => !moved.some(m => m.id === h.id)).concat(moved);
     }
 
-    // The traffic lights niri draws on server-side-decorated windows: yellow
-    // hides (like the menu's Hide), a held green opens the window menu there.
+    // Loft's decoration: right-click or a held green opens the window menu.
     Connections {
         target: Compositor
-        function onWindowMinimizeRequested(id) {
-            const w = Compositor.windowMap[id];
-            if (w)
-                root.hideWindows([w]);
-        }
         function onWindowActionsMenuRequested(id, output, x, y) {
             if (Compositor.windowMap[id])
                 root.openContext(output, x, y, "pointer", () => root.trafficLightItems(Compositor.windowMap[id]));
@@ -859,8 +813,7 @@ Singleton {
     // macOS 26's green-button menu: the tiling choices first, as rows of
     // tile icons (Move & Resize: halves and quarters; Fill & Arrange: fill,
     // center, and this window with the others on its workspace), then full
-    // screen and zoom, then moving. niri's tiled windows keep their column
-    // choices under Column ▸ (the tiles float them).
+    // screen and zoom, then moving.
     function trafficLightItems(w) {
         if (!w)
             return [];
@@ -869,24 +822,15 @@ Singleton {
             items.push(...Arrange.tileRows(w));
             items.push(sep("s-tiles"));
         }
-        items.push({ key: "fullscreen", label: "Enter Full Screen", enabled: true, shortcut: niriShortcut("fullscreen-window"), run: () => Compositor.toggleFullscreen(w.id) });
-        if (Compositor.capabilities.columns)
-            items.push({ key: "maximize", label: "Maximize Column", enabled: !w.is_floating, shortcut: niriShortcut("maximize-column"), run: () => {
-                    Compositor.maximizeColumn(w.id);
-                } });
-        else
-            items.push({ key: "maximize", label: "Zoom", enabled: true, run: () => Compositor.maximizeToEdges(w.id) });
-        if (Compositor.capabilities.floating)
-            items.push({ key: "float", label: w.is_floating ? "Tile Window" : "Float Window", enabled: true, shortcut: niriShortcut("toggle-window-floating"), run: () => Compositor.toggleFloating(w.id) });
+        items.push({ key: "fullscreen", label: "Enter Full Screen", enabled: true, shortcut: shortcutFor("fullscreen-window"), run: () => Compositor.toggleFullscreen(w.id) });
+        items.push({ key: "maximize", label: "Zoom", enabled: true, run: () => Compositor.maximizeToEdges(w.id) });
         if (!Features.on("arrange"))
-            items.push({ key: "center", label: "Center", enabled: true, shortcut: niriShortcut("center-column"), run: () => Compositor.centerWindow(w.id) });
-        if (Features.on("arrange") && Compositor.capabilities.columns && !w.is_floating)
-            items.push({ key: "arrange", label: "Column", enabled: true, submenu: true, children: Arrange.items(w) });
+            items.push({ key: "center", label: "Center", enabled: true, shortcut: shortcutFor("center-column"), run: () => Compositor.centerWindow(w.id) });
         items.push(sep("s-move"));
         const displays = displayItems(w);
         items.push({ key: "display", label: "Move to Display", enabled: displays.length > 0, submenu: displays.length > 0, children: displays });
         items.push({ key: "workspace", label: "Move to Workspace", enabled: true, submenu: true, children: workspaceItems(w) });
-        if (Spaces.enabled && Spaces.byActivity)
+        if (Spaces.enabled)
             items.push({ key: "space", label: "Move to Space", enabled: true, submenu: true, children: spaceItems(w) });
         return items;
     }
@@ -900,23 +844,10 @@ Singleton {
     }
 
     function showAll() {
-        if (Compositor.capabilities.minimize) {
-            for (const w of Compositor.windows)
-                if (w.is_minimized)
-                    Compositor.setMinimized(w.id, false);
-            hidden = [];
-            return;
-        }
-        for (const h of hidden) {
-            if (!Compositor.windowMap[h.id])
-                continue;
-            const back = Compositor.workspaceMap[h.workspace] ? h.workspace : (Compositor.focusedWorkspace?.id ?? 0);
-            Compositor.moveWindowToWorkspace(h.id, back, false);
-        }
+        for (const w of Compositor.windows)
+            if (w.is_minimized)
+                Compositor.setMinimized(w.id, false);
         hidden = [];
-        for (const ws of Compositor.workspaces)
-            if (isParking(ws))
-                Compositor.unsetWorkspaceName(ws.id);
     }
 
     // ── Quit: close every window of the process; if it outlives them,
@@ -1162,9 +1093,9 @@ Singleton {
             root.close();
         }
 
-        // ⌘H (Super+H, niri/shell-binds.kdl.in): hide the focused app, like
-        // the menu's Hide. ⌘M: niri has no minimize, so the focused window
-        // alone hides (the dock or Show All brings it back).
+        // ⌘H (Super+H): hide the focused app, like
+        // the menu's Hide. ⌘M: the focused window alone
+        // hides (the dock or Show All brings it back).
         function hide(): void {
             const w = Compositor.focusedWindow;
             if (w)

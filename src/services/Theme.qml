@@ -264,8 +264,7 @@ Singleton {
 
     // ── Shape ───────────────────────────────────────────────────────────
     // Shell surfaces (legacy glass.radius), then Golden Gate's radii: one
-    // radius for every window (niri's rule uses the same token), panels and
-    // popovers, controls.
+    // radius for every window, panels and popovers, controls.
     readonly property real radius: theme.glass.radius
     readonly property real windowRadius: theme.shape.windowRadius >= 0 ? theme.shape.windowRadius : theme.radii.window
     readonly property real panelRadius: theme.shape.panelRadius
@@ -412,8 +411,8 @@ Singleton {
             }
 
             // App windows' translucency (the material facet's `windows`):
-            // loft-niri reads it from this file; WindowRules re-renders the
-            // niri rules when it changes.
+            // the helper reads it from this file; WindowRules
+            // refreshes when it changes.
             property var windows: ({})
             // The Transparency / Blur dials and what they produced (`loft
             // appearance status`): { level, blur, terminals, gtk (null =

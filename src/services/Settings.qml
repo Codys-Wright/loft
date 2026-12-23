@@ -107,9 +107,8 @@ Singleton {
                 property var displays: ({})
                 // Window previews (feature dockPreview): open on "hover"
                 // (after previewDelay ms) or on "click" (an app with several
-                // windows); previewThumbnails = window pictures where niri
-                // allows (niri-loft: every window; stock niri: floating and
-                // fullscreen ones on screen).
+                // windows); previewThumbnails = window pictures where
+                // KWin allows (KWinThumbs).
                 property string preview: "hover"
                 property int previewDelay: 450
                 property bool previewThumbnails: true

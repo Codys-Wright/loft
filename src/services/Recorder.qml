@@ -6,18 +6,17 @@ import Quickshell.Io
 
 // Screen recording of an output, a region or (KWin) a window into
 // ~/Videos/Recordings (the Capture module re-points `dir`). Shown as a live
-// activity in the island. niri: wf-recorder (wlr-screencopy). KWin, which
-// has no wlr-screencopy: `loft-kwin record` (KWin's zkde_screencast →
+// activity in the island. KWin has no wlr-screencopy:
+// `loft-kwin record` (KWin's zkde_screencast →
 // PipeWire → GStreamer, the same H.264 MP4; docs/KWIN.md §4.10).
 //
 // Audio: none | system (the default sink's monitor) | mic (the default
 // source) | both — system goes into the video by the recorder, the mic is
 // recorded alongside by ffmpeg and muxed in as a second audio track when
-// the recording stops (wf-recorder takes a single audio device).
+// the recording stops (the recorder takes a single audio device).
 //
-// Pause is a cut, as on macOS: neither recorder can leave a stretch out
-// (SIGSTOP held the last frame for the whole pause, both under niri and
-// KWin), so each stretch between pauses is its own part
+// Pause is a cut, as on macOS: the recorder can't leave a stretch out
+// (SIGSTOP held the last frame for the whole pause), so each stretch between pauses is its own part
 // (Recording_….part1.mp4, part2, …, plus .mic1.wav … for "both"), and
 // `loft capture join` makes the one file when the recording stops.
 // IPC: recorder toggle|start|stop|pause.
@@ -43,7 +42,6 @@ Singleton {
     property string micFile: ""
 
     // The running recording is loft-kwin's.
-    property bool viaKWin: false
 
     // The parts so far: [{ video, mic }] (mic "" without one), and what
     // start() was asked, for the next part.
@@ -71,7 +69,6 @@ Singleton {
         parts = [];
         opts = o ?? {};
         screen = opts.output ?? Compositor.focusedWorkspace?.output ?? "";
-        viaKWin = Compositor.backend === "kwin";
         active = true;
         startPart();
     }
@@ -82,27 +79,13 @@ Singleton {
         const file = output.replace(/\.mp4$/, `.part${n}.mp4`);
         micFile = audioMode === "both" ? output.replace(/\.mp4$/, `.mic${n}.wav`) : "";
         parts = parts.concat([{ video: file, mic: micFile }]);
-        const args = viaKWin ? kwinArgs(opts, screen, file) : wfArgs(opts, screen, file);
+        const args = kwinArgs(opts, screen, file);
         proc.command = ["sh", "-c", 'mkdir -p "$1" && shift && exec "$@"', "sh", dir].concat(args);
         proc.running = true;
         if (micFile !== "") {
             mic.command = ["ffmpeg", "-v", "error", "-y", "-f", "pulse", "-i", "default", "-ac", "2", micFile];
             mic.running = true;
         }
-    }
-
-    function wfArgs(o, screen, file) {
-        const args = ["wf-recorder", "-y"];
-        if (o.geometry)
-            args.push("-g", o.geometry);
-        else if (screen)
-            args.push("-o", screen);
-        if (audioMode === "system" || audioMode === "both")
-            args.push("--audio=@DEFAULT_MONITOR@");
-        else if (audioMode === "mic")
-            args.push("--audio");
-        args.push("-f", file);
-        return args;
     }
 
     // `loft-kwin record screen|area|window … FILE [--scale S] [--audio SRC]`.

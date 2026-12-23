@@ -9,7 +9,7 @@ import qs.services
 // The action catalog behind the Quick Panel: every
 // control of the Control Center registry (Controls.qml — toggles, actions,
 // panels), plus tools (capture modes, OCR, color, clipboard, snippets,
-// scratchpad, timers), niri window actions and app launches.
+// scratchpad, timers), window actions and app launches.
 //
 //   entry = { id, label, icon, group, kind, feature, hint }
 //     kind  "toggle" (has an on state: active(id)), "action", "panel"
@@ -49,10 +49,9 @@ Singleton {
         { id: "timer:25", label: "Focus 25 min", icon: "󰔟", group: "Everyday" },
         { id: "timer:50", label: "Focus 50 min", icon: "󰔟", group: "Everyday" },
         { id: "timer:stop", label: "Stop Timer", icon: "󱫪", group: "Everyday" },
-        // Windows (niri)
+        // Windows. The `niri:` ids are saved in Quick Panels and shortcuts.
         { id: "niri:maximize", label: "Maximize", icon: "󰊓", group: "Windows" },
         { id: "niri:fullscreen", label: "Full Screen", icon: "󰊓", group: "Windows" },
-        { id: "niri:float", label: "Float / Tile", icon: "󰖲", group: "Windows" },
         { id: "niri:center", label: "Center", icon: "󰘞", group: "Windows" },
         { id: "niri:close", label: "Close Window", icon: "󰅖", group: "Windows" },
         { id: "niri:wsPrev", label: "Move to Workspace Above", icon: "󰁝", group: "Windows" },
@@ -256,11 +255,9 @@ Singleton {
         case "timer:stop":
             return FocusTimer.stop();
         case "niri:maximize":
-            return Compositor.capabilities.columns ? Compositor.maximizeColumn() : Compositor.maximizeToEdges(winId);
+            return Compositor.maximizeToEdges(winId);
         case "niri:fullscreen":
             return Compositor.toggleFullscreen(winId);
-        case "niri:float":
-            return Compositor.toggleFloating(winId);
         case "niri:center":
             return Compositor.centerWindow(winId);
         case "niri:close":

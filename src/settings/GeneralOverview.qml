@@ -21,7 +21,7 @@ ColumnLayout {
         title: SystemInfo.host || "This Computer"
         description: SystemInfo.os
         facts: [
-            Compositor.backend === "kwin" ? "KDE Plasma (KWin)" : "niri",
+            "KDE Plasma (KWin)",
             `${overview.onCount} of ${overview.optional.length} modules on`,
             { label: "System Monitor", on: Features.on("systemMonitor") },
             { label: "Alerts", on: Features.on("alerts") }

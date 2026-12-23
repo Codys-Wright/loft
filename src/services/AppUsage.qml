@@ -4,7 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Screen time per app for today, measured in-shell from niri's focus events
+// Screen time per app for today, measured in-shell from focus events
 // (no daemon). Persisted to $LOFT_STATE_DIR/app-usage.json so it survives
 // shell reloads; resets at midnight.
 Singleton {

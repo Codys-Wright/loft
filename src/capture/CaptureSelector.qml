@@ -279,7 +279,7 @@ PanelWindow {
                 tip: "Record Focused Window"
                 kind: "record"
                 where: "window"
-                // KWin streams one window; niri's recorder can't.
+                // KWin streams one window.
                 visible: Capture.allowed(kind) && (Compositor.capabilities.windowRecording ?? false)
             }
             ModeButton {

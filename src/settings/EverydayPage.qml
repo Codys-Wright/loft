@@ -51,7 +51,7 @@ ColumnLayout {
             }
         }
         Note {
-            text: "Every display goes dark and keys, clicks and shortcuts stop reaching apps and niri (it's a session lock), so you can wipe the keyboard, trackpad and screens. Hold Esc to leave (also the key Esc becomes when held, with xremap's Esc → Mod). Also: the Cleaning Mode control (Control Center → Edit Controls), Spotlight “Cleaning Mode”, `qs ipc call cleaning start|stop`. niri still runs binds marked allow-when-locked (usually media keys)."
+            text: "Every display goes dark and keys, clicks and shortcuts stop reaching apps and KWin (it's a session lock), so you can wipe the keyboard, trackpad and screens. Hold Esc to leave (also the key Esc becomes when held, with xremap's Esc → Mod). Also: the Cleaning Mode control (Control Center → Edit Controls), Spotlight “Cleaning Mode”, `qs ipc call cleaning start|stop`."
         }
         SettingsRow {
             label: "Ends by itself after"
@@ -79,7 +79,7 @@ ColumnLayout {
             title: "Quit protection"
         }
         Note {
-            text: "⌘Q (Mod+Q — Super+Q in a real session — and Alt+F4, what xremap's macOS layout sends for ⌘Q) runs through the shell: for the apps below a tap only shows “Hold ⌘Q to quit”; holding it quits the app (every window). Other apps: the focused window closes, as before. niri has no key-release events, so a hold is detected from the key's repeats — a release is noticed up to ~0.4 s late. ⌘W is the app's own shortcut (niri never sees it), so it can't be protected here."
+            text: "⌘Q (Mod+Q — Super+Q in a real session — and Alt+F4, what xremap's macOS layout sends for ⌘Q) runs through the shell: for the apps below a tap only shows “Hold ⌘Q to quit”; holding it quits the app (every window). Other apps: the focused window closes, as before. Letting go early cancels. ⌘W is the app's own shortcut (Loft never sees it), so it can't be protected here."
         }
         SettingsRow {
             label: "Every app"
@@ -138,7 +138,7 @@ ColumnLayout {
             title: "Arrange windows"
         }
         Note {
-            text: "The app menu and the dock's right-click menu have Arrange ▸; Mod+Ctrl+A opens it as a palette at the focused window (arrow keys, Enter). Floating windows snap to halves, thirds, two thirds, quarters, fill and center. Tiled windows sit in niri's scrolling columns, so there it sets the column width (⅓ ½ ⅔ full), window height, centers, joins or splits columns — or floats and snaps the window."
+            text: "The app menu and the dock's right-click menu have Arrange ▸; Mod+Ctrl+A opens it as a palette at the focused window (arrow keys, Enter). Windows snap to halves, thirds, two thirds, quarters, fill and center."
         }
     }
 
@@ -148,7 +148,7 @@ ColumnLayout {
             title: "Mouse extras"
         }
         Note {
-            text: "Side buttons: apps already map them to Back / Forward (browsers, file managers, editors), so niri leaves them alone; niri can bind them (MouseBack / MouseForward, e.g. Mod+MouseBack) in your niri config. Scrolling sideways: hold Shift while scrolling in GTK, Firefox, Chromium and Electron apps; Qt apps use Alt. Pointer speed and scroll direction: Keyboard & Mouse."
+            text: "Side buttons: apps already map them to Back / Forward (browsers, file managers, editors), so Loft leaves them alone; Plasma can rebind them (System Settings → Mouse). Scrolling sideways: hold Shift while scrolling in GTK, Firefox, Chromium and Electron apps; Qt apps use Alt. Pointer speed and scroll direction: Keyboard & Mouse."
         }
     }
 }

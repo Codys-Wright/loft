@@ -5,10 +5,10 @@ import qs.services
 // A shortcut as key caps (⌃ ⌥ ⇧ ❖ Mod + key) that records a new one when
 // clicked, like macOS's shortcut fields: press the combination, Esc cancels,
 // ⌫ alone clears (disables). Keys are named by their physical key (the
-// event's xkb keycode → the US keysym niri binds), so ⇧1 is `Shift+1`, not
+// event's xkb keycode → the US keysym shortcuts use), so ⇧1 is `Shift+1`, not
 // `exclam`. Mod is ISO_Level3_Shift (Right Alt; Esc / Caps Lock held with
-// xremap). niri runs its own binds before any window sees them, so a
-// combination niri already has can't be pressed here: type it instead
+// xremap). KWin runs its shortcuts before any window sees them, so a
+// combination KWin already has can't be pressed here: type it instead
 // (Settings → Keyboard Shortcuts' “Type a shortcut” field).
 Rectangle {
     id: rec
@@ -95,7 +95,7 @@ Rectangle {
     }
 
     // xkb keycode (evdev + 8) → the keysym a US layout gives it unshifted,
-    // spelled the way loft-niri normalizes it.
+    // spelled the way the helper normalizes it.
     readonly property var keycodes: {
         const m = { 9: "Escape", 22: "BackSpace", 23: "Tab", 36: "Return", 65: "Space", 20: "Minus", 21: "Equal", 34: "Bracketleft", 35: "Bracketright", 47: "Semicolon", 48: "Apostrophe", 49: "Grave", 51: "Backslash", 59: "Comma", 60: "Period", 61: "Slash", 107: "Print", 110: "Home", 111: "Up", 112: "Page_Up", 113: "Left", 114: "Right", 115: "End", 116: "Down", 117: "Page_Down", 118: "Insert", 119: "Delete", 104: "KP_Enter", 121: "XF86AudioMute", 122: "XF86AudioLowerVolume", 123: "XF86AudioRaiseVolume", 171: "XF86AudioNext", 172: "XF86AudioPlay", 173: "XF86AudioPrev", 232: "XF86MonBrightnessDown", 233: "XF86MonBrightnessUp" };
         const rows = [[10, "1234567890"], [24, "QWERTYUIOP"], [38, "ASDFGHJKL"], [52, "ZXCVBNM"]];
@@ -176,7 +176,7 @@ Rectangle {
             return;
         }
         if (name === "") {
-            hint = "That key has no name niri knows";
+            hint = "That key has no name Loft knows";
             return;
         }
         if (mods.length === 0 && needsModifier(name)) {

@@ -6,7 +6,7 @@ import Quickshell.Io
 
 // The theme selector's backend: lists installed theme packs and applies one,
 // both through the `loft` CLI (the same engine `loft theme apply` uses,
-// so the shell, niri, terminals, GTK and the launcher all switch together).
+// so the shell, terminals, GTK and the launcher all switch together).
 Singleton {
     id: root
 
