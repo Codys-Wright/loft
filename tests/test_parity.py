@@ -47,7 +47,7 @@ class Generated(unittest.TestCase):
         self.assertEqual(parity.MAC_JSON.read_text(), mac, "python3 -m loft.parity --write")
 
     def test_group_renders_and_checks(self):
-        model = {"virtual_modifiers": [], "classes": {}, "apps": {}, "remap": {},
+        model = {"virtual_modifiers": [], "classes": keys.defaults()["classes"], "apps": {}, "remap": {},
                  "groups": [parity.xremap_group(parity.load())]}
         cfg = keys.render(model)
         keys.check(cfg)

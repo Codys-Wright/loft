@@ -122,6 +122,9 @@ def xremap_group(data: dict) -> dict:
         "exact_match": True,
         "remap": dict(sorted(remap.items())),
     }
+    if data.get("application"):
+        # Apps that keep these keys (DAWs: ⌃←/→ is ⌘←/→ there, keymap.daw-cmd).
+        group["application"] = data["application"]
     return group
 
 

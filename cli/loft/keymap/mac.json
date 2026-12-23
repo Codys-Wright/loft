@@ -88,6 +88,12 @@
         "rubymine",
         "android-studio"
       ]
+    },
+    "daws": {
+      "name": "DAWs",
+      "apps": [
+        "REAPER"
+      ]
     }
   },
   "groups": [
@@ -128,10 +134,94 @@
       }
     },
     {
+      "id": "daw-cmd",
+      "name": "DAWs: ⌘ is Ctrl, Control is Super (same keys as macOS)",
+      "section": "modmap",
+      "description": "The physical keys match REAPER on macOS, for shortcuts and mouse modifiers alike: left ⌘ reaches DAWs as Ctrl (REAPER stores macOS ⌘ and Linux Ctrl as one modifier) and left Control as Super (REAPER's macOS Control modifier); ⌥ is already Alt. The ⌘ shortcuts macOS keeps from apps still reach the desktop as Super (`systemRemap`): ⌘Tab and ⌘` (⇧ backwards; Super stays held until ⌘ is let go), ⌘Space, ⌥⌘Esc, ⌘H, ⌘⇧3/4/5; ⌃⌘Q is the same chord after the swap. Text editing, ⌃+arrows, the symbols layer and Right ⌘ stay out of DAWs; the window-manager key (Caps Lock / Esc held) still works.",
+      "application": {
+        "only": [
+          "@daws"
+        ]
+      },
+      "remap": {
+        "Super_L": "Ctrl_L",
+        "Ctrl_L": "Super_L"
+      },
+      "systemRemap": {
+        "Ctrl_L-Tab": [
+          {
+            "press": "Super_L"
+          },
+          {
+            "release": "Ctrl_L"
+          },
+          {
+            "press": "Tab"
+          },
+          {
+            "set_mode": "super-held"
+          }
+        ],
+        "Ctrl_L-Shift-Tab": [
+          {
+            "press": "Super_L"
+          },
+          {
+            "release": "Ctrl_L"
+          },
+          {
+            "press": "Tab"
+          },
+          {
+            "set_mode": "super-held"
+          }
+        ],
+        "Ctrl_L-grave": [
+          {
+            "press": "Super_L"
+          },
+          {
+            "release": "Ctrl_L"
+          },
+          {
+            "press": "grave"
+          },
+          {
+            "set_mode": "super-held"
+          }
+        ],
+        "Ctrl_L-Shift-grave": [
+          {
+            "press": "Super_L"
+          },
+          {
+            "release": "Ctrl_L"
+          },
+          {
+            "press": "grave"
+          },
+          {
+            "set_mode": "super-held"
+          }
+        ],
+        "Ctrl_L-Space": "Super_L-Space",
+        "Ctrl_L-Alt-Esc": "Super_L-Alt-Esc",
+        "Ctrl_L-h": "Ctrl-Alt-Super_L-h",
+        "Ctrl_L-Shift-3": "Super_R-Shift-3",
+        "Ctrl_L-Shift-4": "Super_R-Shift-4",
+        "Ctrl_L-Shift-5": "Super_R-Shift-5"
+      }
+    },
+    {
       "id": "app-switching",
       "name": "App and tab switching",
       "section": "keymap",
       "description": "⌘` switches the app's windows (⇧ backwards); ⌘Tab reaches KWin as it is, for Loft's app switcher",
+      "application": {
+        "not": [
+          "@daws"
+        ]
+      },
       "remap": {
         "Super_L-Shift-grave": "Alt-Shift-grave",
         "Super_L-grave": "Alt-grave"
@@ -160,6 +250,11 @@
         "Super_L-Space": "Super_L-Space",
         "Super_L-h": "Ctrl-Alt-Super_L-h",
         "Super_L-m": "Ctrl-Alt-Super_L-m"
+      },
+      "application": {
+        "not": [
+          "@daws"
+        ]
       }
     },
     {
@@ -169,7 +264,8 @@
       "description": "⌘ as Ctrl in apps: ⌘C/V/X/Z/A/S/T/W/Q/F/…",
       "application": {
         "not": [
-          "@terminals"
+          "@terminals",
+          "@daws"
         ]
       },
       "remap": {
@@ -244,7 +340,8 @@
       "application": {
         "not": [
           "@terminals",
-          "@fileManagers"
+          "@fileManagers",
+          "@daws"
         ]
       },
       "remap": {
@@ -369,6 +466,11 @@
       "section": "keymap",
       "on": false,
       "description": "Hold Right Super + a letter for a symbol",
+      "application": {
+        "not": [
+          "@daws"
+        ]
+      },
       "remap": {
         "Super_R-0": "Shift-9",
         "Super_R-1": "leftbrace",
@@ -423,6 +525,11 @@
       "section": "keymap",
       "description": "Left ⌘ is the macOS ⌘; Right ⌘ is never remapped to Ctrl and reaches the desktop as plain Super (KDE's and Loft's Meta shortcuts). Right ⌘ L locks the screen, sent as ⌃⌘Q (Loft's Lock Screen), not as Meta+L (the WM key's focus right). Comes after the symbols layer, which takes Right ⌘ over when on.",
       "exact_match": true,
+      "application": {
+        "not": [
+          "@daws"
+        ]
+      },
       "remap": {
         "Super_R-l": "Ctrl-Super_L-q"
       }

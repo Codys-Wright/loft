@@ -59,7 +59,7 @@ SECTIONS = ("modmap", "keymap", "experimental_map")
 KEYMAP_DIR = Path(__file__).parent / "keymap"
 DEFAULTS = KEYMAP_DIR / "mac.json"
 # Group fields that are Loft's, not xremap's.
-META = ("id", "section", "on", "description", "wmKey")
+META = ("id", "section", "on", "description", "wmKey", "systemRemap")
 
 # The window-manager key (module docstring).
 WM_META = "meta"
@@ -83,6 +83,14 @@ WM_PASS_KEYS = (
     + [f"F{n}" for n in range(1, 24)]
     + ["Print", "SysRq", "Pause", "Compose"]
 )
+
+# ⌘ is Ctrl in DAWs, but ⌘Tab / ⌘` need Super down until ⌘ is let go (their
+# switchers act on its release). xremap can only hold a key past the shortcut
+# by pressing it and releasing it later, so those remaps press Super and set
+# this xremap mode; super_held_entries() ends it.
+SUPER_HELD_MODE = "super-held"
+# Keys that keep Super while it is held: they step, cancel or pick in a switcher.
+SUPER_HELD_KEYS = ("Tab", "grave", "Esc", "Enter", "Space", "Left", "Right", "Up", "Down")
 
 MOD_RE = re.compile(r"^(shift|ctrl|control|c|alt|m|super|win|windows|meta)(_l|_r)?$", re.I)
 # App ids (some have spaces: "Code - OSS").
@@ -161,6 +169,43 @@ def wm_key_entry() -> dict:
     and it comes before every other entry, so none of them takes a key the
     WM key is held for."""
     return {"name": WM_ENTRY_NAME, "remap": {f"{WM_VMOD}-{k}": f"{WM_META_KEY}-{k}" for k in WM_PASS_KEYS}}
+
+
+def system_entry(group: dict, entry: dict) -> dict | None:
+    """The keymap entry for a modmap group's `systemRemap`: shortcuts that stay
+    the desktop's where the group swaps ⌘ (as xremap sees them after the
+    swap). It applies exactly where `entry`, the rendered group, does."""
+    remap = dict(group.get("systemRemap") or {})
+    if not remap:
+        return None
+    out = {"name": f"{entry['name']} — the desktop's shortcuts", "exact_match": True, "mode": "default", "remap": copy.deepcopy(remap)}
+    if "application" in entry:
+        out["application"] = copy.deepcopy(entry["application"])
+    return out
+
+
+def super_held_entries() -> tuple[dict, dict]:
+    """(modmap, keymap) entries that end SUPER_HELD_MODE. In every app, also
+    the ones left alone: the focus may have moved since ⌘ went down, and Super
+    must never stay down.
+
+    ⌘ let go: Super goes up; xremap then releases what ⌘ was pressed as
+    (Ctrl). Another ⌘ shortcut while ⌘ is still held: back to Ctrl first."""
+    release = {
+        "name": "⌘ let go: Super too",
+        "mode": SUPER_HELD_MODE,
+        "remap": {"Super_L": {"release": [{"release": "Super_L"}, {"set_mode": "default"}]}},
+    }
+    back = {
+        "name": "⌘ still held after ⌘Tab / ⌘`: Ctrl again",
+        "mode": SUPER_HELD_MODE,
+        "remap": {
+            f"Ctrl_L-{k}": [{"press": "Ctrl_L"}, {"release": "Super_L"}, {"press": k}, {"set_mode": "default"}]
+            for k in WM_PASS_KEYS
+            if k not in SUPER_HELD_KEYS
+        },
+    }
+    return release, back
 
 
 def _meta_combo(combo):
@@ -361,6 +406,9 @@ def render(model: dict, only_groups: list[str] | None = None, leave: Sequence[st
                 cfg["keymap"].append({"name": f"{app} (loft keys app)", "application": {"only": [app]}, "remap": dict(rule["remap"])})
         if model["remap"]:
             cfg["keymap"].append({"name": "Every app (loft keys remap)", "remap": dict(model["remap"])})
+    system: list[dict] = []
+    system_at = len(cfg["keymap"])  # after the user's own remaps, before the groups
+    held_at = None  # the first modmap entry whose shortcuts leave Super held
     off_in: dict[str, list[str]] = {}
     for app, rule in model["apps"].items():
         for gid in rule["off"]:
@@ -384,12 +432,22 @@ def render(model: dict, only_groups: list[str] | None = None, leave: Sequence[st
         if with_apps and off_in.get(g["id"]):
             _exclude_entry(entry, off_in[g["id"]])
         cfg.setdefault(section, []).append(entry)
+        if section == "modmap" and (sys_entry := system_entry(g, entry)):
+            system.append(sys_entry)
+            if held_at is None and any({"set_mode": SUPER_HELD_MODE} in _as_list(v) for v in sys_entry["remap"].values()):
+                held_at = len(cfg["modmap"]) - 1
+    cfg["keymap"][system_at:system_at] = system
     if wm_hold:
         # A WM-key hold is on: the virtual modifier and its Meta entry, first.
         if WM_VMOD not in cfg["virtual_modifiers"]:
             cfg["virtual_modifiers"].append(WM_VMOD)
         cfg["keymap"].insert(0, wm_key_entry())
+        system_at += 1
     out = exclude(cfg, list(leave)) if leave else cfg
+    if held_at is not None:
+        release, back = super_held_entries()
+        out["modmap"].insert(held_at, release)
+        out["keymap"].insert(system_at, back)
     return {k: v for k, v in out.items() if v or k == "keymap"}
 
 
@@ -427,6 +485,10 @@ def _check_action(v, keys: set[str], where: str, modmap: bool) -> None:
         for k in ("tap", "hold", "alone"):
             if k in v:
                 _check_action(v[k], keys, f"{where}.{k}", modmap)
+        # A keymap's {press: KEY}, or a modmap key's press / release actions.
+        for k in ("press", "repeat", "release"):
+            if k in v:
+                _check_action(v[k], keys, f"{where}.{k}", modmap=not modmap)
     else:
         raise KeysError(f"{where}: expected a key, a list or an action object")
 
