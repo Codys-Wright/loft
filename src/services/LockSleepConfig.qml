@@ -5,18 +5,17 @@ import Quickshell
 import Quickshell.Io
 
 // Settings → Lock & Sleep (and the Screen Saver look under Appearance):
-// what happens while the computer sits idle, how it sleeps, and what the
-// screen saver shows. Stored in $LOFT_STATE_DIR/overrides/lock-sleep.json;
-// services/Idle.qml acts on it.
+// Loft's policy for what happens while the computer sits idle, how it
+// sleeps, the power button, the lid and the battery. Always complete and
+// Loft's own; stored in $LOFT_STATE_DIR/overrides/lock-sleep.json.
+// services/Idle.qml has it carried out.
 //
-// The idle steps are seconds of no input, separate on power and on
-// battery; 0 = never. The first defaults come from Settings.idle (where
-// Settings → Lock Screen → When Idle kept them before), else from the Nix
-// options programs.loft.idle.lockAfter / .screenOffAfter (through
-// LOFT_IDLE_LOCK_AFTER / LOFT_IDLE_SCREEN_OFF_AFTER, "never" = 0). Idle.qml
-// passes everything but the screen saver to Plasma. Dim, the sleep mode and
-// the critical battery start unset (-1 / ""): KDE's own setting applies
-// until one is chosen here.
+// The first run starts from what was in effect: `loft idle import`
+// (cli/loft/kdeidle.py) writes the file from KDE's settings, or from what an
+// earlier Loft applied. The values below only shape the file.
+//
+// Per source: { ac, battery, low }, low = at or below battery.lowPercent.
+// Idle times are seconds without input; 0 = never.
 Singleton {
     id: root
 
@@ -26,30 +25,23 @@ Singleton {
     // The idle steps, in the order they normally happen.
     readonly property var steps: ["dim", "screenSaver", "lock", "displayOff", "sleep"]
 
+    readonly property var sources: ["ac", "battery", "low"]
+
     readonly property alias idle: cfg.idle
-    readonly property alias sleepMode: cfg.sleepMode
+    readonly property alias lock: cfg.lock
+    property alias sleepMode: cfg.sleepMode
+    property alias powerButton: cfg.powerButton
+    property alias lid: cfg.lid
+    property alias lidWithDisplay: cfg.lidWithDisplay
     readonly property alias battery: cfg.battery
     readonly property alias screenSaver: cfg.screenSaver
-    readonly property alias showHibernate: cfg.showHibernate
+    property alias showHibernate: cfg.showHibernate
 
-    // A first default: what was set earlier in Settings → Lock Screen
-    // (Settings.idle, before this page; -1 = not set), else Nix's.
-    function seed(idleKey, envName, fallback) {
-        const v = Settings.idle?.[idleKey] ?? -1;
-        return v >= 0 ? v : envSeconds(envName, fallback);
-    }
+    // The file is read and complete: only then is anything saved or applied.
+    property bool ready: false
+    property string error: ""
 
-    function envSeconds(name, fallback) {
-        const v = Quickshell.env(name);
-        if (v === null || v === undefined || v === "")
-            return fallback;
-        if (v === "never" || v === "null")
-            return 0;
-        const n = parseInt(v);
-        return isNaN(n) || n < 0 ? fallback : n;
-    }
-
-    // Seconds for one step: `power` is "ac" or "battery".
+    // Seconds for one step on a power source.
     function seconds(step, power) {
         const s = cfg.idle[step];
         return Math.max(0, s?.[power] ?? 0);
@@ -66,51 +58,58 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        // Not before the file is read: a first default that follows
-        // Settings.idle as that loads would overwrite it.
-        property bool ready: false
-        onLoaded: ready = true
-        onAdapterUpdated: if (ready)
+        onLoaded: root.loaded()
+        onLoadFailed: root.importOnce()
+        onAdapterUpdated: if (root.ready)
             writeAdapter()
-        onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound)
-                mkdir.running = true;
-        }
 
         JsonAdapter {
             id: cfg
 
+            // 0: not made by `loft idle import` yet.
+            property int version: 0
+
             property JsonObject idle: JsonObject {
-                // PowerDevil's dimming; -1 = KDE's setting.
-                property var dim: ({ ac: -1, battery: -1 })
-                property var screenSaver: ({ ac: 0, battery: 0 })
-                property var lock: ({
-                        ac: root.seed("lockAfter", "LOFT_IDLE_LOCK_AFTER", 300),
-                        battery: root.seed("lockAfter", "LOFT_IDLE_LOCK_AFTER", 300)
-                    })
-                property var displayOff: ({
-                        ac: root.seed("screenOffAfter", "LOFT_IDLE_SCREEN_OFF_AFTER", 600),
-                        battery: root.seed("screenOffAfter", "LOFT_IDLE_SCREEN_OFF_AFTER", 600)
-                    })
-                property var sleep: ({
-                        ac: Math.max(0, Settings.idle?.suspendAfter ?? 0),
-                        battery: Math.max(0, Settings.idle?.suspendAfter ?? 0)
-                    })
+                property var dim: ({ ac: 300, battery: 120, low: 60 })
+                property var screenSaver: ({ ac: 0, battery: 0, low: 0 })
+                property var lock: ({ ac: 300, battery: 300, low: 300 })
+                property var displayOff: ({ ac: 600, battery: 300, low: 120 })
+                // On the lock screen; -1 = as when unlocked.
+                property var displayOffLocked: ({ ac: 60, battery: 60, low: 60 })
+                property var sleep: ({ ac: 900, battery: 600, low: 300 })
             }
 
-            // How the computer sleeps on idle and from the menu: suspend |
-            // hibernate | hybrid-sleep | suspend-then-hibernate (systemctl
-            // verbs), "" = KDE's setting.
-            property string sleepMode: ""
+            property JsonObject lock: JsonObject {
+                // Seconds after an idle lock in which input unlocks
+                // without a password.
+                property int grace: 5
+                property bool beforeSleep: true
+            }
+
+            // What "sleep" means everywhere: suspend | hibernate |
+            // hybrid-sleep | suspend-then-hibernate (systemctl verbs).
+            property string sleepMode: "suspend"
 
             // Hibernate in the system menu (when the computer can).
             property bool showHibernate: true
 
-            // PowerDevil's critical battery: at this % (-1 = KDE's setting)
-            // do sleep | hibernate | poweroff | none ("" = KDE's setting).
+            // nothing | sleep | suspend | hibernate | poweroff | ask | lock |
+            // displayOff | displayToggle.
+            property var powerButton: ({ ac: "ask", battery: "ask", low: "ask" })
+            property var lid: ({ ac: "sleep", battery: "sleep", low: "sleep" })
+            // Closing the lid acts with an external display connected too.
+            property bool lidWithDisplay: false
+
             property JsonObject battery: JsonObject {
-                property int criticalPercent: -1
-                property string criticalAction: ""
+                // Warn, and use the "low" values, at or below this (0 = off).
+                property int lowPercent: 10
+                // At or below this: nothing | sleep | suspend | hibernate |
+                // poweroff.
+                property int criticalPercent: 5
+                property string criticalAction: "hibernate"
+                // Warn about a mouse, keyboard or headset at or below this
+                // (0 = off).
+                property int devicePercent: 10
             }
 
             // The look (Settings → Appearance → Screen Saver).
@@ -127,11 +126,44 @@ Singleton {
 
     Component.onCompleted: view.path = file
 
+    // ── First run ────────────────────────────────────────────────────────
+    property bool needsImport: false
+    property bool imported: false
+    function loaded() {
+        if (cfg.version >= 1)
+            ready = true;
+        else
+            importOnce();
+    }
+    function importOnce() {
+        needsImport = true;
+        // Settings first: whether it found its file says if Loft ran here
+        // before.
+        if (imported || !Settings.ready)
+            return;
+        imported = true;
+        importer.running = true;
+    }
+    Connections {
+        target: Settings
+        function onReadyChanged() {
+            if (root.needsImport)
+                root.importOnce();
+        }
+    }
     Process {
-        id: mkdir
-        command: ["mkdir", "-p", `${root.stateDir}/overrides`]
-        onExited: {
-            view.writeAdapter();
+        id: importer
+        command: ["loft", "idle", "import"].concat(Settings.fresh ? [] : ["--upgraded"])
+        stderr: StdioCollector {
+            id: importErr
+        }
+        onExited: code => {
+            if (code !== 0) {
+                root.error = importErr.text.trim().split("\n").pop() || `loft idle import failed (${code})`;
+                console.warn(`LockSleepConfig: ${root.error}`);
+                return;
+            }
+            // Re-pointed: a watch can't attach to a file that didn't exist.
             view.path = "";
             view.path = root.file;
         }

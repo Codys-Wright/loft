@@ -193,7 +193,7 @@ desktop / display, fullscreen, maximize, keep-above ("Float").
 | overview (`toggle-overview`) | KWin's Overview effect |
 | lock screen (`WlSessionLock`) | Plasma's locker with **Loft's lock design** (§4.3) |
 | Spaces (named niri workspaces per output) | **the user's KDE Activities**, managed in KDE (§4.2) |
-| idle (swayidle on niri.service) | **done** (§4.20): Plasma's kscreenlocker and PowerDevil do idle, with **Loft's settings** (Settings → Lock & Sleep, else `programs.loft.idle`) written into `kscreenlockerrc` / `powerdevilrc` while Loft runs and KDE's own given back after; Keep Awake is a PowerDevil inhibition |
+| idle (swayidle on niri.service) | **done** (§4.20): **Loft owns the policy** (Settings → Lock & Sleep: idle, lock, sleep, battery, lid, power button), imported from KDE on the first run; Plasma's kscreenlocker and PowerDevil carry it out from `kscreenlockerrc` / `powerdevilrc`, and get KDE's own values back after Loft; Keep Awake is a PowerDevil inhibition |
 | xremap per-app remaps (`xremap.niri`) | **done**: `loft-plasma-keys.service` runs `xremap.kde` (its KWin script reports the focused window's `resourceClass`, the Wayland app id) on the same config (§4.5) |
 | WM key (Caps / Esc / Right Ctrl held → Right Alt = niri Mod) | **done**: the hold is a private xremap virtual modifier (F24) that sends **Meta** + the next key, so KWin's and Loft's Meta shortcuts are reachable (§4.5, `LOFT_WM_KEY=meta`) |
 
@@ -2038,77 +2038,82 @@ KWrite. After: all in the Loft theme's colors and accent with dark-on-accent (to
 or white-on-accent (latte) text; KWrite's menu round, shadowed, blurred glass with
 separators.
 
-### 4.20 Idle and lock timings: Loft's settings in Plasma's locker and PowerDevil
+### 4.20 Lock, idle and power: Loft's policy, run by Plasma's locker and PowerDevil
 
-**Done.** Under niri, swayidle does Loft's idle (`programs.loft.idle`: lock after 300 s,
-displays off after 600 s, lock before sleep). Under KWin, idle is Plasma's:
-kscreenlocker (inside KWin) locks, PowerDevil dims, turns displays off and suspends.
-Loft doesn't replace them. While Loft is the shell, **Loft's settings are what they
-use**, and KDE's own values come back when Plasma runs without Loft.
+**Done.** Loft owns the whole policy: when the displays dim and turn off, when the session
+locks and the computer sleeps, how it sleeps, and what the battery, the lid and the power
+button do. Every setting has a value of Loft's in Settings → Lock & Sleep. PowerDevil and
+kscreenlocker (inside KWin) are the engine: they do the actions, and Loft writes their
+complete configuration while it is the session's shell. The user's own KDE values come
+back when it isn't.
 
-Before this, Loft had no idle settings in the shell at all, only the two Nix options.
-Loft's screen saver (`src/lock/ScreenSaver.qml`) is the one step the shell runs itself,
-as a Wayland idle notification.
+**One executor per action.** The shell never dims, locks on idle, sleeps on idle or acts
+on the battery, the lid or the power button itself. They keep working while the shell
+restarts, and after it crashed: a critical battery must not depend on it. The shell runs
+one step, its screen saver (`src/lock/ScreenSaver.qml`, a Wayland idle notification).
 
-**One owner per action.** PowerDevil dims, turns the displays off, sleeps and acts on a
-critical battery; kscreenlocker locks. The shell never does these too, it only writes
-their settings. The power button and the lid are PowerDevil's alone: Loft neither acts on
-them nor writes their keys, and Settings → Lock & Sleep links to System Settings.
-
-**The settings** live in `overrides/lock-sleep.json` (`LockSleepConfig.qml`), the times
-separately on power and on battery. The shell passes them to `loft idle apply
---settings`: the times on power for the `AC` profile, those on battery for `Battery` and
-`LowBattery`. kscreenlocker has no profiles, so its time is the current power source's
-and is rewritten when that changes. The lock, displays-off and sleep times are mirrored
-into `Settings.idle` (shell.json), which also holds `lockGrace` and `lockOnResume`, for
-`loft idle` without `--settings`. Layers, last wins: Loft's defaults (300 / 600 / never /
-5 s / on), `programs.loft.idle` (the home-manager module writes
-`~/.config/loft/idle.json`, null = never), Settings. -1 means "not set here".
-
-Dim, the sleep mode and the critical battery have no Loft default. Until one is chosen,
-and after picking "KDE's setting" again, their keys keep (or get back) the user's own
-KDE values.
-
-**What is written** (`loft idle apply`, `cli/loft/kdeidle.py`):
-
-| File | Keys | From |
+| Setting | Default: power / battery / low battery | Executor |
 |---|---|---|
-| `kscreenlockerrc` | `[Daemon] Autolock` | `lockAfter > 0` |
-| | `[Daemon] Timeout` (minutes, a double: 30 s = `0.5`), `Lock=true` | `lockAfter`, when > 0 |
-| | `[Daemon] LockGrace` (seconds) | `lockGrace` |
-| | `[Daemon] LockOnResume` | `lockOnResume` |
-| `powerdevilrc`, for `AC`, `Battery`, `LowBattery` | `[<p>][Display] TurnOffDisplayWhenIdle`, `TurnOffDisplayIdleTimeoutSec` | `screenOffAfter` |
-| | `[<p>][Display] DimDisplayWhenIdle`, `DimDisplayIdleTimeoutSec` | `dimAfter`, once chosen |
-| | `[<p>][SuspendAndShutdown] AutoSuspendAction` (0 = nothing, 1 = sleep, 2 = hibernate), `AutoSuspendIdleTimeoutSec` | `suspendAfter`; 2 with `sleepMode` hibernate |
-| | `[<p>][SuspendAndShutdown] SleepMode` (1 = suspend, 2 = hybrid, 3 = suspend then hibernate) | `sleepMode`, once chosen and not hibernate |
-| `powerdevilrc` | `[BatteryManagement] BatteryCriticalAction` (0 = nothing, 1 = sleep, 2 = hibernate, 8 = shut down), `BatteryCriticalLevel` | `criticalAction`, `criticalPercent`, once chosen |
+| Dim | 5 min / 2 min / 1 min | PowerDevil |
+| Screen saver | never | Loft's shell |
+| Lock on idle | 5 min | kscreenlocker |
+| Display off | 10 min / 5 min / 2 min | PowerDevil |
+| Display off when locked | 1 min | PowerDevil |
+| Sleep on idle | 15 min / 10 min / 5 min | PowerDevil |
+| Lock before sleep, unlock without password for | on, 5 s | kscreenlocker |
+| Sleep mode (suspend, hybrid, suspend then hibernate, hibernate) | suspend | PowerDevil, through logind |
+| Power button | ask | PowerDevil |
+| Lid closed; also with an external display | sleep; off | PowerDevil |
+| Low battery | 10 %: warning, and the low-battery column | PowerDevil; Loft shows it |
+| Critical battery | 5 %: hibernate (sleep where it can't), 60 s after a warning with Cancel | PowerDevil; Loft shows it |
+| Low battery in devices | 10 % | PowerDevil; Loft shows it |
 
-The keys are PowerDevil 6's (`PowerDevilProfileSettings.kcfg`, checked against 6.8.3's
-source) and kscreenlocker's (`kscreenlockersettings.kcfg`). `SleepMode` is what
-PowerDevil's "Sleep" does everywhere, so it also reaches the power button, the lid and
-the critical battery where those are set to Sleep. Hibernate isn't a `SleepMode`: for
-those it has to be picked as their action. The lid, the power button and the "when
-locked" display timeout stay KDE's: Loft has no setting for them.
+These are the defaults for what the import (below) finds no value for. The warnings are
+PowerDevil's notifications in Loft's banner. Loft raises none of its own for them. The
+critical one stays until it is answered, the charger is plugged in or the time is up, and
+shows in Do Not Disturb too. "Ask" shows Plasma's log-out screen.
 
-**Applying live.** After writing, `loft idle apply` calls
-`org.kde.screensaver.configure` on `org.freedesktop.ScreenSaver /ScreenSaver`
-(kscreenlocker re-reads its file and re-arms its idle timeout) and
-`org.kde.Solid.PowerManagement.refreshStatus` on `/org/kde/Solid/PowerManagement`
-(PowerDevil re-reads its config and reloads the current profile with `force`, what its
-KCM does). Both apply at once, no restart. The shell runs `apply` at start and
-400 ms after every change under KWin (Idle.qml passes Settings.idle as `--settings`, so
-it doesn't race the shell.json write), then `loft idle status --json` reads the files
-back for the card ("KDE now: lock 5 min, displays off 2 min, suspend never").
+**First run: import.** The policy is `<state>/overrides/lock-sleep.json`
+(`LockSleepConfig.qml`; `version` 1 = complete). Without one, the shell runs
+`loft idle import` once. Last wins: what KDE does now (the user's files, then
+`XDG_CONFIG_DIRS`, then KDE's defaults for this computer, which depend on whether it can
+suspend and hibernate and whether it is a virtual machine); where Loft ran before
+(`--upgraded`), the times that Loft applied (lock 5 min, displays off 10 min, no idle
+sleep); `programs.loft.idle`, only the options that are set (null = never); what was
+chosen in an earlier Loft. After that KDE's files are never read as settings again, and
+changes to `programs.loft.idle` have no effect.
 
-**Record and revert**, much the same as the global Qt style (§4.14): `<state>/kde-idle.prev`
-keeps, per key, the user's value (null = not in the file) and Loft's. A key changed by
-someone else since Loft wrote it (System Settings while Loft ran) is recorded afresh, so
-that value is what comes back. A key Loft no longer sets goes back at the next `apply`.
-`loft idle revert` puts back each key that still holds
-Loft's value, deletes keys that weren't there, forgets the record and reloads both
-daemons. It runs from `loft-plasma-shell`'s `ExecStopPost` and plasmashell's
-`ExecStartPre` (a session that ended without a stop job). So plain Plasma gets the
-user's own lock and power settings, and System Settings shows them.
+**What is written** (`loft idle apply --settings … --power ac|battery|low`,
+`cli/loft/kdeidle.py`):
+
+| File | Keys |
+|---|---|
+| `kscreenlockerrc` | `[Daemon]` `Autolock`, `Timeout` (minutes, a double: 30 s = `0.5`), `Lock`, `LockGrace`, `LockOnResume` |
+| `powerdevilrc`, for `AC`, `Battery`, `LowBattery` | `[<p>][Display]` `DimDisplayWhenIdle`, `DimDisplayIdleTimeoutSec`, `TurnOffDisplayWhenIdle`, `TurnOffDisplayIdleTimeoutSec`, `TurnOffDisplayIdleTimeoutWhenLockedSec` |
+| | `[<p>][SuspendAndShutdown]` `AutoSuspendAction`, `AutoSuspendIdleTimeoutSec`, `SleepMode`, `PowerButtonAction`, `LidAction`, `InhibitLidActionWhenExternalMonitorPresent` |
+| `powerdevilrc` | `[BatteryManagement]` `BatteryLowLevel`, `BatteryCriticalLevel`, `BatteryCriticalAction`, `PeripheralBatteryLowLevel` |
+
+The keys are PowerDevil 6's (checked against 6.8.3's source) and kscreenlocker's.
+kscreenlocker has no profiles, so its time is the current power source's and is rewritten
+when that changes. Hibernate isn't a `SleepMode`: with that mode every "sleep" action is
+written as hibernate (2). With `TurnOffDisplayWhenIdle=false` PowerDevil doesn't turn the
+displays off on the lock screen either. Loft leaves these KDE keys alone, having no
+setting for them: `LockBeforeTurnOffDisplay`, `PowerDownAction` (a long press), keyboard
+brightness, power profiles, and an Activity's own inhibitions.
+
+**Applying, and drift.** `apply` writes only what differs, then calls
+`org.kde.screensaver.configure` and `org.kde.Solid.PowerManagement.refreshStatus`: both
+re-read their files at once. The shell applies at start, 400 ms after a change, when the
+power source changes, and when either file changes under it (System Settings, another
+program): Loft's value is back within seconds, and the log says which key had changed.
+
+**Record and restore**, as for the global Qt style (§4.14): `<state>/kde-idle.prev`
+keeps the value each key had before Loft (null = not in the file), through any drift. It
+is written before the files. `loft idle revert` puts back every key that still holds
+Loft's value, deletes the ones that weren't set, forgets the record and reloads both.
+`loft idle stop`, the `ExecStopPost` of `loft-plasma-shell`, does the same unless the
+shell crashed (`SERVICE_RESULT`): then Loft's policy stays for the restart. If Plasma's
+shell takes over after repeated crashes, its `ExecStartPre` reverts.
 
 **Keep Awake** (`KeepAwake.qml`, Settings → Everyday): under KWin, loft-kwin holds a
 PowerDevil inhibition (`org.kde.Solid.PowerManagement.PolicyAgent.AddInhibition(4,
@@ -2130,30 +2135,27 @@ too.
 **swayidle under Plasma.** The module binds it to `niri.service` (`systemdTarget`), which
 a Plasma session doesn't start, so it never runs there.
 
-**Tested** in a nested KWin 6.8.2 with `loft-dev --compositor kwin --power` (§6: KWin's
-locker on, PowerDevil 6.8.2 and kscreenlocker 6.8.2 in the session, both on a stub system bus). Startup:
-the shell wrote the defaults into the scratch HOME's files. Then "user" values written
-with kwriteconfig6 (Timeout 15, LockGrace 30, AC displays off 1200 s, suspend after
-900 s) and Loft's changed to lock 30 s / displays off 60 s / suspend 1800 s / grace 0:
-both files matched within a second, and with no input the session locked 30 s later
-(`org.freedesktop.ScreenSaver.GetActive` → true) and DPMS went off (`kscreen-doctor
---dpms show`). `loft idle revert` then left exactly the user's keys (Timeout 15,
-LockGrace 30, 1200, 1 / 900) and removed the ones only Loft had written. Live reload
-without a lock: displays off at 45 s, changed to Never: still on after 70 s idle; changed
-to 30 s: off 30–40 s later. Keep Awake (`qs ipc call keepawake on`): `ListInhibitions` →
-`Loft / Keep Awake (manual)` after the 5 s delay, `HasInhibition(4)` true, the displays
-stayed on for 60 s with a 30 s timeout and the idle lock (30 s) didn't fire; after
-`off`, the inhibition was gone, the displays went off 30 s later and the session locked
-about 35 s later. Ending loft-kwin (SIGTERM) dropped the inhibition at once, and the
-shell's restarted loft-kwin took it again. Settings: the When Idle card under KWin;
-picking "Turn displays off after → 2 min" with real clicks wrote `120` into all three
-profiles and the card read "displays off 2 min" back from KDE. The real
-`~/.config/kscreenlockerrc` and `powerdevilrc` weren't touched. **Not tested:** suspend
-itself (the stub bus has no logind: an idle suspend can't reach the machine, and wasn't
-tried); PowerDevil restarting under a held inhibition (restarting it outside the session
-script would put it on the real system bus); the units' `ExecStopPost` / `ExecStartPre`
-in a real Plasma login (run by hand in the nested session instead); battery profiles
-(no UPower on the stub bus: PowerDevil loads `AC`).
+**Tested** in a nested KWin with `loft-dev --compositor kwin --power` (§6): PowerDevil
+6.8.3 on a stub system bus with mock logind and UPower (python-dbusmock; a laptop on
+battery with a lid). KDE files with other values than the defaults were imported exactly.
+Keys changed with kwriteconfig6 came back within 4 s, without a loop. The power button's
+shortcut and the lid reached logind as Hibernate and SuspendThenHibernate, "nothing" did
+nothing, "ask" showed the log-out screen, and either worked with the other on "nothing".
+At 15 % one warning, at 6 % one critical banner that stayed for the 25 s until the
+charger was plugged in, which cancelled the action. With the shell killed
+(SIGKILL), `Hibernate` reached logind 60 s after the level went critical.
+`loft idle stop` then left the KDE files as they were (key for key; KConfig may order them
+differently), and a restarted shell applied the same policy without importing again.
+
+Earlier, with the times alone: displays off at 45 s, changed to Never: still on after
+70 s idle; changed to 30 s: off 30-40 s later. Lock at 30 s: locked 30 s later. Keep
+Awake: `ListInhibitions` → `Loft / Keep Awake (manual)` after the 5 s delay, the displays
+stayed on for 60 s with a 30 s timeout and the idle lock didn't fire; after `off` both
+did. Ending loft-kwin dropped the inhibition at once, and the restarted one took it again.
+
+**Not tested:** real hardware (suspend, hibernate and resume, a lid switch, a power key, a
+battery running down); the units' `ExecStopPost` / `ExecStartPre` in a real Plasma login
+(`loft idle stop` was run by hand); PowerDevil restarting under a held inhibition.
 
 ### 4.21 Settings → Layout & Motion: KWin's animation speed and effects
 
@@ -2341,7 +2343,7 @@ when Loft stops:
 | the global Qt style (`programs.loft.qt.global`, §4.14): kdeglobals `[KDE] widgetStyle`, `[General] ColorScheme` / `ColorSchemeHash`, the `[Colors:*]` / `[ColorEffects:*]` / `[WM]` keys of Loft's scheme; Kvantum's `[General] theme` | `loft qt global start` (`ExecStartPost`, only when on) records the user's values in `<state>/qt-global.prev`; `loft qt global stop` (`ExecStopPost`, and plasmashell's `ExecStartPre`) puts back every key still Loft's and deletes the ones that weren't set, with KConfig's change notification so running apps follow |
 | Alt+F3 (KWin's Window Operations Menu, §4.4) | taken by Loft's `loft-window-menu` shortcut through the same claim / release as the others |
 | any other kwinrc key Loft needs (blur strength, effects) | the same record / revert list. Nothing outside it is touched |
-| Loft's idle settings (§4.20): `kscreenlockerrc [Daemon]` Autolock / Timeout / Lock / LockGrace / LockOnResume, `powerdevilrc` dim, displays-off, idle-suspend and SleepMode keys of the AC / Battery / LowBattery profiles and `[BatteryManagement]` critical action / level | the shell's `loft idle apply` records the user's values in `<state>/kde-idle.prev`; `loft idle revert` (`ExecStopPost` of loft-plasma-shell, and plasmashell's `ExecStartPre`) puts back every key still Loft's, deletes the ones that weren't set, and reloads kscreenlocker and PowerDevil |
+| Loft's lock, idle and power policy (§4.20): the keys of `kscreenlockerrc` and `powerdevilrc` listed there | the shell's `loft idle apply` records the user's values in `<state>/kde-idle.prev`; `loft idle stop` (`ExecStopPost` of loft-plasma-shell, not after a crash) and `loft idle revert` (plasmashell's `ExecStartPre`) put back every key still Loft's, delete the ones that weren't set, and reload kscreenlocker and PowerDevil |
 | the lock screen | `PLASMA_DEFAULT_SHELL` only in KWin's environment, and only when the login is Loft's (`loft-plasma lock-env`, §4.3). Lock and unlock stay Plasma's either way |
 | KDE Activities | written only when you ask (Settings → Spaces, `loft spaces new`, `rename` …, §4.2): the change is KDE's own and stays when you back out. Activities an older Loft build created (`<state>/kwin-activities.json`) are kept (harmless); `loft spaces prune` removes those and renames an adopted one back |
 

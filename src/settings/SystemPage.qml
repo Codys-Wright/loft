@@ -230,22 +230,10 @@ ColumnLayout {
 
         SettingsRow {
             label: "Low battery"
-            hint: "While discharging · critical alert at 5%"
-            SettingsSwitch {
-                checked: page.cfg.alertBattery
-                onToggled: on => page.cfg.alertBattery = on
-            }
-        }
-        SettingsRow {
-            label: "    At or below"
-            enabled: page.cfg.alertBattery
-            SettingsSlider {
-                from: 5
-                to: 50
-                step: 1
-                suffix: "%"
-                value: page.cfg.batteryThreshold
-                onMoved: v => page.cfg.batteryThreshold = Math.round(v)
+            hint: "This computer's and connected devices': Lock & Sleep"
+            SettingsButton {
+                text: "Battery…"
+                onClicked: Panels.openSettings("locksleep", "battery")
             }
         }
         SettingsRow {

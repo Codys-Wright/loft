@@ -6,97 +6,83 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.UPower
 
-// When idle (Settings → Lock & Sleep, LockSleepConfig): dim, screen saver,
-// lock, displays off, sleep; how the computer sleeps; and the critical
-// battery action.
+// Loft's power and idle policy (Settings → Lock & Sleep, LockSleepConfig)
+// at work: dim, screen saver, lock, displays off, sleep, the power button, the
+// lid, and a low or critical battery.
 //
-// Each has one owner. The screen saver is Loft's: a Wayland idle
-// notification here. The rest is Plasma's (kscreenlocker in KWin,
-// PowerDevil): the shell writes the chosen values into kscreenlockerrc /
-// powerdevilrc at start and on every change (`loft idle apply`,
+// Each has one executor. The screen saver is the shell's: a Wayland idle
+// notification here. kscreenlocker (in KWin) locks and PowerDevil does all
+// the rest, so it still happens when the shell crashes. The shell writes the
+// whole policy into kscreenlockerrc / powerdevilrc at start, on every change
+// and when something else changes those files (`loft idle apply`,
 // cli/loft/kdeidle.py), and both reload live. Loft's unit gives KDE's own
-// values back when it stops (`loft idle revert`, docs/KWIN.md §4.20). The
-// power button and the lid are PowerDevil's alone; Loft doesn't set them.
+// values back when it stops (docs/KWIN.md §4.20).
 Singleton {
     id: root
 
     readonly property bool kde: Compositor.backend === "kwin"
-    // The lock's grace and lock before sleep; the times are LockSleepConfig's.
-    readonly property var cfg: Settings.idle
     readonly property var times: LockSleepConfig
 
-    // `loft idle status --json`: { settings, kde, matches, applied }
-    property var status: null
-    property string error: ""
-    readonly property var effective: status?.settings ?? null
-    readonly property var kdeValues: status?.kde ?? null
-    readonly property var kdeBatteryValues: status?.kdeBattery ?? null
-    readonly property bool matches: status?.matches ?? false
+    property string applyError: ""
+    readonly property string error: times.error || applyError
 
-    // What the shell passes: the times on power, with those on battery for
-    // PowerDevil's battery profiles. The locker has no profiles, so its time
-    // is the current power source's. -1 / "" = KDE's own setting applies.
+    // What the shell passes: the policy as it is now (not yet on disk).
     readonly property string given: JSON.stringify({
-        lockAfter: after("lock"),
-        dimAfter: times.idle.dim.ac,
-        screenOffAfter: times.seconds("displayOff", "ac"),
-        suspendAfter: times.seconds("sleep", "ac"),
-        battery: {
-            dimAfter: times.idle.dim.battery,
-            screenOffAfter: times.seconds("displayOff", "battery"),
-            suspendAfter: times.seconds("sleep", "battery")
+        idle: {
+            dim: times.idle.dim,
+            lock: times.idle.lock,
+            displayOff: times.idle.displayOff,
+            displayOffLocked: times.idle.displayOffLocked,
+            sleep: times.idle.sleep
+        },
+        lock: {
+            grace: times.lock.grace,
+            beforeSleep: times.lock.beforeSleep
         },
         sleepMode: times.sleepMode,
-        criticalAction: times.battery.criticalAction,
-        criticalPercent: times.battery.criticalPercent,
-        lockGrace: cfg.lockGrace,
-        lockOnResume: cfg.lockOnResume
+        powerButton: times.powerButton,
+        lid: times.lid,
+        lidWithDisplay: times.lidWithDisplay,
+        battery: {
+            lowPercent: times.battery.lowPercent,
+            criticalPercent: times.battery.criticalPercent,
+            criticalAction: times.battery.criticalAction,
+            devicePercent: times.battery.devicePercent
+        }
     })
+    // The locker has no power profiles: its time changes with the source.
+    readonly property string power: !onBattery ? "ac" : batteryPct <= times.battery.lowPercent ? "low" : "battery"
+    readonly property string lockKey: `${times.ready} ${after("lock")}`
+    onLockKeyChanged: schedule()
     onGivenChanged: schedule()
     onKdeChanged: schedule()
     Component.onCompleted: schedule()
 
     function schedule() {
-        if (kde)
+        if (kde && times.ready)
             debounce.restart();
-        else
-            refresh();
     }
 
-    function refresh() {
-        if (statusProc.running)
-            return;
-        statusProc.command = ["loft", "idle", "status", "--json", "--settings", given];
-        statusProc.running = true;
+    // Loft's values are the ones that count: when System Settings or
+    // anything else writes these files, `apply` puts them back. (Our own
+    // writes land here too; that apply finds nothing to do.)
+    readonly property string configDir: Quickshell.env("XDG_CONFIG_HOME") || `${Quickshell.env("HOME")}/.config`
+    property bool applied: false
+    component Watched: FileView {
+        required property string name
+        path: root.applied ? `${root.configDir}/${name}` : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: {
+            reload();
+            root.schedule();
+        }
     }
-
-    // Settings.idle mirrors the times, so `loft idle` without --settings
-    // (the CLI) sees them too.
-    function mirror() {
-        const now = {
-            lockAfter: after("lock"),
-            screenOffAfter: times.seconds("displayOff", "ac"),
-            suspendAfter: times.seconds("sleep", "ac")
-        };
-        for (const k in now)
-            if (cfg[k] !== now[k])
-                cfg[k] = now[k];
+    Watched {
+        name: "kscreenlockerrc"
     }
-
-    function set(key, value) {
-        cfg[key] = value;
-    }
-
-    // "5 min", "30 s", "1 h 30 min", "Never".
-    function format(seconds) {
-        if (!(seconds > 0))
-            return "Never";
-        if (seconds < 60)
-            return `${seconds} s`;
-        const m = Math.round(seconds / 60);
-        if (m < 60)
-            return `${m} min`;
-        return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
+    Watched {
+        name: "powerdevilrc"
     }
 
     Timer {
@@ -107,9 +93,8 @@ Singleton {
                 restart();
                 return;
             }
-            root.mirror();
-            root.error = "";
-            applyProc.command = ["loft", "idle", "apply", "--settings", root.given];
+            root.applyError = "";
+            applyProc.command = ["loft", "idle", "apply", "--settings", root.given, "--power", root.power];
             applyProc.running = true;
         }
     }
@@ -118,7 +103,7 @@ Singleton {
         id: applyProc
         stdout: SplitParser {
             onRead: line => {
-                if (/not running|not told/.test(line))
+                if (/not running|not told|was changed/.test(line))
                     console.warn(`Idle: ${line}`);
             }
         }
@@ -127,23 +112,10 @@ Singleton {
         }
         onExited: code => {
             if (code !== 0) {
-                root.error = applyErr.text.trim().split("\n").pop() || `loft idle apply failed (${code})`;
-                console.warn(`Idle: ${root.error}`);
+                root.applyError = applyErr.text.trim().split("\n").pop() || `loft idle apply failed (${code})`;
+                console.warn(`Idle: ${root.applyError}`);
             }
-            root.refresh();
-        }
-    }
-
-    Process {
-        id: statusProc
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    root.status = JSON.parse(text);
-                } catch (e) {
-                    root.status = null;
-                }
-            }
+            root.applied = true;
         }
     }
 
@@ -151,21 +123,14 @@ Singleton {
     readonly property var batteryDevice: UPower.displayDevice
     readonly property bool hasBattery: batteryDevice !== null && batteryDevice.ready && batteryDevice.isLaptopBattery
     readonly property bool onBattery: hasBattery && UPower.onBattery
-    readonly property string power: onBattery ? "battery" : "ac"
+    readonly property real batteryPct: !hasBattery ? 100 : batteryDevice.percentage > 1 ? batteryDevice.percentage : batteryDevice.percentage * 100
 
     // Seconds for a step on the current power source (0 = never).
     function after(step) {
         return times.seconds(step, power);
     }
 
-    // ── What applies where Settings leaves it to KDE ─────────────────────
-    readonly property string sleepMode: times.sleepMode || (kdeValues?.sleepMode ?? "suspend")
-    readonly property string criticalAction: times.battery.criticalAction || (kdeValues?.criticalAction ?? (canDo("hibernate") ? "hibernate" : canDo("suspend") ? "sleep" : "none"))
-    readonly property int criticalPercent: times.battery.criticalPercent > 0 ? times.battery.criticalPercent : (kdeValues?.criticalPercent ?? 5)
-    function dimAfter(source) {
-        const own = times.idle.dim[source] ?? -1;
-        return own >= 0 ? own : ((source === "battery" ? kdeBatteryValues : kdeValues)?.dimAfter ?? 0);
-    }
+    readonly property string sleepMode: times.sleepMode
 
     // ── The screen saver ─────────────────────────────────────────────────
     // An IdleMonitor enabled while its timeout is still the default 0
@@ -228,6 +193,7 @@ Singleton {
         // Unknown until the probe answers: don't hide anything.
         return v === undefined || v === "yes" || v === "challenge";
     }
+    property bool hasLid: false
     function probe() {
         canProbe.running = true;
     }
@@ -239,6 +205,7 @@ Singleton {
             for c in CanSuspend CanHibernate CanHybridSleep CanSuspendThenHibernate; do
                 printf '%s %s\\n' "$c" "$(busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager $c 2>/dev/null)"
             done
+            printf 'Lid %s\\n' "$(busctl get-property org.freedesktop.UPower /org/freedesktop/UPower org.freedesktop.UPower LidIsPresent 2>/dev/null)"
         `]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -249,6 +216,7 @@ Singleton {
                         can[m[1]] = m[2];
                 }
                 root.can = can;
+                root.hasLid = /^Lid b true$/m.test(text);
             }
         }
     }
@@ -261,11 +229,10 @@ Singleton {
             return JSON.stringify({
                 power: root.power,
                 saver: root.saverOn,
-                sleepMode: root.sleepMode,
-                criticalAction: root.criticalAction,
-                criticalPercent: root.criticalPercent,
-                matches: root.matches,
-                given: JSON.parse(root.given)
+                hasLid: root.hasLid,
+                ready: times.ready,
+                error: root.error,
+                policy: JSON.parse(root.given)
             });
         }
         function saver(): void {

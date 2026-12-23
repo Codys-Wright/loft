@@ -60,11 +60,18 @@ Singleton {
     // only notifies after encoding the PNG, a couple of seconds after the
     // shutter), and for every banner while more are waiting.
     // Settings → Notifications sets the normal length (NotificationConfig).
+    // A critical battery's warning stays as long as it can be cancelled.
     function duration(n) {
+        if (isCriticalBattery(n))
+            return 60000;
         const base = Math.max(1, NotificationConfig.bannerSeconds) * 1000;
         if (!n)
             return base;
         return queue.length > 1 || n.transient === true || n.appName === "niri" ? Math.min(1500, base) : base;
+    }
+
+    function isCriticalBattery(n) {
+        return hint(n, "x-kde-eventId") === "criticalbattery";
     }
 
     function enqueue(n) {
@@ -155,8 +162,9 @@ Singleton {
         // Do Not Disturb, by hand or scheduled (NotificationConfig).
         // Critical notifications break through it (unless turned off in
         // Settings → Notifications), and so do the apps a space's Focus
-        // allows (Spaces.dndAllow, SPACES §5).
-        const critical = n.urgency === NotificationUrgency.Critical && NotificationConfig.allowCritical;
+        // allows (Spaces.dndAllow, SPACES §5). A critical battery always shows:
+        // the computer is about to go.
+        const critical = isCriticalBattery(n) || (n.urgency === NotificationUrgency.Critical && NotificationConfig.allowCritical);
         if (NotificationConfig.dndActive && !critical && !Spaces.dndAllow.some(a => a.toLowerCase() === String(n.appName ?? "").toLowerCase()))
             return;
         enqueue(n);
@@ -191,6 +199,9 @@ Singleton {
                 n.tracked = true;
                 return;
             }
+            // It goes when the charger is plugged in or the time is up.
+            if (root.isCriticalBattery(n))
+                n.closed.connect(() => root.next(n));
             const admitted = root.admit(n);
             if (admitted === false) {
                 n.dismiss();
