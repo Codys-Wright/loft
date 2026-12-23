@@ -59,7 +59,8 @@ Look tahoeLook(bool dark);
 QColor parseColor(const QString &text);
 
 // An INI document → a look: [General] Appearance (light | dark, default
-// dark), then [Colors] TitleBarActive / TitleBarInactive / TextActive /
+// dark), then [Colors] TitleBarActive / TitleBarInactive (and GlassActive /
+// GlassInactive, which win) / TextActive /
 // TextInactive and [Metrics] CornerRadius / TitleBarHeight / FontSize over
 // that appearance's Tahoe values. (Also Edge[Top]Active / Edge[Top]Inactive.) Unknown keys and bad values are ignored.
 Look parseLook(const QString &ini);

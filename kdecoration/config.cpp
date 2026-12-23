@@ -104,6 +104,9 @@ Look parseLook(const QString &ini)
     static const QList<std::pair<const char *, QColor Look::*>> colors = {
         {"TitleBarActive", &Look::titleBarActive},
         {"TitleBarInactive", &Look::titleBarInactive},
+        // Over the solid ones, which are for older plugins.
+        {"GlassActive", &Look::titleBarActive},
+        {"GlassInactive", &Look::titleBarInactive},
         {"TitleBarOpaque", &Look::titleBarOpaque},
         {"EdgeTopActive", &Look::edgeTopActive},
         {"EdgeTopInactive", &Look::edgeTopInactive},
