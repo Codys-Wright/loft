@@ -392,7 +392,7 @@ Singleton {
             it.build = () => root.ejectItems();
             break;
         case "lock":
-            it.run = () => Vibes.previewLock();
+            it.run = () => LockState.requestLock();
             break;
         case "settings":
             it.run = () => {

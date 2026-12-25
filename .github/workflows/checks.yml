@@ -84,6 +84,7 @@ jobs:
           node tests/appicons.test.js src/services/appicons.js
           node tests/names.test.js src/services/names.js src
           node tests/wsicons.test.js src/services/wsicons.js
+          node tests/lock-guard.test.js lock/plasma/contents/lockscreen/guard.js
           node tests/settingsnav.test.js src/settings/settingsnav.js src/settings/SettingsApp.qml src launcher
           node tests/appmenu.test.js src/services/appmenu.js
           node tests/quit.test.js src/services/quit.js

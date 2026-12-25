@@ -186,7 +186,7 @@ loft spotify remove                           # delete the copy (not Spotify's o
 
 ## Lock screen and login screen
 
-`Mod+Ctrl+Q` (Ctrl+Cmd+Q on a Mac) locks: a session lock with PAM, a big clock, now playing
+`Mod+Ctrl+Q` (Ctrl+Cmd+Q on a Mac) locks: Plasma's locker with Loft's design, a big clock
 and a frosted card with the password field. The same design is the login screen, shipped as the
 SDDM theme `loft` (`packages.loft-sddm-theme`). A theme pack can replace both with its own
 `lock/Main.qml` ([docs/THEME-FORMAT-LOCK.md](docs/THEME-FORMAT-LOCK.md)) or ship several designs;
@@ -197,12 +197,9 @@ nix run .#greeter-preview           # the login screen in SDDM's test mode (open
 qs ipc --path <shell> call lock lock
 ```
 
-Locking on idle (swayidle):
-
-```sh
-swayidle -w timeout 300 'loft-lock' before-sleep 'loft-lock'
-# where loft-lock = quickshell ipc --path <shell src> call lock lock
-```
+When it locks (idle, sleep, lid) is Settings → Lock & Sleep. A theme's own design is code in the
+process that takes your password, so it locks only once Settings → Lock Screen → **Use themes'
+own designs** is on; **Preview** shows it without locking.
 
 Using the login screen on NixOS (the module installs the theme, makes it SDDM's, and lets
 active local `wheel` users copy their lock design to it without a password):
@@ -212,8 +209,6 @@ imports = [ loft.nixosModules.default ];
 programs.loft.greeter.enable = true;
 # programs.loft.greeter.group = "wheel";     # who may sync the login screen
 # programs.loft.greeter.followLock = true;   # `loft theme apply` re-syncs it
-# optional: a dedicated PAM service for the lock (default: "login")
-security.pam.services.loft-lock = { };     # + LOFT_LOCK_PAM=loft-lock in the shell's environment
 ```
 
 Then show your lock design (and colors) on the login screen:

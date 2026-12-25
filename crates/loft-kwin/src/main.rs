@@ -68,6 +68,7 @@ mod idle;
 mod input;
 mod keys;
 mod launcher;
+mod lock;
 mod motion;
 mod manage;
 mod menukeys;
@@ -1072,6 +1073,7 @@ async fn daemon() -> Result<()> {
 
     tokio::spawn(watch_layouts(conn.clone()));
     tokio::spawn(keys::watch(conn.clone(), emit));
+    tokio::spawn(lock::watch(conn.clone(), emit));
     // The Activities reports come through the loop: it passes them on and
     // keeps the names for the window rules.
     let (reports_tx, mut reports) = mpsc::unbounded_channel::<Value>();

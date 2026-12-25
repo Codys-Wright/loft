@@ -35,7 +35,7 @@ Singleton {
     // What the backend can do: { minimize, overview,
     // windowScreenshot, windowThumbnails, windowRecording, workspaceNames,
     // perOutputWorkspaces, titleBarEvents, serverDecorations,
-    // spaces, sessionLock }. Menus hide what's off;
+    // spaces }. Menus hide what's off;
     // windowThumbnails = window stills from the compositor (KWinThumbs);
     // serverDecorations = the compositor gives the shell's own windows a
     // title bar, so they don't draw traffic lights; spaces = Spaces work

@@ -17,11 +17,14 @@ The **same `lock/Main.qml` runs in both places**:
 
 | Host | Where the pack comes from | Read |
 |---|---|---|
-| Lock screen (Quickshell, `src/lock/`) | the user's active theme: the directory of `$LOFT_THEME_FILE`, normally `~/.local/state/loft/current` | at every lock, so `loft theme apply` switches it with no restart |
+| Lock screen (Plasma's locker, `lock/plasma/`; KWIN.md §4.3) | the design chosen in Settings, else the active theme's, from `<state>/lockscreen.json`; only with **Use themes' own designs** on (below, Trust) | at every lock, so `loft theme apply` switches it with no restart |
 | Login screen (SDDM theme `loft`, `lock/sddm/`) | `packDir` from the SDDM theme's `theme.conf`, default `/var/lib/loft/greeter` (machine-wide) | when the greeter starts |
 
 A design that fails to compile falls back to the built-in one, so a broken
-pack never leaves a screen without a password field.
+pack never leaves a screen without a password field. On the lock screen one that
+crashed the locker is skipped the next time, and F1 (or the button that appears in
+the bottom left corner when the pointer moves) switches any design to the built-in
+one, for a design that loads but shows no field.
 
 A pack can ship more than one design (`locks` in `manifest.json`, or
 `locks/<name>/Main.qml`), and the user can lock with any installed pack's
@@ -49,7 +52,7 @@ unchanged, and a design written against `lock` works in both hosts.
 | `avatarSources` | list of URLs | Picture candidates in order (`~/.face`, AccountsService). May be empty. |
 | `capsLock` | bool | Caps Lock is on. |
 | `showInput` | bool | This screen holds keyboard focus (lock: the focused output; greeter: the primary screen). Show the password field only here. |
-| `screen` | object | Lock: the Quickshell screen (`name`, `width`, …). Greeter: `null`. |
+| `screen` | object | Lock: Qt's screen (`name`, `width`, …). Greeter: `null`. |
 | `isGreeter` | bool | `true` under SDDM. |
 | `theme` | object | The active palette and glass tokens, the same names as the shell's `Theme` (`bg`, `text`, `accent`, `glassFill`, `radius`, `wallpaperGradient`, `fontUi`, `withAlpha()`, …). |
 | `wallpaper` | URL | Lock: what the desktop shows on this screen (the theme's chosen / rotated / per-workspace wallpaper). Greeter: the synced `wallpaper.*` (the desktop wallpaper, for the built-in design), else `""`. |
@@ -66,15 +69,12 @@ On success the host tears the screen down (lock) or starts the session
 | `sddm.powerOff()`, `reboot()`, `suspend()`, `can*` | no-ops, `can*` = `false` (a lock screen doesn't power off the machine) | SDDM's own |
 | `userModel` | one row: the session's user (`name`, `realName`, `homeDir`, `icon`); `lastUser`, `lastIndex` | SDDM's own |
 | `sessionModel` | one row, "Current session" | SDDM's own |
-| `keyboard.capsLock`, `keyboard.numLock` | caps from the keyboard LEDs; `numLock` writable, no effect | SDDM's own |
+| `keyboard.capsLock`, `keyboard.numLock` | caps from Plasma's key state; `numLock` writable, no effect | SDDM's own |
 | `config` | `lock/theme.conf` as a key → value map | SDDM's `config`, with the pack's `lock/theme.conf` merged in |
 
-Not provided: SDDM's `SddmComponents` QML module, Qt 5 `QtGraphicalEffects`,
-and anything outside the shell's QML import path (the lock runs with
-qtdeclarative, qtwayland and Quickshell's modules; SDDM with what its
-`extraPackages` add). qylock themes that import those need compatibility
-modules on the import path. That belongs to the qylock importer
-(`loft theme install qylock:…`, Phase 1b).
+On the import path of both: `SddmComponents`, `Qt5Compat.GraphicalEffects` and
+`QtMultimedia`, which qylock's designs use. Not provided: Qt 5 `QtGraphicalEffects`
+and Quickshell's modules.
 
 ## A minimal design
 
@@ -118,7 +118,11 @@ Rectangle {
   `QML_XHR_ALLOW_FILE_READ=1` for it to read `theme.json` and
   `lock/theme.conf` (Qt blocks local-file XMLHttpRequest by default). Without
   it the greeter still works, with the built-in palette.
-- **Trust:** a design is QML running in the shell (lock) or greeter process.
+- **Trust:** a design is code, and on the lock screen it runs in the process that
+  takes the password and whose end unlocks the session. A bad one could keep the
+  password or unlock the screen. So a theme's design isn't used on the lock screen
+  until **Settings → Lock Screen → Use themes' own designs** is turned on; until then
+  the choice shows in the preview only, which locks nothing and checks no password.
   Install packs you trust. The greeter only reads packs from a root-owned
   directory, which `loft greeter sync` (= `loft theme apply --greeter`) writes
   through its polkit helper (`programs.loft.greeter`, nixosModules.default).
