@@ -64,6 +64,7 @@
 #   wallpaper-sets  display roles + set resolution (src/services/wallsets.js), against the
 #                   fixture tests/test_wallsets.py checks cli/loft/wallsets.py with
 #   lint-compositor  no page compares Compositor.backend (tests/lint_compositor.sh)
+#   appmenu-focus   what loft-appmenu is told about the focused window (src/services/appmenu.js)
 #   quit            which windows quitting an app closes (src/services/quit.js)
 #   keepawake       which logind locks Keep Awake takes (src/services/keepawake.js)
 #   names           names in lists: apps without one show and sort by their app ID
@@ -184,6 +185,11 @@
 
         names = check "names" [ pkgs.nodejs-slim ] ''
           node ${../tests/names.test.js} ${../src/services/names.js} ${../src}
+          touch $out
+        '';
+
+        appmenu-focus = check "appmenu-focus" [ pkgs.nodejs-slim ] ''
+          node ${../tests/appmenu.test.js} ${../src/services/appmenu.js}
           touch $out
         '';
 

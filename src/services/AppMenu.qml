@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "appmenu.js" as Protocol
 
 // The global menu (File / Edit / View … of the focused app), from the
 // loft-appmenu daemon (crates/loft-appmenu): it owns
@@ -88,20 +89,6 @@ Singleton {
     }
 
     // ── Daemon ───────────────────────────────────────────────────────────
-    function focusMessage(w) {
-        if (!w || !w.pid)
-            return { cmd: "focus" };
-        const same = Compositor.windows.filter(x => x.pid === w.pid).sort((a, b) => a.id - b.id);
-        const others = Compositor.windows.filter(x => x.pid && x.pid !== w.pid).map(x => x.pid);
-        return {
-            cmd: "focus",
-            pid: w.pid,
-            index: same.findIndex(x => x.id === w.id),
-            count: same.length,
-            exclude: [...new Set(others)]
-        };
-    }
-
     function send(msg) {
         if (proc.running)
             proc.write(JSON.stringify(msg) + "\n");
@@ -110,7 +97,7 @@ Singleton {
     function sync() {
         if (!proc.running || frozen)
             return;
-        const msg = JSON.stringify(focusMessage(activeWindow));
+        const msg = JSON.stringify(Protocol.focusMessage(Compositor.windows, activeWindow));
         if (msg === sent)
             return;
         sent = msg;
@@ -160,11 +147,21 @@ Singleton {
     Connections {
         target: Compositor
         function onWindowMapChanged() {
-            if (Compositor.focusedWindow)
-                root.lastWindow = Compositor.focusedWindow;
-            root.sync();
+            settled.start();
         }
         function onWorkspaceMapChanged() {
+            settled.start();
+        }
+    }
+
+    // Once a snapshot is in: while its maps change one by one, the windows, the
+    // focused one and activeWindow are from different snapshots.
+    Timer {
+        id: settled
+        interval: 0
+        onTriggered: {
+            if (Compositor.focusedWindow)
+                root.lastWindow = Compositor.focusedWindow;
             root.sync();
         }
     }
