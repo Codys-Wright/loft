@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.components
 import qs.services
+import "../services/fileurl.js" as FileUrl
 
 // The floating thumbnail after a capture (bottom-right, like macOS):
 // click → annotate (screenshots) or open (recordings); drag it out to drop
@@ -167,7 +168,7 @@ PanelWindow {
             Image {
                 id: shot
                 anchors.fill: parent
-                source: root.item?.poster ? "file://" + root.item.poster : ""
+                source: root.item?.poster ? FileUrl.source(root.item.poster) : ""
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: false
@@ -222,7 +223,7 @@ PanelWindow {
             Drag.supportedActions: Qt.CopyAction
             Drag.imageSource: shot.source
             Drag.mimeData: ({
-                    "text/uri-list": root.item ? "file://" + encodeURI(root.item.path) + "\r\n" : "",
+                    "text/uri-list": root.item ? FileUrl.uri(root.item.path) + "\r\n" : "",
                     "text/plain": root.item?.path ?? ""
                 })
             Drag.onDragFinished: action => {

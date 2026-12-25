@@ -73,6 +73,8 @@
 #   keepawake       which logind locks Keep Awake takes (src/services/keepawake.js)
 #   names           names in lists: apps without one show and sort by their app ID
 #                   (src/services/names.js), and no name sort in src/ goes around it
+#   file-urls       names with "#", "?" or "%" stay whole in file:// links
+#                   (src/services/fileurl.js), and nothing in src/ uses encodeURI for one
 #   capture-modes   the capture selector's saved mode (src/capture/capturemodes.js)
 #   island-paging   the Dynamic Island's wheel / swipe paging (src/island/paging.js: one
 #                   page per notch or swipe) and that its WheelHandlers take every device
@@ -186,6 +188,11 @@
 
         keepawake = check "keepawake" [ pkgs.nodejs-slim ] ''
           node ${../tests/keepawake.test.js} ${../src/services/keepawake.js}
+          touch $out
+        '';
+
+        file-urls = check "file-urls" [ pkgs.nodejs-slim ] ''
+          node ${../tests/fileurl.test.js} ${../src/services/fileurl.js} ${../src}
           touch $out
         '';
 
