@@ -25,6 +25,7 @@ import hashlib
 import io
 import json
 import os
+import pwd
 import re
 import subprocess
 import sys
@@ -320,13 +321,24 @@ def status() -> dict:
 # ── following the lock on `loft theme apply` ──────────────────────────────
 
 
+def is_yours(state_dir: Path) -> bool:
+    """Whether this state folder is the person's own, so what it shows belongs
+    on the machine's login screen. A unit test's (/tmp) or a loft-dev
+    session's (/run) isn't: both are outside the home folder in the user
+    database ($HOME may be a scratch one too)."""
+    if os.environ.get("LOFT_GREETER_CONFIG"):  # tests: a scratch greeter
+        return True
+    home = Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()
+    return state_dir.resolve().is_relative_to(home)
+
+
 def follow(ctx, cat, res) -> None:
     """After an apply: re-sync the greeter in the background when what it
     would show changed. Never raises and never prompts; failures go to
     <state>/greeter-sync.log."""
     try:
         cfg = config()
-        if cfg is None or not follows(ctx, cfg) or os.environ.get("LOFT_GREETER_FOLLOW") == "0":
+        if cfg is None or not follows(ctx, cfg) or os.environ.get("LOFT_GREETER_FOLLOW") == "0" or not is_yours(ctx.state_dir):
             return
         p = Plan(ctx, cat, res)
         have = (status().get("installed") or {}).get("key")
