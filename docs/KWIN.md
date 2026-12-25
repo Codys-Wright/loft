@@ -1,10 +1,7 @@
 # Loft on KWin: running the shell in a Plasma session
 
-Status: **Loft's platform.** On 2026-11-18 Cody decided Loft runs on KDE Plasma only:
-niri is dropped entirely (#76; removing its code is in progress, #91). Every step in §7 is
-done, and the fleet's desktops (THEBATTLESHIP, electric) run this session. New features
-are designed and tested for KWin first (`loft-dev --compositor kwin`, §6); a niri-only
-path that breaks is reported, not fixed by default.
+Status: **Loft's platform**, and the only one since December 2026 (#76). Every step in §7 is
+done, and the fleet's desktops (THEBATTLESHIP, electric) run this session.
 
 Goal: a KDE Plasma session (KWin as compositor, plus the KDE services) where Loft's
 bar, dock, launcher and switcher replace plasmashell.
@@ -21,115 +18,49 @@ bar, dock, launcher and switcher replace plasmashell.
 | Backing out | Loft and plasmashell must be **switchable**, live and at login, without leaving traces in each other (§5) |
 | Window thumbnails | **icons first**. Thumbnails later through `ScreenShot2` (done, §4.8) |
 
-## 1. What's already portable, and what isn't
+## 1. What KWin offers a shell
 
-These were checked against KWin 6.8.2 (the battleship's) and Quickshell 0.3.2 (the
-version Loft pins), by listing the Wayland globals each binary exports or binds.
+Checked against KWin 6.8.3 and Quickshell 0.3.2 (the version Loft pins), by listing the
+Wayland globals each binary exports or binds.
 
-| Wayland protocol | KWin 6.8.2 | Quickshell uses it for | Under KWin |
-|---|---|---|---|
-| `zwlr_layer_shell_v1` | yes | every Loft surface (bar, dock, island, panels, wallpaper) | **works as-is** |
-| `ext_background_effect_manager_v1` | yes | `BackgroundEffect.blurRegion` (bar, panels) | **works as-is**: KWin's blur |
-| `ext_idle_notifier_v1` | yes | idle | works |
-| `ext_data_control_v1` | yes | clipboard (cliphist / wl-clipboard) | works |
-| `zwlr_foreign_toplevel_manager_v1` | **no** | `ToplevelManager` | `ToplevelManager` is empty |
-| `ext_foreign_toplevel_list_v1` | **no** | — | — |
-| `ext_session_lock_manager_v1` | **no** | `WlSessionLock` (Loft's lock screen) | Loft's lock can't lock |
-| `zwlr_screencopy_manager_v1` / `ext_image_copy_capture_*` | **no** | `ScreencopyView` (thumbnails, display stills) | no in-shell capture |
-| `hyprland_toplevel_export_v1` | no (niri-loft's patch) | window thumbnails | none |
-| `zwlr_virtual_pointer_v1` | **no** | — (loft-input) | see §6 |
-| `org_kde_plasma_window_management` | yes, privileged | — (Quickshell has no client) | needs our own client |
-| `org_kde_kwin_fake_input` | yes, privileged | — | loft-input's alternative |
+| Wayland protocol | KWin | What Loft uses |
+|---|---|---|
+| `zwlr_layer_shell_v1` | yes | every Loft surface (bar, dock, island, panels, wallpaper) |
+| `ext_background_effect_manager_v1` | yes | `BackgroundEffect.blurRegion` (bar, panels): KWin's blur |
+| `ext_idle_notifier_v1` | yes | idle |
+| `ext_data_control_v1` | yes | clipboard (cliphist / wl-clipboard) |
+| `zwlr_foreign_toplevel_manager_v1`, `ext_foreign_toplevel_list_v1` | **no** | Loft's bridge knows the windows (§3) |
+| `ext_session_lock_manager_v1` | **no** | Plasma's locker with Loft's design (§4.3) |
+| `zwlr_screencopy_manager_v1`, `ext_image_copy_capture_*` | **no** | `ScreenShot2` over D-Bus (§4.7), zkde_screencast (§4.10) |
+| `zwlr_gamma_control_manager_v1` | **no** | KWin's own Night Light (`loft-kwin nightlight`) |
+| `zwp_virtual_keyboard_manager_v1`, `zwlr_virtual_pointer_manager_v1` | **no** | `org_kde_kwin_fake_input` |
+| `org_kde_kwin_fake_input` | yes (v6), not for sandboxed clients | paste and snippets (`loft-kwin type` / `key`), Auto Scroll (`loft-pointer`) |
+| `org_kde_plasma_window_management` | yes, privileged | nothing |
 
-So the shell **draws** under KWin unchanged. What it can't do is **know about
-windows**: every window and workspace fact today comes from niri's IPC (§2).
+## 2. The compositor interface
 
-## 2. The compositor interface (done in step 2)
+`src/services/Compositor.qml` is the only thing the shell talks to; `KWin.qml` behind it is
+fed by `loft-kwin`, and `tests/lint_compositor.sh` keeps anything else from reaching past it.
 
-`src/services/Compositor.qml` is the only thing the shell talks to. `Niri.qml` is its
-niri backend and nothing else imports it (`grep -rn '\bNiri\.' src` finds only
-`Compositor.qml`). `Compositor.session` says what the session runs (`$LOFT_COMPOSITOR`,
-else niri if `$NIRI_SOCKET`, else kwin if `XDG_CURRENT_DESKTOP` has `KDE`).
-`Compositor.backend` is always `niri` for now.
-
-**State.** The data model is niri-ipc's, because ~60 consumers read those field names.
-A KWin backend produces the same records:
+**State.**
 
 | | Fields consumers read |
 |---|---|
-| window | `id` (int, ascending = older; WindowCapture and the switcher rely on that order), `title`, `app_id`, `pid`, `workspace_id`, `is_focused`, `is_floating`, `is_urgent`, `focus_timestamp`, `layout.{window_size, tile_size, tile_pos_in_workspace_view}` |
-| workspace | `id`, `idx` (1-based, per output), `name`, `output` (connector), `is_active` (per output), `is_focused` (global), `is_urgent`, `active_window_id` |
+| window | `id` (int, ascending = older; the switcher relies on that order), `title`, `app_id`, `pid`, `workspace_id`, `is_focused`, `is_minimized`, `is_urgent`, `focus_timestamp`, `layout.{window_size, tile_size, tile_pos_in_workspace_view}` |
+| workspace | `id`, `idx` (1-based, per output), `name`, `output` (connector), `is_active` (per output), `is_focused` (global), `is_urgent`, `active_window_id`: one per (desktop × output) |
 | other | `available`, `windows`, `workspaces`, `windowMap`, `workspaceMap`, `focusedWindow`, `focusedWorkspace`, `overviewOpen`, `keyboardLayouts {names, current_idx}`, `workspacesOn(output)`, `windowsOn(wsId)` |
 
-**Events.** `screenshotTaken(path)`, `shutter()` (emitted by Loft's capture, not the
-compositor), `configLoaded(failed)`, `windowMinimizeRequested(id)`,
-`windowActionsMenuRequested(id, output, x, y)`, `outputsChanged()`.
+**Events and actions** are the signals and functions of `Compositor.qml`. The only
+capability left is `sessionLock` (false: Lock.qml hands over to Plasma's locker, #105).
 
-**Actions** (semantic; the 26 raw `Niri.action("…")` calls are gone from consumers):
+## 3. Getting the data out of KWin
 
-- any compositor: `spawn`, `focusWindow`, `focusWorkspace`, `focusWorkspaceRelative(±1)`,
-  `closeWindow`, `moveWindowToWorkspace(win, ws, focus)`, `moveWindowToWorkspaceIndex`,
-  `moveFocusedWindowToWorkspaceRelative(±1, focus)`, `moveWindowToOutput`,
-  `moveFocusedWindowToNextOutput`, `toggleFloating`, `setFloating`, `toggleFullscreen`,
-  `maximizeToEdges`, `centerWindow`, `setWindowWidthPercent` / `HeightPercent`,
-  `resetWindowHeight`, `moveFloatingWindowPercent`, `setWorkspaceName`,
-  `unsetWorkspaceName`, `switchKeyboardLayout`, `toggleOverview`, `screenshotWindow`
-- scrolling layout only (`capabilities.columns`): `maximizeColumn`,
-  `setColumnWidthPercent`, `expandColumn`, `centerVisibleColumns`,
-  `expelWindowFromColumn`, `consumeOrExpelWindowLeft`
+Its D-Bus API alone has no window list and no window events. Toplevel protocols aren't
+there (§1). A KWin script sees everything, and acts by plain assignments and calls
+(`workspace.activeWindow = w`, `w.desktops = [d]`, `w.minimized = true`), but can only talk
+**outward**, through `callDBus(…, callback)`; and Quickshell QML can't own a D-Bus service.
 
-**Capabilities.** `Compositor.capabilities` is `{ columns, overview, windowScreenshot,
-workspaceNames, perOutputWorkspaces, titleBarEvents, configReload, spaces }`, all true
-under niri (`spaces`: Spaces work; under KWin they are Activities, §4.2). Nothing reads it yet. The KWin step gates menu items on it (e.g. MenuState's
-"Maximize Column" and Arrange's column presets hide when `columns` is false).
-
-### How the consumers map
-
-| Area (files) | Uses | Under KWin |
-|---|---|---|
-| Bar: `bar/Workspaces`, `StatusItems`, `menubar/MenuBarTitles`, `components/WindowChrome` | workspaces per output, focused window title, layouts, overview | port: desktops, focused title, `org.kde.keyboard` |
-| Menu bar + app menu: `menubar/MenuState`, `services/AppMenu`, `Arrange` | focused window, pid groups, close/float/fullscreen/move, hide = park on a `hidden-*` workspace | port. **Hide** becomes KWin minimize (decided): `hideApp`/`hideOthers`/`showAll` and the dock's unhide go through a `Compositor.setMinimized(id, bool)` the KWin backend adds, and the `hidden-*` parking stays niri-only. Column items off. Floating presets map to `frameGeometry` |
-| Dock: `dock/*`, `services/DockData`, `Previews`, `WindowCapture` | windows by app, move/close, workspace names, thumbnails | port windows and actions. Thumbnails: stills through ScreenShot2 (§4.8) |
-| Switchers: `switcher/Switcher`, `SpaceSwitcher`, `palette/*` | window list by `focus_timestamp`, focus | port. The bridge stamps `focus_timestamp` on activation |
-| Launchpad, Spotlight, panels' "which screen": `Launchpad`, `Panels`, `Hud`, `Sound`, `clipboard/*`, … (~20 files) | `focusedWorkspace.output` | port: needs the focused window's output, or the cursor's |
-| Everyday / QuitGuard / QuitOnClose / KeepAwake / KeyRemaps / WindowRules (running check) | windows by pid / app_id, close | port |
-| Capture: `capture/Capture`, `island/Island` | `screenshotWindow`, `screenshotTaken`, `shutter` | screen/area capture goes through grim today, which needs screencopy (KWin has none): switch to `org.kde.KWin.ScreenShot2` (§4) |
-| Wallpapers: `WorkspaceWallpapers`, `VideoWallpapers`, `Vibes` | active workspace per output, overview | per-workspace wallpaper **surfaces** off (they need niri-loft's patch). The "one wallpaper per screen, swapped on switch" fallback works |
-| Spaces: `services/Spaces`, settings pages | named niri workspaces per output, activated together by loft-niri | **KDE Activities** (decided, §4.2). Off until that lands |
-| Displays: `Displays` (`niri msg -j outputs`), `NiriSettings`, settings pages | output identities, config writes through loft-niri | **done** (§4.11): `Displays.outputs` / `setOutputs` → `KScreen.qml` → `loft-kwin displays` (kscreen-doctor) |
-| Spaces: `services/Spaces`, settings pages | named niri workspaces per output, activated together by loft-niri | **the user's KDE Activities**, managed in KDE (done, §4.2) |
-| Displays: `Displays` (`niri msg -j outputs`), `NiriSettings`, settings pages | output identities, config writes through loft-niri | KWin-native: `kscreen-doctor -j` / KScreen D-Bus |
-| Title-bar events (`windowMinimizeRequested`, `windowActionsMenuRequested`) | niri-loft's traffic lights | not needed: KWin decorations minimize and open the window menu themselves |
-| `configLoaded` (NiriSettings, WindowRules) | niri reloaded its KDL | `org.kde.KWin.reloadConfig` after writing kwinrc / kwinrulesrc |
-
-## 3. Getting the data out of KWin: three options
-
-**A. KWin D-Bus API alone.** `org.kde.KWin /KWin` (`currentDesktop`, `queryWindowInfo`,
-`getWindowInfo(uuid)`, `reconfigure`, `showDesktop`), `/VirtualDesktopManager`
-(desktops, names, create/remove, `currentChanged`), `org.kde.keyboard /Layouts`,
-`org.kde.KWin.ScreenShot2`, `/Effects`, `org.kde.kglobalaccel`. It's good for
-desktops, layouts, screenshots and effects. But it has **no window list and no window
-events**, and no per-window actions by id. On its own it can't feed the dock or the
-switcher.
-
-**B. A KWin script that pushes state.** Scripts (JS, Plasma 6 API) see everything:
-`workspace.windowList()`, `windowAdded/Removed/windowActivated`,
-`workspace.desktops`/`currentDesktop`, `workspace.screens`. Each window has
-`internalId`, `caption`, `resourceClass`/`desktopFileName`, `pid`, `desktops`,
-`output`, `frameGeometry`, `fullScreen`, `minimized`, `keepAbove`, `demandsAttention`
-and change signals. Actions are plain assignments or calls (`workspace.activeWindow = w`,
-`w.desktops = [d]`, `workspace.sendClientToScreen`, `w.closeWindow()`,
-`w.frameGeometry = …`, `w.minimized = true`). The catch is that a script can only talk
-**outward**, through `callDBus(service, path, iface, method, args…, callback)`. It can't
-open a socket or export a D-Bus object. And Quickshell QML can't own a D-Bus service.
-
-**C. Toplevel protocols (Quickshell's `ToplevelManager`).** KWin 6.8.2 exports neither
-`wlr-foreign-toplevel` nor `ext-foreign-toplevel-list` (§1), so `ToplevelManager` is
-empty. KWin's own `org_kde_plasma_window_management` has the data but is restricted to
-privileged clients, and Quickshell has no client for it. Even where toplevel lists
-exist, they carry no desktops and no stable ids.
-
-### Recommendation: B, through a small Rust bridge, with A for the rest
+So a script pushes state through a small Rust bridge, and D-Bus does the rest:
 
 ```
 KWin ──(loft-bridge.js: KWin script, callDBus)──▶ loft-kwin (Rust, zbus)
@@ -143,13 +74,11 @@ KWin ──(loft-bridge.js: KWin script, callDBus)──▶ loft-kwin (Rust, zbu
 
 - **`crates/loft-kwin`** follows the `loft-appmenu` pattern: the shell starts it as a
   `Process` and talks line-JSON. On start it loads `loft-bridge.js` through
-  `org.kde.KWin /Scripting loadScript` (loft-dev already does this, see
-  `nix/dev/kwin-place.js`) and owns `dev.loft.KWinBridge` on the session bus.
+  `org.kde.KWin /Scripting loadScript` and owns `dev.loft.KWinBridge` on the session bus.
 - **State, KWin → shell:** the script calls `Bridge.Snapshot(json)` once and then
-  `Bridge.Event(json)` for each change. loft-kwin turns those into niri-shaped events
+  `Bridge.Event(json)` for each change. loft-kwin turns those into events
   (`WindowsChanged`, `WindowOpenedOrChanged`, `WindowClosed`, `WindowFocusChanged`,
-  `WorkspacesChanged`, `WorkspaceActivated`). Then `KWin.qml` can reuse
-  `Niri.qml`'s reducer almost line for line. loft-kwin also maps KWin's UUIDs to
+  `WorkspacesChanged`, `WorkspaceActivated`) that `KWin.qml` reduces. loft-kwin also maps KWin's UUIDs to
   ascending integer ids (oldest first, which the shell relies on). It synthesizes one
   workspace record per (desktop × output) pair, sets `is_active` from the current
   desktop, and sets `focus_timestamp` on activation.
@@ -158,63 +87,38 @@ KWin ──(loft-bridge.js: KWin script, callDBus)──▶ loft-kwin (Rust, zbu
   (async zbus can do that), then the script applies it and polls again. The fallback,
   if long-polling misbehaves, is kdotool's approach: one generated script per action,
   loaded, run and unloaded (~50–100 ms each, which is fine for menu clicks).
-- **D-Bus directly (A)** for what KWin already serves well: desktop create/rename
+- **D-Bus directly** for what KWin already serves well: desktop create/rename
   (`VirtualDesktopManager`), keyboard layouts (`org.kde.keyboard`), screenshots
   (`ScreenShot2`), overview (`kglobalaccel` → `Overview`), config reload.
 
 Why not do it all in QML: a KWin script's only outward channel is D-Bus, and
 Quickshell can't serve D-Bus, so something has to sit in between. Doing the
-translation in Rust also gets it unit tests and keeps `KWin.qml` as thin as `Niri.qml`.
+translation in Rust also gets it unit tests and keeps `KWin.qml` thin.
 
 ## 4. Feature by feature under KWin
 
-**Ports as-is** (no compositor state): notifications, OSDs (volume/brightness),
-control center, clipboard, island, phone, timers, Spotlight/launcher (walker), theme
-engine, the bar's status items, blur (`ext-background-effect`).
-
-**Ports through the backend:** dock (running apps, window lists, move/close), switcher,
-app menu and menu bar titles, Quit guard, launchpad's running dots, workspace dots on
-the bar (= desktops), "which screen" for panels, keyboard layout switching, floating
-Arrange presets (geometry in % of `workspace.clientArea(MaximizeArea, …)`), move to
-desktop / display, fullscreen, maximize, keep-above ("Float").
-
-**KWin-native replacements:**
-
-| niri / niri-loft | Under KWin |
+| Feature | Who does it |
 |---|---|
-| traffic-light title bars (`title-bar.patch`) | **Loft's own KDecoration3 plugin** (§4.4) |
-| per-workspace wallpaper surfaces (`workspace-layers.patch`) | off (decided). One wallpaper per screen, swapped on desktop/activity change (the existing stock-niri path), under KWin's slide effect |
-| window thumbnails (`toplevel-export.patch`) | **done** (§4.8): stills through `ScreenShot2.CaptureWindow` (`loft-kwin thumbs`), taken when the dock preview or the switcher opens |
-| screen/area capture via grim | **done** (§4.7): `loft-kwin shot`, KWin's `ScreenShot2` |
-| keybinds (loft-niri → niri KDL binds) | kglobalaccel, **done** (§4.5): `loft-keys.js`, a KWin script of `registerShortcut`s generated from shell-binds + Settings → Keyboard & Mouse → Keyboard Shortcuts, loaded while Loft's shell runs (§5) |
-| window rules (loft-niri window_rules.rs) | **done** (§4.17): the same `window-rules` records, applied by loft-bridge.js as windows open (Activity, desktop, display role, full screen / maximized / size, keep above, follow) while Loft runs, never written to `kwinrulesrc` (§5); `loft open` places one launch's windows |
-| outputs / Displays page | `kscreen-doctor` (or KScreen D-Bus). Identities from its JSON |
-| overview (`toggle-overview`) | KWin's Overview effect; its state reaches the shell as `overviewOpen` (§4.9) |
-| outputs / Displays page | **done** (§4.11): `kscreen-doctor -j` + `-o`, applied with `kscreen-doctor output.…`; identities from the bridge's screens |
-| overview (`toggle-overview`) | KWin's Overview effect |
-| lock screen (`WlSessionLock`) | Plasma's locker with **Loft's lock design** (§4.3) |
-| Spaces (named niri workspaces per output) | **the user's KDE Activities**, managed in KDE (§4.2) |
-| idle (swayidle on niri.service) | **done** (§4.20): **Loft owns the policy** (Settings → Lock & Sleep: idle, lock, sleep, battery, lid, power button), imported from KDE on the first run; Plasma's kscreenlocker and PowerDevil carry it out from `kscreenlockerrc` / `powerdevilrc`, and get KDE's own values back after Loft; Keep Awake is a PowerDevil inhibition |
-| xremap per-app remaps (`xremap.niri`) | **done**: `loft-plasma-keys.service` runs `xremap.kde` (its KWin script reports the focused window's `resourceClass`, the Wayland app id) on the same config (§4.5) |
-| WM key (Caps / Esc / Right Ctrl held → Right Alt = niri Mod) | **done**: the hold is a private xremap virtual modifier (F24) that sends **Meta** + the next key, so KWin's and Loft's Meta shortcuts are reachable (§4.5, `LOFT_WM_KEY=meta`) |
+| title bars | Loft's own KDecoration3 plugin (§4.4) |
+| wallpapers | one per screen, swapped on Activity change, under KWin's slide effect |
+| window pictures | stills through `ScreenShot2.CaptureWindow` (§4.8) |
+| screenshots, recording | `loft-kwin shot` (§4.7), `loft-kwin record` (§4.10) |
+| shortcuts | kglobalaccel, from a KWin script generated from shell-binds + Settings (§4.5) |
+| window rules | applied by loft-bridge.js as windows open, never written to `kwinrulesrc` (§4.17) |
+| displays | KScreen (§4.11) |
+| overview | KWin's Overview effect; its state reaches the shell as `overviewOpen` (§4.9) |
+| lock, idle, power | Loft's policy, run by Plasma's locker and PowerDevil (§4.3, §4.20) |
+| Spaces | the user's KDE Activities (§4.2) |
+| per-app remaps, the WM key | xremap (§4.5) |
 
-**Off under KWin** (hidden with `Compositor.capabilities`): scrolling-column ops
-(consume/expel, center visible; Maximize Column, preset widths and center column are
-KWin keys instead, §4.5), niri's layout and shape settings (gaps, columns, struts), the
-niri sections of Settings (keybinds-as-KDL, window-rule KDL preview), and workspace-layer
-wallpapers. Columns are niri's by nature, so Settings hides their controls under KWin
-rather than showing dead ones: Spaces & Windows → **Layout & Motion** shows KWin's
-animation speed and effects instead of niri's gaps, columns, struts and motion (§4.21);
-Window Rules has no **Column width**; a Space's editor has no workspace names
-(a role is Keep / Apps), and its apps' column order and widths (kept in the document,
-used under niri) aren't offered.
+There are no columns: Maximize, preset widths and Center are KWin keys (§4.5), and a Space's
+apps have a display and a size, not a column.
 
 ### 4.1 Hide = minimize
 
-KWin has real minimize, so MenuState's "park on a `hidden-*` workspace" trick stays
-niri-only. Under KWin, `hideApp`/`hideOthers` set `minimized` on the windows, `showAll`
+`hideApp`/`hideOthers` set `minimized` on the windows, `showAll`
 and the dock's unhide clear it, and `MenuState.hidden` is derived from `w.minimized`.
-The window record gains an `is_minimized` field (always false under niri). The
+The window record has an `is_minimized` field. The
 decoration's minimize button and Loft's Hide then mean the same thing.
 
 ### 4.2 Spaces = your KDE Activities
@@ -228,7 +132,7 @@ none of KDE's keys for them. Virtual desktops stay KWin's, *inside* the Activity
 them, as ⌃← → step Spaces on macOS.
 
 Why not one Activity per library Space (what step 10 did first): on a real session the
-library (Main, Music, Video, Communication …, written for niri) didn't match the user's
+library (Main, Music, Video, Communication …) didn't match the user's
 Activities (Default, Music, Coding, Gaming, Editing, System Configuration), Loft took
 Meta+1…6 off "Switch to activity" for Spaces that had no Activity yet, so ⌘N did nothing,
 and the first sync would have renamed the current Activity and added duplicates. Decision
@@ -267,8 +171,8 @@ and the first sync would have renamed the current Activity and added duplicates.
   links one (a card's **Add Loft Settings…**: new settings, or "Use “Music”" for a library
   document no Activity has yet), **Edit** / **Unlink** / **Remove Settings…** it later;
   **Save This Activity's Apps** (§4.15's capture) writes a document linked to the current
-  Activity. Linking only writes the document (`loft-niri space save|patch`); the Activity
-  isn't touched. Under niri the `activity` field is ignored.
+  Activity. Linking only writes the document (`loft-config space save|patch`); the Activity
+  isn't touched.
 - **Switching.** KDE's own "Switch to activity" shortcuts do ⌘1…9 / ⌘0 (Loft binds none of
   them, §4.5). The bar's dots, the switcher, Settings' Activate and `spaces
   focus|next|prev` set `workspace.currentActivity` through the bridge (`setActivity`), with
@@ -290,7 +194,7 @@ and the first sync would have renamed the current Activity and added duplicates.
   current Activity has windows there; click to switch) and the pill says "Coding · 2".
 - **Per-Space wallpaper:** one wallpaper per screen, swapped (crossfaded) on Activity
   change: a linked document's `wallpapers` for the screen's most specific role, else the
-  per-workspace choice made under niri for the workspace it binds to that role. A plain
+  per-workspace choice for the workspace it binds to that role. A plain
   Activity keeps the current wallpaper.
 - **Managing them** (`crates/loft-kwin/src/manage.rs`). Settings → Spaces & Windows →
   Spaces: **New Activity** (name + icon), click a card's name to rename it, **Icon**,
@@ -319,10 +223,10 @@ and the first sync would have renamed the current Activity and added duplicates.
     KDE may run that instead"), not taken.
   - **Rename**: the card's name becomes a field (Enter saves, Esc cancels). After any
     rename (Loft's, the CLI's or Plasma's: the daemon compares each report with the last)
-    loft-kwin relinks what named the old name (`fix_links`, written through loft-niri):
+    loft-kwin relinks what named the old name (`fix_links`, written through loft-config):
     library documents whose `activity` was the old name now carry the Activity's id, and
     window rules whose `open-on-activity` was the old name (loosely) open on the new one
-    (`loft-niri apply`; a Nix-seeded rule gets a runtime value that wins over the seed).
+    (`loft-config apply`; a Nix-seeded rule gets a runtime value that wins over the seed).
     The shell reloads the library on `{"ActivityLinks"}` and says what it relinked in the
     island. `loft open --activity` and `spaces focus` take names at the time they run;
     everything Loft keeps refers to the id. kactivitymanagerd keeps the shortcut's old
@@ -339,21 +243,11 @@ and the first sync would have renamed the current Activity and added duplicates.
     Without Loft's shell (`loft-kwin spaces remove` with no daemon) the windows aren't
     moved and it says so.
 - **Not under KWin:** templates in Settings, archive, workspace names and the apps'
-  column order / widths (niri's; the editor hides them).
-- **Documents made for an Activity stay out of niri.** One library serves both sessions.
-  A document whose settings exist only for a KDE Activity would otherwise be an extra
-  niri Space (a ⌘ number with nothing on it, or a captured Activity's apps showing up as
-  a Space). So a document is **no niri Space** when it says `"niri": false` (written by
-  **Add Loft Settings… → New settings** and **Save This Activity's Apps**), or when it has
-  an `activity` and binds no workspace (what older builds' New settings wrote). loft-niri
-  leaves those out of `Catalog::active()` (⌘N, the switcher, `next`/`prev`, spaces.kdl's
-  binds, `space startup`); `space list` still lists them (`"niri": false`, no position)
-  and finds them by id, so under KWin nothing changes. Under niri, Settings → Spaces lists
-  them in an **Only for KDE Activities** card with **Use as a Space Here** (`niri: true`,
-  plus `main` if it binds nothing), and a niri Space that is also linked (the **Use
-  “Music”** case: an existing niri Space linked by name) stays a Space, its card saying
-  "also KDE Activity “Music” under Plasma". Badge only, not hidden: linking an existing
-  Space mustn't take it away from niri.
+  column order / widths (kept in the document, unused).
+- **`"niri": false`** in a document means "settings for a KDE Activity only, not a Space with
+  workspaces of its own". The name dates from Loft's niri days and stays so saved documents
+  keep working; **Add Loft Settings… → New settings** and **Save This Activity's Apps** write
+  it.
 - **Older Loft builds' Activities.** Step 10 at first kept `<state>/kwin-activities.json`
   (`{"spaces": {"<id>": {"activity", "adopted"?: {name, icon}}}}`). Nothing writes it now.
   `loft spaces prune [--dry-run]` (= `loft-kwin spaces prune`) undoes **only what it
@@ -402,9 +296,7 @@ and the first sync would have renamed the current Activity and added duplicates.
   was refused (a name taken). Moving System Configuration to the front gave it Meta+1 and
   Editing Meta+0, with the note that Meta+0 is also KWin's *Zoom to Actual Size* (a fresh
   profile's; Meta+0 then doesn't switch, as above). Not run: a rename made in Plasma's own
-  settings (the same report diff handles it), a Nix-seeded rule, and the niri session
-  (the niri paths in Spaces.qml and the page are unchanged; New Activity, Rename, Icon
-  and Remove… show only under KWin).
+  settings (the same report diff handles it), a Nix-seeded rule.
 
 ### 4.3 Loft's lock design in Plasma's locker
 
@@ -525,10 +417,9 @@ on `QT_PLUGIN_PATH`.
   **Green** is full screen; with **Option** (Alt, PLAN.md §5: Loft's Option key) held it
   zooms (KWin's maximize, both ways) and shows a "+" instead of the arrows, live as the key
   goes down and up; the tooltip says "Enter Full Screen" / "Zoom". **Resting the
-  pointer** on green (600 ms, as macOS 26 Tahoe) or **pressing and holding** it (350 ms,
-  as niri-loft) opens Loft's window menu under the bead; the release after a hold doesn't
+  pointer** on green (600 ms, as macOS 26 Tahoe) or **pressing and holding** it (350 ms) opens Loft's window menu under the bead; the release after a hold doesn't
   count as a click. **Right-click** on the bar (beads included) opens the same menu at the
-  pointer. The menu is the shell's `trafficLightItems` (niri-loft's bar opens it too), laid
+  pointer. The menu is the shell's `trafficLightItems`, laid
   out like Tahoe's: rows of tile icons first — Move & Resize (halves, quarters), Fill &
   Arrange (fill, center, and the window with the others on its workspace left & right, top
   & bottom, in quarters) — then Enter Full Screen, Zoom, Move to Display ▸, Move to
@@ -542,9 +433,8 @@ on `QT_PLUGIN_PATH`.
     bus; loft-kwin queues a `titleBar` command; the loft-bridge script takes the topmost
     window under `workspace.cursorPos` whose frame is that size, toggles `fullScreen` or
     sends `Event({"WindowActionsMenuRequested": {window, output, x, y, kind}})` back, which
-    loft-kwin prints for the shell (`KWin.qml` → `Compositor.windowActionsMenuRequested`,
-    as niri's event; `capabilities.titleBarEvents` is now on). Title-bar menus open down
-    and right from the point (`openContext` edge `"pointer"`), under niri too.
+    loft-kwin prints for the shell (`KWin.qml` → `Compositor.windowActionsMenuRequested`). Title-bar menus open down
+    and right from the point (`openContext` edge `"pointer"`).
   - **Without the shell** (no `dev.loft.KWinBridge` owner, watched with a
     `QDBusServiceWatcher`, or the call fails within 1 s): green maximizes, and
     right-click / hold show KWin's own window menu. loft-kwin is the shell's child, so the
@@ -636,19 +526,16 @@ on `QT_PLUGIN_PATH`.
     move along a row, ↑ / ↓ between rows, Return applies. "Arrange …" puts this window
     in the first rect and the most recently focused other windows (`focus_timestamp`) in
     the rest, then focuses this one; they're dimmed when the workspace has too few
-    windows. Under niri a tile floats a tiled window (as Arrange's presets always did);
-    the column choices live on under Column ▸.
+    windows.
   - Tested nested (KWin 6.8.2, the branch's plugin, loft-kwin and shell): rest on green →
     no menu at 300 ms, the menu at 1 s; leave after 300 ms → none; Esc with the pointer
     still on green → none 1.5 s later (tooltip only), a 4 px move → the menu again; hold
     700 ms → the menu, the release doesn't toggle full screen; hovering a tile names it
     on the header; Arrange Left & Right with two windows, Arrange in Quarters with four
     (this window top left, the next most recent top right, …); Down, Right, Return →
-    Top Right. niri (`loft-dev --gpu`): right-click on a tiled foot's bar → the same rows
-    plus Column ▸ and niri's shortcuts; Left Half → floating, 640×674 at 0,50.
+    Top Right.
   - Not done: Arrange through KWin's own quick tiles (its shortcut semantics combine with
-    the current tile and hop outputs); the rest timer on niri-loft's bar (its input code
-    lives in the niri fork).
+    the current tile and hop outputs).
 - **Selected only while Loft runs** (§5): `loft-kwin-decoration apply` (the
   `ExecStartPost` of `loft-plasma-shell.service`) records the user's own kwinrc
   `[org.kde.kdecoration2] library` / `theme` in `<state>/kwin-decoration.prev` (a key
@@ -725,8 +612,8 @@ on `QT_PLUGIN_PATH`.
 `loft-plasma-shell.service` runs `loft-plasma-shortcuts load` after start and
 `unload` after stop:
 
-1. **render**: niri/shell-binds.kdl.in (IPC command filled in) plus
-   `<state>/overrides/niri.json` (disabled keys dropped, moved and custom
+1. **render**: shortcuts/shell-binds.kdl.in (IPC command filled in) plus
+   `<state>/overrides/desktop.json` (disabled keys dropped, moved and custom
    shortcuts added) → `$XDG_RUNTIME_DIR/loft/plasma-keys/`: `loft-keys.js`,
    `actions/<id>` (each bind's command as a shell script), `names`.
 2. **load** `loft-keys.js` into KWin (`Scripting.loadScript … loft-keys`, run). Each
@@ -736,17 +623,12 @@ on `QT_PLUGIN_PATH`.
    one wins (seen: Meta+I opened System Settings instead of the Island). So Loft
    takes its keys off every other action that has them (`setForeignShortcutKeys`),
    recording what they had in `<state>/kwin-shortcuts-taken.json`. With stock
-   Plasma that is 15 actions: KWin's Walk Through Windows (Meta+Tab), Close Window
-   (Alt+F4), Switch One Desktop ← → ↑ ↓ (Meta+Ctrl+arrows), Switch Window ← →
-   (Meta+Alt+←/→), Present Windows (Meta+F10), Activate Window Demanding
-   Attention (Meta+Ctrl+A), System Settings (Meta+I), Emoji Selector (Meta+.),
-   Spectacle region recording (Meta+Shift+R), and KWin's Window Operations Menu (Alt+F3,
-which Loft's window menu takes, §4.4).
-   Plasma that is 12 actions: KWin's Walk Through Windows (Meta+Tab), Close Window
+   Plasma that is: KWin's Walk Through Windows (Meta+Tab), Close Window
    (Alt+F4), Switch One Desktop ↑ ↓ (Meta+Ctrl+↑/↓: ⌃↑ Mission Control, ⌃↓ App
    Exposé), Switch Window ← → (Meta+Alt+←/→), Present Windows (Meta+F10),
    Activate Window Demanding Attention (Meta+Ctrl+A), System Settings (Meta+I),
-   Emoji Selector (Meta+.), Spectacle region recording (Meta+Shift+R).
+   Emoji Selector (Meta+.), Spectacle region recording (Meta+Shift+R),
+   and KWin's Window Operations Menu (Alt+F3, which Loft's window menu takes, §4.4).
    Also Plasma's System Monitor (Meta+Esc): KWin would take ⌘Esc before the app
    switcher sees it. It is `switcher cancel` here, and nothing when the switcher is
    closed, as on macOS. Loft's monitor is ⌃⇧Esc, Force Quit ⌘⌥Esc.
@@ -777,12 +659,11 @@ kglobalshortcutsrc for good and only picked up when kglobalaccel loads them;
 in KF6); `StartTransientUnit` needs `a(sv)` arguments that `callDBus` can't build.
 Spotlight's keys skip the unit: they ask loft-kwin's `dev.loft.Launcher` (§4.22).
 
-**Key names.** Mod and Super are both Meta (no ISO_Level3_Shift WM key under
-KWin; the keyboard layer's WM key sends Meta instead, below), so `Mod+X` and `Super+X` twins become one shortcut. niri keysyms map to
+**Key names.** Mod and Super are both Meta (the keyboard layer's WM key sends Meta too, below), so `Mod+X` and `Super+X` twins become one shortcut. Keysyms map to
 QKeySequence names (`Period` → `.`, `Escape` → `Esc`, `XF86LaunchA` →
 `Launch (A)`, …). KWin matches Shift+digit/symbol by the shifted symbol without
 Shift: Mod+Shift+5 must be registered as `Meta+%`, Mod+Shift+Period as `Meta+>`
-(US layout); letters keep Shift. niri-only actions: `toggle-overview` → KWin's
+(US layout); letters keep Shift. Actions without a command: `toggle-overview` → KWin's
 Overview, `fullscreen-window` → `fullScreen`, the quit guard's fallback → KWin's
 Window Close; the recent-windows binds (⌥Tab, ⌘\`) are left to KWin's own.
 
@@ -793,10 +674,7 @@ and `plasma.enable`; a Plasma-session unit, so only in Loft sessions) runs
 keeps it to one xremap. xremap loads its own KWin script (`xremap`) for the
 focused window; the unit unloads it on stop.
 
-**The window-manager key.** niri's Mod is Right Alt (`lv3:ralt_switch` makes it
-ISO_Level3_Shift); KWin has no such key and Qt shortcuts take only
-Meta/Ctrl/Alt/Shift, so Caps+T would reach KWin as Alt+T. In Plasma `loft keys`
-renders the WM key differently (`LOFT_WM_KEY=meta`, set by the Plasma units;
+**The window-manager key** (`LOFT_WM_KEY=meta`, set by the Plasma units;
 `cli/loft/keys.py`): the `wmKey` groups' hold (Caps Lock / Esc, `dual-role`; Right
 Ctrl, `right-ctrl-mod`) is `F24`, an xremap **virtual modifier** that is never
 sent, and a generated first keymap entry sends WM key + X as **Meta + X** for
@@ -805,20 +683,19 @@ Backspace, Esc, Delete/Insert, Home/End/PgUp/PgDn, Print). It isn't exact, so a
 held Shift / Ctrl / Alt stays held (Caps+Shift+← → Meta+Shift+←), and it comes
 before every other entry, so the ⌘ groups can't take the key (xremap never
 re-reads its own output, so its Super_L isn't ⌘). The `mac-parity` group sends
-Meta where niri gets Right Alt (⌃↑ → Meta+Ctrl+Up). Taps stay Escape, ⌘ stays
+Meta (⌃↑ → Meta+Ctrl+Up). Taps stay Escape, ⌘ stays
 Cmd, Right ⌘ stays plain Super (or the symbols layer, when on; below). Every `loft keys` write records the key in
 `<state>/xremap/wm-key`, so a `loft keys …` from a terminal renders for the
 xremap that runs (then `XDG_CURRENT_DESKTOP` with KDE → meta). `loft keys show`
 says which. Not covered: WM key + mouse (KWin's Meta+drag) and a WM-key hold
 alone (Cleaning Mode's "hold Esc" — the timer still ends it).
 
-**Window keys: Caps + H/J/K/L, F, ⇧F, C, W.** niri's window binds in `niri/base.kdl`
-are registered under KWin too (`kwinkeys.WINDOW_BINDS`, checked against base.kdl by
-`tests/test_kwinkeys.py`). Each one is a call in the script, a KWin workspace slot or a
+**Window keys: Caps + H/J/K/L, F, ⇧F, C, W.** The window binds in `shortcuts/shell-binds.kdl.in`
+name an action instead of a command (`kwinkeys.WINDOW_ACTIONS`). Each one is a call in the script, a KWin workspace slot or a
 few lines of the script's own (`loftFullscreen`, `loftCenter`, `loftPresetWidth`), so
 nothing goes through kglobalaccel's own KWin actions:
 
-| Keys (Caps held = Meta) | niri (base.kdl) | KWin |
+| Keys (Caps held = Meta) | action | KWin |
 |---|---|---|
 | Caps H / L, Caps ← / → | focus-column-left / right | `slotSwitchWindowLeft/Right` (Switch to Window to the Left/Right) |
 | Caps J / K, Caps ↓ / ↑ | focus-window-or-workspace-down / up | `slotSwitchWindowDown/Up` (Switch to Window Below/Above) |
@@ -827,12 +704,10 @@ nothing goes through kglobalaccel's own KWin actions:
 | Caps F | maximize-column | `slotWindowMaximize` (KWin's maximize toggle) |
 | Caps ⇧ F (and shell-binds' Caps ⌃ F) | fullscreen-window | the active window's `fullScreen`, toggled |
 | Caps C | center-column | centered in its output's work area, size kept (not for a maximized window) |
-| Caps W | switch-preset-column-width | the next of niri's preset widths, below |
-| Caps V | toggle-window-floating | **not bound**: every KWin window floats. KDE keeps Meta+V |
+| Caps W | switch-preset-column-width | the next preset width, below |
 
-**Caps W, preset widths.** The widths are niri's `preset-column-widths`: base.kdl's ⅓ ½ ⅔
-(`DEFAULT_PRESETS`, checked against base.kdl by the tests), or the user's from Settings
-(`<state>/overrides/niri.json` `layout.preset-column-widths`, a proportion or `{"fixed":
+**Caps W, preset widths.** The widths are ⅓ ½ ⅔ (`DEFAULT_PRESETS`), or the user's
+(`<state>/overrides/desktop.json` `layout.preset-column-widths`, a proportion or `{"fixed":
 px}`), rendered into the script as `LOFT_PRESETS`. A press gives the window the next preset
 wider than it is, as a fraction of its output's work area (`clientArea(MaximizeArea)`, so
 the bar and dock are left out), and wraps to the narrowest after the widest. Its height
@@ -841,8 +716,7 @@ work area (quick-tiled there with Caps ⇧ H / L, or sized there by an earlier C
 keeps that edge and grows from it; any other window is centered. Edge-anchoring by
 geometry rather than KWin's tile was picked so that repeated presses stay on the same
 side (resizing a tiled window takes it out of its tile). A maximized window comes out of
-maximize at the narrowest preset; a fullscreen one is left alone. niri's widths leave
-out its gaps; KWin has none, so ⅓ is a third of the work area exactly. A press while
+maximize at the narrowest preset; a fullscreen one is left alone. ⅓ is a third of the work area exactly. A press while
 the last resize hasn't landed reads the size it asked for, as the bridge does.
 
 **Keys these take from KDE** (`claim`, given back by `release`): Meta+W is KWin's
@@ -853,22 +727,20 @@ key), so nothing is taken for them in a stock session. A user's own KDE shortcut
 of them is taken and given back the same way.
 
 KWin has no columns, so the semantics differ at the edges. Focus is directional and
-crosses outputs, and it stops at the last window, where niri's J/K go on to the next
-workspace. Move is a quick tile to that half. A second press at an output's edge moves
-the window to the next output, which niri's move-column doesn't do. Tiles combine:
+crosses outputs, and it stops at the last window. Move is a quick tile to that half. A second press at an output's edge moves
+the window to the next output. Tiles combine:
 ⇧K on a right-tiled window gives the top-right quarter, and ⇧J then gives the right
-half back. niri has no Mod+⇧+arrows, so KDE keeps Meta+⇧+←/→ (Window to Previous/Next
+half back. Loft binds no Mod+⇧+arrows, so KDE keeps Meta+⇧+←/→ (Window to Previous/Next
 Screen). `claim` takes Meta+←/→/↑/↓ from KWin's Quick Tile actions, and Meta+L from
 ksmserver's Lock Session in a full Plasma session. `release` gives them back. A
 Settings → Keyboard Shortcuts change to Mod+H … wins here as well (a disabled Mod+L
 leaves Meta+L to KDE).
 
-**⌘H / ⌘M under KWin.** Under niri, ⌘H / ⌘M go out on Right Super (`Super+H`
-"Hide App"), and niri tells Super from Mod. KWin doesn't: Super_L, Super_R and the WM
+**⌘H / ⌘M.** Super_L, Super_R and the WM
 key's Meta are all Meta, so `Super+H` would be Meta+H, which is now focus left. Under
 Plasma the parity group sends ⌘H / ⌘M as **Meta+Ctrl+Alt+H / M**
 instead (parity.json `kdeKeys`), and kwinkeys registers Hide App / Minimize on those
-keys (`plasma_keys()`). The niri side is unchanged.
+keys (`plasma_keys()`).
 
 **Right ⌘ is the system's Super key.** Left ⌘ (Super_L) is the macOS ⌘ (the `cmd`
 groups, ⌘C → Ctrl+C …). Right ⌘ (Super_R) never was in a ⌘→Ctrl group, and the
@@ -878,17 +750,11 @@ groups, ⌘C → Ctrl+C …). Right ⌘ (Super_R) never was in a ⌘→Ctrl grou
   ones Loft registers for Caps. So Right ⌘ H/J/K/L focuses like Caps H/J/K/L, and
   Right ⌘ A opens the Control Center.
 - **Right ⌘ L locks the screen.** xremap sends it as ⌃⌘Q (`Super_R-l` →
-  `Ctrl-Super_L-q`, exact match), which is Loft's Lock Screen: KWin's Meta+Ctrl+Q,
-  niri's Super+Ctrl+Q. Plain Meta+L would be the WM key's focus right.
-- **Under niri** the same group applies (Right ⌘ L locks). Otherwise Right ⌘ stays
-  niri's Super: it fires niri's `Super+…` binds (the ⌘ twins: Spotlight, ⌘⇧3/4/5,
-  ⌘Tab, and Hide App on Right ⌘ H) and is not niri's Mod, which is Caps (Right Alt).
-  Making Right ⌘ niri's Mod would need XKB `lv3:rwin_switch` and give up those binds,
-  so it is left as it is.
+  `Ctrl-Super_L-q`, exact match), which is Loft's Lock Screen (Meta+Ctrl+Q). Plain Meta+L would be the WM key's focus right.
 - The symbols layer (`symbols`, off by default) comes before `right-cmd`. When it's on,
   it owns Right ⌘, and Right ⌘ L types its symbol.
 
-**Verified (focus and move)** in a nested KWin 6.8.2 (`loft-dev --compositor kwin
+**Verified (focus and move)** in a nested KWin 6.8.2 (`loft-dev
 --shell plasma`, private bus): Loft's script rendered from the checkout, loaded, and
 `claim` run against the session's kglobalaccel. Real key presses (`loft-input key
 super+…`) moved focus between two Konsole windows, checked with `loft-kwin state`:
@@ -900,7 +766,7 @@ The xremap side (Right ⌘ L, ⌘H → Meta+Ctrl+Alt+H) is checked only on the r
 config (`tests/test_keys.py`, `tests/test_parity.py`). xremap-kde never runs against
 input devices in tests.
 
-**Verified (F, ⇧F, C, W)** in a nested KWin 6.8.2 (`loft-dev --compositor kwin --shell
+**Verified (F, ⇧F, C, W)** in a nested KWin 6.8.2 (`loft-dev --shell
 loft`, 1600×1000, work area 0,30 1600×894), the branch's script loaded and claimed in the
 session, real key presses (`loft-input key super+…`) on a Konsole and a KWrite window,
 checked with `loft-kwin state`. Meta+F maximized (0,30 1600×894) and restored
@@ -1004,14 +870,13 @@ underlined menu mnemonics until Alt is pressed and released again (seen in the n
 test). Stock KWin does this with Shift too; Shift just has nothing to show. Releasing the
 button first and then Alt, as on macOS, leaves nothing behind.
 
-Testing: `LOFT_DEV_KWIN=Testing: `LOFT_DEV_KWIN=$(nix build .#loft-kwin-patched --print-out-paths) loft-dev
---session NAME --compositor kwin --shell plasma`, then set the key in the session's
+Testing: `LOFT_DEV_KWIN=$(nix build .#loft-kwin-patched --print-out-paths) loft-dev
+--session NAME --shell plasma`, then set the key in the session's
 scratch kwinrc and reconfigure (TESTING.md).
 
 ### 4.7 Screenshots through ScreenShot2
 
-**Done.** KWin has no wlr-screencopy, so `grim` can't capture and niri's
-`screenshot-window` doesn't exist. `loft-kwin shot` (crates/loft-kwin/src/shot.rs) calls
+**Done.** `loft-kwin shot` (crates/loft-kwin/src/shot.rs) calls
 KWin's `org.kde.KWin.ScreenShot2` and writes a PNG:
 
 ```sh
@@ -1026,17 +891,16 @@ RGBX8888) and writes the raw pixels into a pipe we pass. 6.8.2 accepted the call
 ordinary session process: no `X-KDE-DBUS-Restricted-Interfaces` desktop entry was
 needed (checked on THEBATTLESHIP and in a nested session).
 
-Under the KWin backend, Capture.qml's screen shots and the frozen frames for area
-selection run `KWin.screenshotArgv()` instead of grim, and `Compositor.screenshotWindow`
-(`capabilities.windowScreenshot`) runs `shot window`, copies the PNG and emits
-`screenshotTaken`, like niri. `--max PX` downscales so the longer side is at most PX.
+Capture.qml's screen shots and the frozen frames for area
+selection run `KWin.screenshotArgv()`, and `Compositor.screenshotWindow`
+runs `shot window`, copies the PNG and emits `screenshotTaken`. Scrolling capture reads
+`shot area … FILE.ppm`. `--max PX` downscales so the longer side is at most PX.
 Window thumbnails are §4.8, recording §4.10.
 
 ### 4.8 Window thumbnails through ScreenShot2
 
-**Done** (step 11). Under niri-loft each dock-preview card and switcher cell is a live
-`ScreencopyView` of its window. KWin has no toplevel capture protocol, so under KWin they
-are **stills**:
+**Done** (step 11). KWin has no toplevel capture protocol, so the pictures in the dock preview
+and the switcher are **stills**:
 
 ```sh
 loft-kwin thumbs DIR MAX_PX UUID…   # one connection, a PNG per window: DIR/<uuid>.png
@@ -1054,11 +918,6 @@ loft-kwin thumbs DIR MAX_PX UUID…   # one connection, a PNG per window: DIR/<u
   open. Cards that open together share one batch, and a still younger than 1 s is reused.
   Also, once a window has been focused for 1.5 s, it gets a still if its last is older
   than 10 s, so the switcher usually opens with pictures already there.
-- **Capabilities:** `windowThumbnails` (KWin true, niri false). `WindowCapture.canWindows`
-  is true under KWin through `KWinThumbs.enabled`, which turns on the switcher's
-  thumbnail cells and the dock preview's cards, and `WindowThumbs` (cropping display
-  stills) stays off. Under niri nothing changes: `WindowThumb` uses its ScreencopyView,
-  and the toplevel map only looks at `canToplevels`.
 - **What KWin 6.8.2 captures:** windows that are covered, on another desktop, and
   **minimized** too (their last frame; checked in a nested session). A capture that fails
   keeps the window's last still, and with none the card shows the app icon.
@@ -1078,41 +937,37 @@ work under KWin, through one route: the shell's `loft-kwin` daemon.
   daemon runs it over KWin's D-Bus API (`toggleOverview`, `setDesktopName`, `switchLayout`)
   or queues it for `bridge.js`. **Without a `window`, the script acts on the active
   window.** New script commands: `moveToNextOutput` (the next screen in KWin's order,
-  wrapping, like niri's `move-window-to-monitor-next`), `moveToDesktopRelative {delta,
+  wrapping), `moveToDesktopRelative {delta,
   focus}` (no wrapping; follows the window unless `focus: false`), `focusOutput {output}`
   (activates the topmost window there).
 - **`loft-kwin state`** prints the daemon's last state (`dev.loft.KWinBridge.State`): the
-  same niri-shaped JSON the shell gets, with `kwin_uuid` on windows and `kwin_desktop`
+  same JSON the shell gets, with `kwin_uuid` on windows and `kwin_desktop`
   on workspaces.
 - loft-kwin is on the PATH of the shell and Spotlight (`loft-launcher`), and in
   `home.packages` with `programs.loft.plasma.enable` (for `loft mcp` and terminals).
 
-**Spotlight** (`launcher/elephant-commands/builtin.go`). Each command's shell line picks
-niri or KWin when it runs (`$NIRI_SOCKET`, like Log Out):
+**Spotlight** (`launcher/elephant-commands/builtin.go`). Window commands, on the
+active window:
 
-| Command | niri | KWin |
-|---|---|---|
-| Maximize Window | `maximize-column` | `toggleMaximize` (KWin's maximize) |
-| Fullscreen Window | `fullscreen-window` | `toggleFullscreen` |
-| Center Window | `center-column` | `center` (in the output's work area) |
-| Move Window to Next Display | `move-window-to-monitor-next` | `moveToNextOutput` |
-| Move Window to Next Workspace | `move-window-to-workspace-down` | `moveToDesktopRelative` +1, follows |
-| Close Window | `close-window` | `closeWindow` |
-| Overview | `toggle-overview` | `toggleOverview` (kglobalaccel `kwin/Overview`) |
-| Keyboard Shortcuts | `show-hotkey-overlay` | Loft's Settings → Keyboard & Mouse → Keyboard Shortcuts (KDE has no overlay) |
-| Turn Off Displays | `power-off-monitors` | `kscreen-doctor --dpms off` (any input wakes them) |
-| Toggle Floating, Expand to Available Width, Cycle Window Width | niri | **hidden** (no tiling or columns; the menus hide Float the same way) |
+| Command | KWin |
+|---|---|
+| Maximize Window | `toggleMaximize` (KWin's maximize) |
+| Fullscreen Window | `toggleFullscreen` |
+| Center Window | `center` (in the output's work area) |
+| Move Window to Next Display | `moveToNextOutput` |
+| Move Window to Next Workspace | `moveToDesktopRelative` +1, follows |
+| Close Window | `closeWindow` |
+| Overview | `toggleOverview` (kglobalaccel `kwin/Overview`) |
+| Keyboard Shortcuts | Loft's Settings → Keyboard & Mouse → Keyboard Shortcuts |
+| Turn Off Displays | `kscreen-doctor --dpms off` (any input wakes them) |
 
-**`loft mcp`** (`cli/loft/mcptools.py`) picks the backend as `Compositor.qml` does
-(`$LOFT_COMPOSITOR`, else niri with `$NIRI_SOCKET`, else KWin when `XDG_CURRENT_DESKTOP` has
-KDE). Under KWin: windows, workspaces and outputs come from `loft-kwin state` (outputs carry
+**`loft mcp`** (`cli/loft/mcptools.py`): windows, workspaces and outputs come from `loft-kwin state` (outputs carry
 no modes or scale); focus / close / move to workspace or display / fullscreen / maximize /
 center / focus workspace / focus output / overview go through `loft-kwin send` with the
 window's `kwin_uuid`; `toggle_overview open|close` checks `overview_open` first (KWin's
 Overview only toggles); `launch` and `spotlight_open` start the program themselves
 (detached, the server's environment); screenshots are `loft-kwin shot screen|window`
-(a window shot includes its title bar, on screen or not). `set_window_floating`,
-`maximize_column` and `set_column_width` answer with an error saying they're niri-only.
+(a window shot includes its title bar, on screen or not).
 
 **Overview state.** KWin has no signal for an effect starting or stopping, and its D-Bus
 `activeEffects` property has no change signal either. So `bridge.js` runs a 100 ms
@@ -1120,11 +975,11 @@ Overview only toggles); `launch` and `spotlight_open` start the program themselv
 effects) for `overview` (Overview and Grid View, one effect in 6.8) and `windowview`
 (Present Windows), and pushes a snapshot only when that changes. loft-kwin passes it on
 as `overview_open`, `KWin.qml` sets `overviewOpen` from it, so the wallpapers, fullscreen
-chrome, previews and the dock's "Show All Windows" react as under niri. However the
+chrome, previews and the dock's "Show All Windows" react. However the
 overview opens (shortcut, hot corner, gesture, Loft), the shell sees it within ~0.1 s.
 
 **Tested** in a nested KWin 6.8.2 (§6, two outputs, two desktops, kwrite): every command
-through `loft-kwin send` and Spotlight's exact shell lines (with `NIRI_SOCKET` unset), each
+through `loft-kwin send` and Spotlight's exact shell lines, each
 checked in `loft-kwin state` (maximized / fullscreen flags, geometry, output, desktop,
 the window gone after close); overview via Loft, kglobalaccel `Overview`, `Grid View` and
 `Expose`, each showing up in the shell's `Compositor.overviewOpen` (`wswallpapers stats`)
@@ -1132,9 +987,6 @@ and going back to false; the MCP tools from `mcptools` against the session (a re
 screenshot); `kscreen-doctor --dpms off` sends `org_kde_kwin_dpms.set(Off)` for both
 outputs, KWin's `kscreen` effect stayed active (and Overview refused to open) until pointer
 input woke them.
-
-Found while testing, not fixed here: `Displays.fullscreenOn` skips floating windows, and
-under KWin every window floats, so FullscreenChrome never sees a fullscreen window there.
 
 ### 4.10 Screen recording through zkde_screencast
 
@@ -1164,7 +1016,7 @@ ENCODER, the first that works (--encoder auto|nvenc|va|x264, or LOFT_RECORD_ENCO
   x264   videoconvert ! videoscale ! I420 ! x264enc veryfast pass=qual quantizer=23        (CPU, always there)
 ```
 
-so the file is what wf-recorder makes under niri: H.264 (High, yuv420p) in MP4 with an
+so the file is H.264 (High, yuv420p) in MP4 with an
 optional AAC track, in the same `Recording_<date>.mp4` under `recordingDir`. The frame rate is
 constant (30), and `keepalive-time` repeats the last frame while KWin sends none (it only sends
 frames on damage). A region is cropped by KWin (`stream_region`), so area recordings need no crop
@@ -1208,31 +1060,23 @@ and one stopped right after PLAYING wrote 0.1 s. loft-kwin now reads gst-launch'
 "Setting pipeline to PLAYING" and holds a stop until the pipeline has played 1 s
 (`MIN_RUN`; at most 15 s for it to start), so the file always has frames.
 
-The shell: `Recorder.start` runs `loft-kwin record …` instead of wf-recorder when
-`Compositor.backend` is `kwin` (Recorder.qml `kwinArgs`): the focused output, an area from
+The shell: `Recorder.start` runs `loft-kwin record …` (Recorder.qml `kwinArgs`): the focused output, an area from
 the frozen-frame overlay (with the screen's `devicePixelRatio` as `--scale`), or a window.
 Audio modes map the same way (system → `--audio @DEFAULT_MONITOR@`, mic → `--audio
-default`, both → system in the file plus the separate mic track muxed afterwards, as under
-niri). The island's live activity, the notification, the thumbnail and the recording
+default`, both → system in the file plus the separate mic track muxed afterwards). The island's live activity, the notification, the thumbnail and the recording
 editor are unchanged.
 
-**Pause is a cut.** Both recorders used to pause by being stopped (SIGSTOP; loft-kwin's
-SIGTSTP still does that, for scripts), and both kept the paused span as one held frame:
-wf-recorder 0.6 under niri writes variable-rate timestamps, so its file had a 4.0 s gap
-(4.59 s → 8.58 s) for a 4 s pause, and gst-launch's videorate filled the same span with
-copies. Now `Recorder.qml` ends the part on pause (SIGINT, so it's finished) and starts a
+**Pause is a cut.** Stopping the recorder (SIGTSTP, which still works for scripts) kept the
+paused span as one held frame. Now `Recorder.qml` ends the part on pause (SIGINT, so it's finished) and starts a
 new recorder into the next part on resume (`Recording_….part2.mp4`, …, with
 `.mic2.wav` … for "both"); stop runs `loft capture join OUT PART[:MIC]…`
 (`cli/loft/capture.py`), which muxes each part's mic in (per part, so the mic stays in
 step with its video) and concatenates the parts with ffmpeg's concat demuxer (stream copy;
 re-encoded to the first part's size when a part's frame size differs, e.g. a window that
-was resized). One part is just renamed. A part that wrote nothing is skipped. Same under
-niri and KWin.
-`capabilities.windowRecording` (KWin only) adds **Record Focused Window** to the capture
-selector and IPC `capture recordWindow`; niri's recorder can't record one window, so niri
-doesn't show it.
+was resized). One part is just renamed. A part that wrote nothing is skipped. **Record Focused Window** is in the
+capture selector and IPC `capture recordWindow`.
 
-Tested in a nested session (`loft-dev --compositor kwin`, 1280×800, a foot window drawing a
+Tested in a nested session (`loft-dev`, 1280×800, a foot window drawing a
 moving block and a frame counter): screen 5.000 s, 1280×800, 150 frames at 30 fps; area
 501×301 → 500×300; area at `--scale 2` → 600×400; window 1268×502 with its title bar,
 following the window's content; system audio (null sink monitor) and mic (a silent virtual
@@ -1259,8 +1103,7 @@ here. Early stops (the new build): stop 0.1 / 0.3 / 0.6 s after starting, and 0.
 an empty registry (`GST_REGISTRY` pointed at a new file) → 1.07–1.13 s files, 32–34 frames;
 the previous build wrote no file for any of them (gst-launch died on SIGINT). Through the
 shell: start, 3 s, pause 3 s, resume 3 s, pause, stop while paused → 5.7 s with a clock
-jumping 55.75 → 59.30 (paused 55.71–58.84), each part starting ~0.4 s after the call;
-the same under niri with wf-recorder → 51.88 → 55.21 (paused 52.12–55.15).
+jumping 55.75 → 59.30 (paused 55.71–58.84), each part starting ~0.4 s after the call.
 
 Not done: recording with KWin's cursor as metadata instead of embedded; a resume takes
 ~0.4 s to show frames (a new screencast and pipeline), and a part is at least 1 s long, so
@@ -1268,21 +1111,18 @@ pausing within a second of resuming records up to that second.
 
 ### 4.11 Settings → Displays through KScreen
 
-**Done.** Under niri the Displays page reads `loft-niri outputs` and writes Loft's
-overrides through `loft-niri apply`. Under KWin it goes to KScreen instead, and Loft
-records nothing: KScreen applies a change and saves it in its own config, as System
+**Done.** The Displays page goes to KScreen, and Loft records nothing: KScreen applies a change and saves it in its own config, as System
 Settings does.
 
 ```
 DisplaysPage / IdentifyOverlay ──▶ Displays.outputs / setOutputs / identify
-                                     ├─ niri: NiriSettings (loft-niri)
-                                     └─ KWin: KScreen.qml ──▶ loft-kwin displays [set JSON]
+                                     └─ KScreen.qml ──▶ loft-kwin displays [set JSON]
                                                                  └─ kscreen-doctor -j, -o / output.<name>.…
 ```
 
-- **Reading.** `loft-kwin displays` (crates/loft-kwin/src/displays.rs) prints loft-niri's
-  `outputs` records (name, modes with `WxH@R` strings, mode, scale, transform, logical
-  rect, enabled, VRR), so the page renders the same either way. In KScreen 6.8.2 the
+- **Reading.** `loft-kwin displays` (crates/loft-kwin/src/displays.rs) prints one record per
+  output (name, modes with `WxH@R` strings, mode, scale, transform, logical
+  rect, enabled, VRR). In KScreen 6.8.2 the
   `-j` JSON has the modes, current mode, position, scale, rotation and priority, but
   not `enabled`, VRR or HDR, so those come from `-o`'s text (`enabled` / `disabled` /
   `disable unsupported`, `Vrr: Never|Automatic|Always|incapable`, `HDR: …`, ANSI
@@ -1291,7 +1131,7 @@ DisplaysPage / IdentifyOverlay ──▶ Displays.outputs / setOutputs / identif
 - **Identities.** KScreen's output has no make/model/serial. `KScreen.qml` takes the
   "Make Model Serial" the bridge already builds from KWin's screens (`state::identity`),
   and keeps it for outputs that are off (they drop out of `workspace.screens`).
-  Outputs with no EDID (KWin's nested `WL-0`…) are their connector, as on niri.
+  Outputs with no EDID (KWin's nested `WL-0`…) are their connector.
 - **Writing.** `loft-kwin displays set '{"WL-1": {"scale": 1.5, "position": {"x": 0,
   "y": 0}}}'` turns the page's staged changes into one atomic kscreen-doctor call:
   `mode` → the KScreen mode id of that size with the nearest refresh, `scale`,
@@ -1299,7 +1139,7 @@ DisplaysPage / IdentifyOverlay ──▶ Displays.outputs / setOutputs / identif
   (wl_output 90 = KScreen left), `off` → `disable`/`enable` (enable first),
   `vrr` → `vrrpolicy.automatic|never` (or a policy name), `hdr` → `hdr.enable|disable`,
   `primary` → `primary`. Unknown outputs or fields are errors, not skipped. The page's
-  15 s Keep / Revert works as on niri: Revert applies the previous values again
+  15 s Keep / Revert: Revert applies the previous values again
   (and gives the primary back to the display that had it); Keep has nothing to record.
 - **Refresh.** 6.8's kscreen-doctor runs KScreen's backend in-process, so there's no
   `org.kde.KScreen` service to watch. The bridge pushes a snapshot when a screen's
@@ -1308,12 +1148,9 @@ DisplaysPage / IdentifyOverlay ──▶ Displays.outputs / setOutputs / identif
   on `outputsChanged`, on Quickshell's screens, after each apply and when the page
   opens. No polling. A VRR or HDR change made in System Settings shows the next
   time the page opens.
-- **Hidden under KWin** (`Displays.outputCaps`): Reset and "changed here" (no Loft
-  overrides). The "Use this display" switch is off for outputs KScreen can't disable.
-  **Shown only under KWin**: Main display (KDE) when two or more are on, HDR when
-  the display has it.
-- Brightness (Control Center, brightness keys) never used niri: brightnessctl and
-  ddcutil work the same under KWin.
+- The "Use this display" switch is off for outputs KScreen can't disable; Main display (KDE)
+  shows when two or more are on, HDR when the display has it.
+- Brightness (Control Center, brightness keys) is brightnessctl and ddcutil.
 - `loft-kwin`'s Nix wrapper appends libkscreen's `bin` to PATH, so the system's
   kscreen-doctor (matching the running KWin) wins when there is one.
 
@@ -1330,12 +1167,11 @@ mode, scale, VRR, HDR and on/off are covered by the unit tests (the kscreen-doct
 arguments) only. Needs a check on real hardware.
 
 The arrangement drag also got `preventStealing`: the settings page's Flickable used to
-take the drag over (the page scrolled and the tile stayed half-moved), on niri too.
+take the drag over (the page scrolled and the tile stayed half-moved).
 
 ### 4.12 Settings → Keyboard & Mouse through kxkbrc and KWin's InputDevice
 
-**Done.** Under niri the page writes `input.keyboard` / `input.mouse` / `input.touchpad`
-overrides through `loft-niri apply`. Under KWin the same controls write KDE's own
+**Done.** The page writes KDE's own
 settings, as System Settings does, and Loft records nothing:
 
 ```
@@ -1349,7 +1185,7 @@ InputPage ──▶ KdeInput.qml ─┬─ key repeat: kwriteconfig6 --notify kc
 - **Layouts.** `{"keyboard": {"layout": "us,de", "variant": ",nodeadkeys", "options":
   "caps:escape"}}` writes `LayoutList`, `VariantList` (padded to one entry per layout),
   `Use` (false for an empty layout = the system default), `Options` and
-  `ResetOldOptions=true` (niri's options are the whole list, so they replace the
+  `ResetOldOptions=true` (the page's options are the whole list, so they replace the
   system's). KWin's `KeyboardLayout` watches kxkbrc with a `KConfigWatcher`
   (kwin 6.8.2 `keyboard_layout.cpp`), so after the writes loft-kwin emits KConfig's
   `org.kde.kconfig.notify.ConfigChanged` on `/kxkbrc` once, with every key, and KWin
@@ -1359,9 +1195,9 @@ InputPage ──▶ KdeInput.qml ─┬─ key repeat: kwriteconfig6 --notify kc
 - **Mouse and trackpad.** KWin exports each libinput device at
   `/org/kde/KWin/InputDevice/<sysName>` (`org.kde.KWin.InputDevice`; the list is
   `devicesSysNames` on `org.kde.KWin.InputDeviceManager`). A device is a trackpad when
-  `touchpad`, a mouse when `pointer` and not touch / tablet. Loft's niri keys map to:
+  `touchpad`, a mouse when `pointer` and not touch / tablet. Loft's keys map to:
 
-  | niri key | KWin property (supported when) | kcminputrc key |
+  | key | KWin property (supported when) | kcminputrc key |
   |---|---|---|
   | `accel-speed` | `pointerAcceleration` (`supportsPointerAcceleration`) | `PointerAcceleration` ("%.3f") |
   | `accel-profile` | `pointerAccelerationProfileFlat` / `…Adaptive` = true (both `supports…`) | `PointerAccelerationProfile` (1 flat, 2 adaptive) |
@@ -1372,12 +1208,12 @@ InputPage ──▶ KdeInput.qml ─┬─ key repeat: kwriteconfig6 --notify kc
   | `tap`, `drag` (trackpad) | `tapToClick`, `tapAndDrag` (`tapFingerCount` > 0) | `TapToClick`, `TapAndDrag` |
   | `dwt` (trackpad) | `disableWhileTyping` (`supportsDisableWhileTyping`) | `DisableWhileTyping` |
 
-  Like niri's sections, one change goes to **every** device of that kind that supports
+  One change goes to **every** device of that kind that supports
   it. Setting the property applies it at once, and KWin itself writes it to kcminputrc
   (`Device::writeEntry` in `backends/libinput/device.cpp`); loft-kwin writes the same key
   to the same group (`[Libinput][vendor][product][name]`, as `Connection::applyDeviceConfig`
   builds it) so it survives login either way. The page shows the first device's values
-  (niri has one value per section, KDE one per device) and only the rows some device
+  (KDE has one per device) and only the rows some device
   supports; the Mouse or Trackpad card is hidden when there's no such device. Scrolling
   speed, left-handed, middle-click emulation and tap and drag are rows only KDE's page has.
   Reset and "changed here" are hidden (no Loft overrides).
@@ -1406,7 +1242,7 @@ real hardware.
 ### 4.13 Held shortcuts: press, repeat and release
 
 One Loft shortcut is about holding a key: **⌘Q** (the quit guard, hold ~1 s to quit a
-protected app, `src/everyday/QuitGuard.qml`). On niri it counts niri's bind repeats.
+protected app, `src/everyday/QuitGuard.qml`).
 (The Radial Menu, ⌃⌘Space, was the other one; it has been removed. The measurements below
 included it.)
 
@@ -1434,8 +1270,7 @@ toggling the wheel: it never stayed open. The signals on `/component/kwin`
    `{"Shortcut": {"name": "loft-quit", "state": "pressed"|"repeated"|"released"}}` for every
    `loft-*` action. `KWin.qml` turns that into `Compositor.shortcutKey(id, state)` (id =
    the action id without `loft-` and a `-N` twin suffix: `quit` for Meta+Q and Alt+F4) and keeps when each id was last pressed and whether it is down.
-   `capabilities.shortcutKeys` is true on KWin, false on niri.
-2. The KWin script keeps niri's bind properties (`cli/loft/kwinkeys.py`): a `repeat=false`
+2. The KWin script honours the binds' properties (`cli/loft/kwinkeys.py`): a `repeat=false`
    bind drops triggers within 250 ms of the previous one (a repeat; the first repeat, one
    repeat delay after the press, still gets through), a `cooldown-ms` bind runs at most once
    per cooldown. Moved/custom binds keep their `props`. A held ⌘Q now starts ~6 units a
@@ -1459,7 +1294,7 @@ toggling the wheel: it never stayed open. The signals on `/component/kwin`
    `holdMs` with repeats arriving, or with the key down and no repeats (key repeat off in
    KDE).
 
-**Verified** in a nested KWin 6.8.2 (`loft-dev --compositor kwin`, Loft's shortcuts
+**Verified** in a nested KWin 6.8.2 (`loft-dev`, Loft's shortcuts
 rendered and loaded as `loft-plasma-shortcuts load` does, a stand-in for systemd's
 `StartUnit` on the private bus running the real action scripts, quit protection on for
 every app, `loft-input` holding keys for set times):
@@ -1499,7 +1334,7 @@ plus the links `qt sync` makes anyway (`~/.config/Kvantum/Loft/`, `~/.local/shar
 rc files and Kvantum's `[Applications]` stay as they are.
 
 **Lifecycle.** `loft qt global start` (`ExecStartPre` of KWin's drop-in on a Loft login,
-`ExecStartPost` of `loft-plasma-shell`, and of `loft-shell` under niri) applies when the
+`ExecStartPost` of `loft-plasma-shell`) applies when the
 switch is on; `loft qt global stop`
 (`ExecStopPost` of both, and `ExecStartPre` of plasmashell's drop-in and of KWin's on a
 plain "Plasma" login, for a session that ended without a stop job) puts everything back. `loft-plasma use plasma` stops Loft's
@@ -1531,17 +1366,12 @@ changed) and `org.kde.KGlobalSettings.notifyChange` palette (0) and style (2) on
 | **KWin's own menus and dialogs** (the window-operations menu, its More Actions dialogs) | **at KWin's start only** (not live, seen nested). So on a Loft login KWin's drop-in applies global mode *before* KWin starts (`ExecStartPre`, when `loft-plasma check loft`); seen nested: KWin started with the keys in place drew its menu in Loft's latte Kvantum theme. Turning the switch on or off, or a live `loft-plasma use plasma|loft`, reaches KWin's menus at the next login |
 | a theme change | live in running apps (the `qt` hook re-applies and notifies); KWin's menus keep the old theme until the next login |
 
-Glass under KWin: Loft's Kvantum theme draws translucent windows. niri blurs them by
-window rule; under KWin the theme now sets `blurring=true`, so Kvantum asks KWin for its
+Glass under KWin: Loft's Kvantum theme draws translucent windows. The theme
+sets `blurring=true`, so Kvantum asks KWin for its
 blur (KWindowEffects; Kvantum 1.1.8 links KF6WindowSystem). Without it, the windows of
 every app were see-through and unblurred in global mode (seen nested: Kate's file
-dialog over KWrite). niri has no `org_kde_kwin_blur`, so this changes nothing there.
+dialog over KWrite).
 
-**Under niri** the same keys are written while `loft-shell` runs. KDE apps read
-`kdeglobals`' style and colors when they start (KStyleManager / KColorScheme without a
-KDE platform theme), so KDE apps follow; plain Qt apps follow only the niri session's own
-platform theme (`QT_QPA_PLATFORMTHEME` / `QT_STYLE_OVERRIDE`, set at login, which Loft
-doesn't change). Nothing is live there: restart the app.
 
 **For the fleet's MacTahoe module** (`mactahoe-apply` writes `kdeglobals [KDE]
 widgetStyle=kvantum-dark` and a MacTahoe Kvantum theme at login): when `loft-plasma check
@@ -1562,11 +1392,11 @@ switch off: Kvantum's file byte for byte as before and kdeglobals as before exce
 `[KFileDialog Settings]` Kate's dialog wrote itself; the record gone.
 ### 4.15 A Space's apps under KWin: spin-up, display roles, capture
 
-**Done.** What §4.2 left niri-only, on Activities.
+**Done.**
 
-- **Which app goes where:** `loft-niri space specs <space> --displays JSON` (pure, no
-  niri) resolves the Space's apps on KWin's outputs the way spin-up does under niri
-  (`roles::resolve` + `apps::specs`, `crates/loft-niri/src/spaces/kwin.rs`) and prints
+- **Which app goes where:** `loft-config space specs <space> --displays JSON` (pure)
+  resolves the Space's apps on KWin's outputs
+  (`roles::resolve` + `apps::specs`, `crates/loft-config/src/spaces/kwin.rs`) and prints
   each with the **display** its role is on: `{app, role, display, exec, cwd, launch,
   open, width, match: {appId, title, cwd}}`. A role no display has folds onto main's
   (`stack`, `columns`) or is skipped (`skip`, in `notes`).
@@ -1576,9 +1406,8 @@ switch off: Kvantum's file byte for byte as before and kdeglobals as before exce
     `match` regexes and cwd, all that are given; without `match`, an app id equal to the
     command's name or ending in `.name`: `konsole` → `org.kde.konsole`). Each window
     counts once. A window on every Activity or on another Space's is never taken, so
-    two Spaces with the same app each get their own (niri's claims do this there);
-  - **places** a found window on another display on its role's (`moveToOutput`), as
-    niri's spin-up moves a window back to its workspace;
+    two Spaces with the same app each get their own;
+  - **places** a found window on another display on its role's (`moveToOutput`);
   - **starts** what's missing (`launch` not off) in its own process group, then
     expects its window the way `loft open` does (§4.17, `expectWindow` {pid, app id
     pattern, title, activity, output, open, ttl 20 s, one window, `loose`}).
@@ -1591,8 +1420,8 @@ switch off: Kvantum's file byte for byte as before and kdeglobals as before exce
   - doesn't start an app again while its window is still coming (20 s), so two Opens in
     a row don't duplicate it;
   - answers `{"SpaceOpened": {space, activity, apps: [{app, display, window, spawn}],
-    notes}}`; the notes become an island banner (as `space open`'s under niri).
-- **When:** like niri. The first activation of a Space in the shell's life
+    notes}}`; the notes become an island banner.
+- **When:** the first activation of a Space in the shell's life
   (`startup: first-activate`, the default; `Spaces.persist.opened`), **Open** in
   Settings → Spaces & Windows → Spaces (switch + find + place + start), and `startup: login` Spaces once the
   Activities and the library are loaded (started in their Activity without switching:
@@ -1600,35 +1429,33 @@ switch off: Kvantum's file byte for byte as before and kdeglobals as before exce
   Loft settings (a linked document, §4.2) have apps; a plain Activity starts nothing.
   **What was opened survives a shell restart:** `<state>/kwin-spaces.json` (`{session,
   opened, loginDone}`) is kept per login session (boot id + `XDG_SESSION_ID` +
-  `WAYLAND_DISPLAY`, as loft-niri's `runtime.json` keeps `opened` per niri session) and
+  `WAYLAND_DISPLAY`) and
   read back at start, so a restarted shell doesn't start a Space's apps again (or the
   `startup: login` ones); a new session starts empty.
-  No systemd scopes (niri's spin-up uses them to tell an app's windows apart): matching
-  is by pid at start, then by app id / title / cwd.
-- **Save This Activity's Apps** (New Space from Current Desktop under niri): `space
+  Matching is by pid at start, then by app id / title / cwd.
+- **Save This Activity's Apps**: `space
   capture --displays JSON --windows JSON` takes the current Activity's windows (not
-  minimized, not Loft's own) instead of niri's: per display, left to right, with `exec`
+  minimized, not Loft's own): per display, left to right, with `exec`
   from `/proc/<pid>/cmdline`, the `appId` match, and `open: maximized` for a maximized
-  window (else its width share, which only niri uses). The new document is then **linked
+  window (else its width share, unused). The new document is then **linked
   to the current Activity** (`"activity": <id>`, §4.2) and marked opened for this session;
   nothing moves and the Activity isn't touched. An Activity that already has Loft settings
   is refused (edit or unlink those first). (Before the 2026-11-16 rework this made a new
   Activity and moved the windows into it.)
-- **Closing** (niri's `space close`): **Close Apps…** on a linked card, or `spaces close
+- **Closing**: **Close Apps…** on a linked card, or `spaces close
   <id|n>`. The shell asks `space specs` again and sends loft-kwin `{"cmd": "closeSpace",
   "space", "activity", "apps", "dryRun"}`; loft-kwin closes the windows **of the Space's
   Activity that Open would take for its apps** (`spinup::close_targets`: the same
   matching, each window once, never one on every Activity or of another Activity, never
   a window no app matches) and answers `{"SpaceClosed": {space, activity, dryRun,
-  windows: [{app, window, app_id, title}], notes}}`. niri closes the windows it claimed
-  or started in its scopes; KWin keeps no claims across a shell restart, so matching
-  stands in for them (a second KWrite you opened yourself in the Activity stays, the one
+  windows: [{app, window, app_id, title}], notes}}`. Loft keeps no claims across a
+  shell restart, so it closes what matches (a second KWrite you opened yourself in the Activity stays, the one
   matched to the app goes). Settings first sends a dry run and asks: "Close 2 windows of
   “Coding”: …? Apps with unsaved changes ask first." The close is KWin's normal close, so
   an app with unsaved changes shows its own save dialog (Loft has no unsaved-state guard
   of its own; the ⌘Q QuitGuard is a hold-to-quit, not that). The **Activity is never
   removed**, and its other windows stay. Afterwards the Space counts as not opened, so its
-  next activation spins it up again (niri forgets `opened` the same way).
+  next activation spins it up again.
 - **Settings → Spaces cards** of linked Activities list which app goes where, one line
   per role: `main  kwrite  WL-0 (left)`, from the same `space specs --displays` (refreshed
   when the library or the displays change; `spaces list` carries them as `apps`), with
@@ -1646,11 +1473,11 @@ switch off: Kvantum's file byte for byte as before and kdeglobals as before exce
   maximized Kate on WL-1 in Main, `spaces capture Desk` wrote Desk (Dolphin on `main`,
   Kate on `right`, `open: maximized`), made its Activity, moved both windows into it and
   switched there; closing Kate and Open Desk started Kate maximized on WL-1.
-  **Close, role lines, restart, niri** (2026-11-17, nested KWin 6.8.2, two outputs,
+  **Close, role lines, restart** (2026-11-17, nested KWin 6.8.2, two outputs,
   kactivitymanagerd with Default, Music, Coding, Gaming, Editing, Ignition,
   System-Configuration made in a scrambled order and keyed Meta+1…6/0 on the session's
   kglobalaccel; scratch library: `coding` linked by name with KWrite on `main` and
-  Konsole on `right`, `music` a niri Space linked by name, `gaming` linked with no
+  Konsole on `right`, `music` linked by name, `gaming` linked with no
   displays, `main`): Settings → Spaces showed Coding's lines (`main kwrite WL-0 (left)`,
   `right konsole WL-1 (right)`); `spaces focus coding` started both; with a second KWrite
   and Dolphin added in Coding and a KWrite in Default, **Close Apps…** asked "Close 2
@@ -1660,21 +1487,15 @@ switch off: Kvantum's file byte for byte as before and kdeglobals as before exce
   dropped `coding`, and focusing Coding again started only Konsole. Then, with the shell
   stopped and started again, a Konsole closed by hand stayed closed on the next
   activation (`opened` read back). **Save This Activity's Apps** on Editing wrote
-  `activity` + `niri: false`. The same library in a niri session: `spaces list` and
-  spaces.kdl's binds had only Main and Music; Settings showed Coding, Gaming and Editing
-  under **Only for KDE Activities**, Music with "also KDE Activity “Music”"; **Use as a
-  Space Here** on Gaming wrote `niri: true` + `main` and it became a Space. Layout & Motion
-  showed only its KWin note under KWin and every control under niri. Not run:
+  `activity` + `niri: false`. Not run:
   `startup: login` at a real login (its path, `openSpace` without focus, was), and real
   hardware with mixed sizes and a portrait display (roles come from the same code as
   `space list --displays`, unit-tested).
 - **Still open:** claims under KWin (Close takes what matching finds, not what Loft
   started; a pid record would survive only as long as loft-kwin); `space close` for a
   plain Activity (no apps of its own, so nothing; closing *all* its windows would be a
-  different feature); `space gather` (niri pulls a Space's windows back from other
-  workspaces; under KWin that would mean taking matching windows from other Activities,
-  which Open deliberately never does); an `archive` of a linked document; the Python `loft
-  space …` CLI (still loft-niri / `qs ipc` only).
+  different feature); an `archive` of a linked document; the Python `loft
+  space …` CLI (still `loft-config` / `qs ipc` only).
 
 ### 4.16 Dragging a window into another Space
 
@@ -1715,8 +1536,7 @@ the window goes back to where the drag started, on the new Activity.
 
 It reacts to the Activity changing, not to a key, so every way of switching works: KDE's
 shortcuts, Loft's Spaces (⌘1…9, ⌃⌘← →, `setActivity` through the bridge, also tested), a
-D-Bus `SetCurrentActivity`. No KWin patch, nothing for xremap, and nothing changes under
-niri. It needs only the new loft-kwin (it loads the script when the shell starts it), no
+D-Bus `SetCurrentActivity`. No KWin patch, nothing for xremap. It needs only the new loft-kwin (it loads the script when the shell starts it), no
 re-login.
 
 Options looked at and not needed: catching Meta+digit inside the move in the script (it
@@ -1747,39 +1567,39 @@ the window ended on the old Activity.
 Loft's per-app window rules work under KWin, and `loft open` does it for one launch
 (agent terminals and dev sessions, whose app id every other terminal shares).
 
-**One schema, both compositors.** The records stay loft-niri's `window-rules`
-(`<state>/overrides/niri.json`, Settings → Window Rules, `loft windows rule`), plus a
+**One schema.** The records are `window-rules`
+(`<state>/overrides/desktop.json`, Settings → Window Rules, `loft windows rule`), plus a
 Nix seed (`programs.loft.windowRules` → `~/.config/loft/window-rules.json`, merged
 under the runtime records field by field, `window_rules::with_seed`). New fields
-(`crates/loft-niri/src/window_rules.rs` has the table):
+(`crates/loft-config/src/window_rules.rs` has the table):
 
-| field | KWin | niri |
-|---|---|---|
-| `match-app-id`, `match-title`, `exclude-app-id`, `exclude-title` (regexes; with `match-app-id` the key is only the rule's name) | matched against the desktop file name and the Wayland app id / WM_CLASS, and the caption | `match` / `exclude` nodes |
-| `open-on-activity` | the user's KDE Activity **by name** (case, spaces, `-`, `_` ignored: "System-Configuration" = "System Configuration"), resolved when the window opens | ignored |
-| `open-on-desktop` | desktop number (1 = first) or name; `open-on-workspace` counts as a desktop name when this is unset | a name becomes `open-on-workspace`; a number is ignored (indexes shift) |
-| `open-on-output` | a connector, or a **display role** (`main`, `left`, `right-2`, `portrait`, `display-2` …, spaces/roles.rs on KWin's outputs) | the same, roles resolved on niri's live outputs when rendering |
-| `open-fullscreen` / `open-maximized` | `fullScreen` / `setMaximize(true, true)` | as before |
-| `open-size` (`1200x800`, `60%x80%`) | the frame size in the output's work area | `default-column-width` (unless set) + `default-window-height` |
-| `open-position` (`center` (default with a size), `left` / `right` = that half, `X,Y` in the work area) | frame position | ignored |
-| `keep-above` | `keepAbove` | ignored |
-| `follow` | true: switch to its Activity and desktop and focus it; false/unset: it lands there and you stay | `open-focused` |
+| field | KWin |
+|---|---|
+| `match-app-id`, `match-title`, `exclude-app-id`, `exclude-title` (regexes; with `match-app-id` the key is only the rule's name) | matched against the desktop file name and the Wayland app id / WM_CLASS, and the caption |
+| `open-on-activity` | the user's KDE Activity **by name** (case, spaces, `-`, `_` ignored: "System-Configuration" = "System Configuration"), resolved when the window opens |
+| `open-on-desktop` | desktop number (1 = first) or name; `open-on-workspace` counts as a desktop name when this is unset |
+| `open-on-output` | a connector, or a **display role** (`main`, `left`, `right-2`, `portrait`, `display-2` …, spaces/roles.rs on KWin's outputs) |
+| `open-fullscreen` / `open-maximized` | `fullScreen` / `setMaximize(true, true)` |
+| `open-size` (`1200x800`, `60%x80%`) | the frame size in the output's work area |
+| `open-position` (`center` (default with a size), `left` / `right` = that half, `X,Y` in the work area) | frame position |
+| `keep-above` | `keepAbove` |
+| `follow` | true: switch to its Activity and desktop and focus it; false/unset: it lands there and you stay |
 
 An Activity is never a Loft Space id here: Spaces are the user's own Activities
 (§4.2), so rules name them, and an Activity that doesn't exist yet is found once
 it does.
 
-**How (KWin).**
+**How.**
 
 ```
-niri.json + window-rules.json ── loft-niri --json windows kwin-rules --displays [KWin's outputs]
+desktop.json + window-rules.json ── loft-config --json windows kwin-rules --displays [KWin's outputs]
                                    → {rules (JS-ready regexes, roles → connectors), roles, sources}
 loft-kwin (src/placement.rs) ── setWindowRules {rules, activityNames} ──▶ loft-bridge.js
    at start, when outputs or Activities change (activityNames: id → name from the same
    {"Activities"} report the shell's Spaces come from, §4.2, so renames too),
    when a source file's mtime changes (polled every 2 s), on {"cmd":"reloadWindowRules"}
 loft-bridge.js: windowAdded → expected window? (below) → every matching rule, later
-   wins per field (as niri's) → place(): activities, desktops, sendClientToScreen,
+   wins per field → place(): activities, desktops, sendClientToScreen,
    keepAbove, fullScreen / setMaximize / geometry, then follow
    a window whose title or app id changes in its first 8 s is matched again (once)
 ```
@@ -1824,21 +1644,13 @@ new window matching its app id / title, as spin-up always did). bridge.js has on
 `place()`. Commands from stdin and from `loft-kwin send` / `expect` (D-Bus) share one
 handler; `expect` gets its answer (or the refusal) back.
 
-**niri.** Rules: the overlapping fields render into `overrides/niri.kdl` (table).
-`loft open`: niri IPC (`event-stream`, then `move-window-to-monitor`,
-`move-window-to-workspace --focus false`, `fullscreen-window`,
-`maximize-window-to-edges`, `set-window-width/height`, `focus-window` with
-`--follow`) for the first `--count` (1) window of the process tree, waiting up to
-`--ttl`; `--desktop` = workspace index on that display or a name; Activity, position
-and keep-above are reported as ignored. Unit-tested (the action lists), not yet run
-in a niri session.
+`open-floating` and `default-column-width` (niri's) are accepted and dropped, so older files
+and Nix configs keep working (`window_rules::RETIRED_FIELDS`).
 
 **Settings → Window Rules** (each app's editor, "Opens On"): Activity (the user's
-Activities by name, KWin), Desktop (KWin: number with its name; niri: named
-workspaces), Display (roles of the live layout with their connector, then
-connectors), Size, Position and Keep above (KWin), Switch to it when it opens,
-Only / Except titles matching; a "Nix" badge and row for seeded rules. Open floating
-and Column width are hidden under KWin (every window floats).
+Activities by name), Desktop (number with its name), Display (roles of the live layout with their connector, then
+connectors), Size, Position and Keep above, Switch to it when it opens,
+Only / Except titles matching; a "Nix" badge and row for seeded rules.
 
 **Backing out:** nothing is written to KDE; the rules live in the script and go
 when loft-kwin unloads it (§5).
@@ -1881,7 +1693,7 @@ state` and screenshots:
   "Right (WL-1)", Follows) and typing `60%x80%` in Size saved `open-size`.
 
 Not tested: the late-title re-match (no test), the running-instance fallback (a
-unit test only), `loft open` under niri (its action lists are unit-tested), and the
+unit test only), and the
 Nix option beyond evaluating its type with the example and the module parsing.
 
 **Re-tested after the stack rebase** (same session shape, KDE "Switch to activity"
@@ -2043,7 +1855,7 @@ the glass: [DESIGN-GOLDEN-GATE.md](DESIGN-GOLDEN-GATE.md), "Neutral material".
 | GTK 3 (context menus, menu bar menus: `menu`, `menuitem`, `.csd.popup decoration`) | the theme's `gtk.css` (`gtk` unit), imported by `~/.config/gtk-3.0/gtk.css` (`programs.loft.gtk`) | everything above; the shadow is the popup's CSD shadow | blur: GTK can't ask the compositor for it, so the menu is the opaque `raised` surface |
 | GTK 4 / libadwaita (`popover.menu`, `modelbutton`) | the same `gtk.css`, imported by `gtk-4.0/gtk.css` | everything above | blur (as GTK 3) |
 | Chromium / Electron (tested: T3 Code, an Electron 43 app; VS Code, Brave and other Chromium apps work the same way, untested) | nothing app-side: Chromium's own `views` menus take their colors from GTK (`ui/gtk` color mixer: the `menu` node's background, `menu menuitem` text, `menuitem:hover` background and text, `menu separator`, `menuitem accelerator`, disabled text) | background, text, hover pill color and its text, separators, disabled and shortcut colors | radius, padding, row height, font, shadow and the hover pill's shape are Chromium's own (`MenuConfig`); no blur; no CSS reaches it. The menu colors are opaque on purpose: Chromium samples the node's background and can't blend it |
-| Qt / KDE (Kvantum: Dolphin with `programs.loft.qt`, every app with global mode §4.14) | the `qt` unit's `kvantum.kvconfig` / `kvantum.svg` | everything above, and real glass: the menu is translucent and Kvantum asks KWin to blur behind it (`popup_blurring`, `menu_blur_radius=10` rounds the blur region; `menu-shadow-hint-*` keep it off the shadow), a 22 px shadow (`menu_shadow_depth`: with one, Kvantum draws the `menu-shadow-*` parts *instead of* the menu's frame, so they carry the menu's edge and round corners too), separators (`arrow-separator`: Kvantum draws a separator with the MenuItem *indicator* element, `menu_separator_height=11`) | 10 px over the first row and under the last, not 6; the shadow is even on all sides; Kvantum rounds the blur region by 10 px at most, so a trace of blur shows outside the 14 px corners. `spread_menuitems` runs the rows to the panel's edge and the row's own frame holds the pill's inset. Under niri there is no blur for Qt popups; the fill never drops under the legible floor |
+| Qt / KDE (Kvantum: Dolphin with `programs.loft.qt`, every app with global mode §4.14) | the `qt` unit's `kvantum.kvconfig` / `kvantum.svg` | everything above, and real glass: the menu is translucent and Kvantum asks KWin to blur behind it (`popup_blurring`, `menu_blur_radius=10` rounds the blur region; `menu-shadow-hint-*` keep it off the shadow), a 22 px shadow (`menu_shadow_depth`: with one, Kvantum draws the `menu-shadow-*` parts *instead of* the menu's frame, so they carry the menu's edge and round corners too), separators (`arrow-separator`: Kvantum draws a separator with the MenuItem *indicator* element, `menu_separator_height=11`) | 10 px over the first row and under the last, not 6; the shadow is even on all sides; Kvantum rounds the blur region by 10 px at most, so a trace of blur shows outside the 14 px corners. `spread_menuitems` runs the rows to the panel's edge and the row's own frame holds the pill's inset. The fill never drops under the legible floor |
 
 **Kvantum SVG rules** (each was a visible bug; `tests/qt_corners.py` checks them with Qt):
 no SVG strokes in the nine frame parts (QtSvg's bounding box includes the stroke's width
@@ -2193,10 +2005,7 @@ suspend" and "Stay awake with the lid closed" are hidden there (the lid does wha
 PowerDevil's lid setting says). The bar's Wayland idle inhibitor stays; KWin honours it
 too.
 
-**swayidle under Plasma.** The module binds it to `niri.service` (`systemdTarget`), which
-a Plasma session doesn't start, so it never runs there.
-
-**Tested** in a nested KWin with `loft-dev --compositor kwin --power` (§6): PowerDevil
+**Tested** in a nested KWin with `loft-dev --power` (§6): PowerDevil
 6.8.3 on a stub system bus with mock logind and UPower (python-dbusmock; a laptop on
 battery with a lid). KDE files with other values than the defaults were imported exactly.
 Keys changed with kwriteconfig6 came back within 4 s, without a loop. The power button's
@@ -2220,8 +2029,7 @@ battery running down); the units' `ExecStopPost` / `ExecStartPre` in a real Plas
 
 ### 4.21 Settings → Layout & Motion: KWin's animation speed and effects
 
-**Done.** Under niri the page is niri's layout and motion (`NiriSettings`). Under KWin it
-is KDE's Animations page and the part of Desktop Effects people change, so System
+**Done.** The page is KDE's Animations page and the part of Desktop Effects people change, so System
 Settings isn't needed for them. Loft records nothing; it writes KDE's own settings:
 
 ```
@@ -2328,8 +2136,7 @@ failed ("Unable to acquire bus name") and Spotlight stayed a walker without elep
 the next restart (reproduced in a nested session). Now `loft-launcher MODE` waits up to
 5 s for the service's name (`gdbus wait`, `LOFT_LAUNCHER_WAIT`), asks again, and refuses to
 start a second walker while the name is held. Only when no service ever appears does it
-start walker by itself, and it says so on stderr (the journal). niri's binds run the same
-`loft-launcher open`.
+start walker by itself, and it says so on stderr (the journal).
 
 **Measuring it.** `nix/dev/spotlight-timing.sh SESSION` in a KDE `loft-dev` session: a
 probe KWin script stamps each map and unmap with KWin's clock (as names in `NameHasOwner`
@@ -2396,7 +2203,7 @@ switched live, and Loft leaves nothing behind that changes how plain Plasma beha
 
 - `loft-shell.service` (+ `loft-launcher.service`): `WantedBy`, `PartOf` and `After`
   `plasma-workspace.target`, `Requisite=plasma-kwin_wayland.service` (Loft stays out
-  of other desktops, as with niri today), and **`Conflicts=plasma-plasmashell.service`**.
+  of other desktops), and **`Conflicts=plasma-plasmashell.service`**.
 - A drop-in for `plasma-plasmashell.service`: `Conflicts=loft-shell.service`, and an
   `ExecCondition` that skips it when the choice is `loft`.
 - `loft-shell.service` gets the mirrored `ExecCondition` (skip when the choice is
@@ -2411,7 +2218,7 @@ switched live, and Loft leaves nothing behind that changes how plain Plasma beha
 2. Otherwise, `~/.local/state/loft/plasma-shell` (`loft` | `plasma`), written by the
    switch command. A missing file means `plasma`, so stock Plasma is the safe default.
 
-**Switching live:** `loft shell use plasma|loft` writes the choice and runs
+**Switching live:** `loft-plasma use plasma|loft` writes the choice and runs
 `systemctl --user start` on the chosen unit (`Conflicts` stops the other). Also:
 
 - Settings → General → "Switch to Plasma's desktop".
@@ -2451,17 +2258,15 @@ when Loft stops:
 Loft never writes `plasma-org.kde.plasma.desktop-appletsrc`, `plasmashellrc` or
 `kwinrulesrc`, so plasmashell comes back with your panels as you left them.
 
-**Also in the module:** `findNiriSocket` is already a no-op without niri. swayidle
-stays bound to `niri.service`, and Plasma uses PowerDevil and kscreenlocker with Loft's
-settings (§4.20). loft-appmenu already steps
+**Also in the module:** loft-appmenu already steps
 aside when Plasma's appmenu kded module owns `com.canonical.AppMenu.Registrar`.
 Whether menus then still reach Loft's bar needs checking.
 
 ## 6. Testing against KWin with loft-dev
 
-**Implemented** (KWin 6.8.2): `loft-dev --session NAME --compositor kwin [--shell
-loft|plasma]` runs a whole KDE session nested and headless, the way loft-dev runs niri.
-Usage is in [TESTING.md](TESTING.md#kde-sessions---compositor-kwin). Both stock
+**Implemented** (KWin 6.8.2): `loft-dev --session NAME [--shell
+loft|plasma]` runs a whole KDE session nested and headless.
+Usage is in [TESTING.md](TESTING.md#sessions). Both stock
 **plasmashell** (panel, tray, dock, wallpaper) and **Loft's shell** (bar, island, dock,
 Control Center) run in it, screenshotted with `loft-shot` and driven with `loft-input`.
 
@@ -2478,10 +2283,9 @@ dbus-run-session -- env WAYLAND_DISPLAY=$host kwin_wayland --width W --height H 
 
 What it took:
 
-- **The host needs a GPU renderer.** With loft-dev's default pixman host, KWin's wayland
+- **The host needs a GPU renderer.** On a pixman host, KWin's wayland
   backend quits ("The used windowing system requires compositing"). `KWIN_COMPOSE=Q`
-  doesn't help. So `--compositor kwin` is always on the GPU (strict, like `--gpu`: no
-  `--software`, no fallback). Still headless.
+  doesn't help. So a session is always on the GPU, with no fallback. Still headless.
   - Without the sway host: `kwin_wayland --virtual --width W --height H` (no host, same
     `--socket`, `--exit-with-session`) renders the whole Loft shell on the GPU too
     (`KWin::VirtualBackend`, OpenGL ES on the render node). Tried by hand: idle CPU 0.19 cores
@@ -2489,7 +2293,7 @@ What it took:
     gigabyte, but `loft-shot` and `loft-input` drive a KWin session through its host (grim
     needs wlr-screencopy, which KWin lacks; Spectacle's `-b -f -n -o FILE` does capture it),
     so loft-dev doesn't use it.
-- **`$HOME` must be scratch, unlike niri sessions.** plasmashell, KWin, kded and Akonadi
+- **`$HOME` must be scratch.** plasmashell, KWin, kded and Akonadi
   write their config on startup. With `HOME` + XDG dirs pointed at `<session dir>/home`
   nothing outside it changes (checked: no KDE files in the real `~/.config` or
   `~/.local/share` after a run). Defaults still come from `/etc/xdg`.
@@ -2537,13 +2341,11 @@ What it took:
 ## 7. Steps
 
 1. ✅ This plan.
-2. ✅ `Compositor.qml` in front of `Niri.qml`, every consumer moved, behavior under niri
-   unchanged.
-3. `loft-dev --compositor kwin [--shell loft|plasma]` (§6), so every later step can be
-   tested headless like niri sessions.
+2. ✅ `Compositor.qml`, the one thing the shell talks to.
+3. ✅ `loft-dev` KDE sessions (§6), so every later step can be tested headless.
 4. ✅ `crates/loft-kwin` + its KWin script (`crates/loft-kwin/src/bridge.js`) +
    `services/KWin.qml`: windows, desktops, focus, minimized, keyboard layouts.
-5. ✅ Actions + `capabilities` gating in menus. Hide → minimize.
+5. ✅ Actions in menus. Hide → minimize.
 6. ✅ Shell switching (§5): the SDDM "Loft" entry, `loft-plasma use plasma|loft`, the
    crash fallback, `loft-kwin-decoration apply/revert`.
 7. ✅ Decoration plugin (§4.4): `dev.loft.decoration`, `loft-kwin-decoration apply|revert`.
@@ -2556,13 +2358,10 @@ What it took:
 
 ## 8. Notes for the fleet flake (~/.flake, out of scope here)
 
-- `settings.desktop.session = "kde"` needs Plasma 6 enabled *and* niri kept, so SDDM
-  offers niri, "Plasma" and "Plasma (Loft)" (§5).
 - A Loft-on-Plasma variant of `fleet.desktop._.loft` turns on the module's Plasma
   option (units, plasmashell drop-in, the SDDM session entry, the switch shortcut).
   It must **not** mask plasmashell (§5 relies on it being startable), and must not
-  enable `programs.niri`-only bits (swayidle on `niri.service`, `niri-loft-live`) for
-  that session.
+  enable anything of niri's.
 - The lock-screen shell package (§4.3) and the decoration plugin (§4.4) probably have
   to be in the system profile (`environment.systemPackages`) for the greeter and KWin
   to find them. Check before relying on home-manager's profile.
