@@ -148,6 +148,10 @@ workspace.windowRemoved.connect(w => {
     delete placed[id];
     delete stayFor[id];
     delete pendingGeometry[id];
+    delete faded[id];
+    delete hidden[id];
+    if (lastActive === w)
+        lastActive = null;
     recentHere = recentHere.filter(x => x !== w);
     push();
 });
@@ -464,6 +468,8 @@ function setWindowRules(c) {
     })).filter(r => r.re);
     if (c.activityNames)
         activityNames = c.activityNames;
+    if (c.looks)
+        setLooks(c.looks);
 }
 
 function ruleMatches(r, w) {
@@ -489,6 +495,107 @@ function applyRules(w) {
     place(w, p, "rule " + hits.map(r => r.name).join("+"));
     return true;
 }
+
+// ── How windows look: opacity (window-glass and each app's `glass`) and
+// hidden from capture (docs/KWIN.md §4.23) ──
+// c: { global: { focused, unfocused } | null, apps: [{ appIds, titles,
+// title, excludeAppId, excludeTitle, focused?, unfocused?, noCapture? }] },
+// later apps winning. Only windows with an answer are touched, and the ones we faded
+// get full opacity back when they lose it: an opacity set in KWin (its own
+// rules, Alt+wheel) stays as long as Loft has nothing to say about the window.
+let looks = { global: null, apps: [] };
+let looksSet = false;
+const faded = {}; // uuid → the opacity we gave it
+const hidden = {}; // uuid → true: we hid it from capture
+
+function setLooks(c) {
+    looks = {
+        global: c.global || null,
+        apps: (c.apps || []).map(a => ({
+            ids: (a.appIds || []).map(x => compile(x, "")).filter(x => x),
+            titles: (a.titles || []).map(x => compile(x, "")).filter(x => x),
+            title: compile(a.title, ""),
+            exApp: compile(a.excludeAppId, ""),
+            exTitle: compile(a.excludeTitle, ""),
+            focused: a.focused,
+            unfocused: a.unfocused,
+            noCapture: a.noCapture === true
+        }))
+    };
+    if (!looksSet) {
+        // A loft-kwin that died left its windows faded: they are ours.
+        looksSet = true;
+        const values = looks.apps.concat(looks.global ? [looks.global] : [])
+            .reduce((out, g) => out.concat([g.focused, g.unfocused]), []).filter(v => typeof v === "number" && v < 1);
+        for (const w of workspace.windowList())
+            if (tracked(w) && values.some(v => Math.abs(v - w.opacity) < 0.005))
+                faded["" + w.internalId] = w.opacity;
+    }
+    workspace.windowList().forEach(applyLook);
+}
+
+// { opacity: { focused, unfocused } | null, noCapture } for a window.
+function lookFor(w) {
+    // KWin calls the shell's own surfaces (desktop, bar, dock) normal windows too.
+    const out = { opacity: tracked(w) ? looks.global : null, noCapture: false };
+    const title = w.caption || "";
+    for (const a of looks.apps) {
+        if (!a.ids.some(re => idMatches(re, w)) && !a.titles.some(re => re.test(title)))
+            continue;
+        if ((a.title && !a.title.test(title)) || (a.exApp && idMatches(a.exApp, w)) || (a.exTitle && a.exTitle.test(title)))
+            continue;
+        if (typeof a.focused === "number")
+            out.opacity = a;
+        if (a.noCapture)
+            out.noCapture = true;
+    }
+    return out;
+}
+
+function applyLook(w) {
+    if (!w || w.deleted || !(w.normalWindow || w.dialog))
+        return;
+    const id = "" + w.internalId;
+    const look = lookFor(w);
+    if (look.noCapture !== (id in hidden)) {
+        if (look.noCapture)
+            hidden[id] = true;
+        else
+            delete hidden[id];
+        w.excludeFromCapture = look.noCapture;
+    }
+    const o = look.opacity;
+    // Full screen is for watching, playing or presenting: never faded.
+    const want = !o || w.fullScreen ? 1 : w === workspace.activeWindow ? o.focused : o.unfocused;
+    if (want >= 1 && !(id in faded))
+        return;
+    if (want < 1)
+        faded[id] = want;
+    else
+        delete faded[id];
+    if (Math.abs(w.opacity - want) > 0.001)
+        w.opacity = want;
+}
+
+let lastActive = workspace.activeWindow;
+workspace.windowActivated.connect(w => {
+    const was = lastActive;
+    lastActive = w;
+    applyLook(was);
+    applyLook(w);
+});
+
+function watchLook(w) {
+    for (const s of ["fullScreenChanged", "captionChanged", "desktopFileNameChanged", "windowClassChanged"]) {
+        try {
+            if (w[s])
+                w[s].connect(() => applyLook(w));
+        } catch (e) {}
+    }
+    applyLook(w);
+}
+workspace.windowList().forEach(watchLook);
+workspace.windowAdded.connect(watchLook);
 
 // ── Expected windows (openSpace's and `loft open`'s) ──
 function expectMatches(r, w) {
@@ -771,6 +878,10 @@ function apply(c) {
         return;
     case "setWindowRules":
         setWindowRules(c);
+        return;
+    case "restoreLooks":
+        // Loft is leaving (loft-kwin, before it unloads this script).
+        setLooks({});
         return;
     case "expectWindow":
         expectWindow(c);

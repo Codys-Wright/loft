@@ -9,14 +9,14 @@ import qs.services
 // window rules, through LoftConfig's helper (its src/window_rules.rs).
 //
 //   glass     { effective, theme, user }: on/off, focused / unfocused
-//             opacity, blur. The theme's come from theme.json `windows`
-//             (the material facet); the user's override them.
+//             opacity. Off until the user turns it on; the opacities come
+//             from theme.json `windows` (the material facet), the user's
+//             override them.
 //   defaults  the built-in "keep opaque" list (video, games, REAPER, OBS,
 //             Resolve, Blender, GIMP, Krita, image viewers …), each on/off
 //   rules     the user's per-app records: { glass: opaque|custom|native,
-//             opacity, opacity-unfocused, blur, open-maximized,
-//             open-fullscreen, square-corners,
-//             block-out-from, open-on-workspace, open-on-output,
+//             opacity, opacity-unfocused, open-maximized,
+//             open-fullscreen, block-out-from (any value: hidden), open-on-workspace, open-on-output,
 //             where it opens: open-on-activity, open-on-desktop, open-size,
 //             open-position, keep-above, follow, match-title, exclude-title,
 //             match-app-id, exclude-app-id (docs/KWIN.md §4.17) }
@@ -27,7 +27,8 @@ import qs.services
 //
 // Writes go through LoftConfig.apply; loft-kwin turns the rules into KWin's
 // (`windows kwin-rules`, docs/KWIN.md §4.17). Records may hold fields from
-// before KWin (open-floating, default-column-width): they are ignored.
+// before KWin (open-floating, default-column-width, blur, square-corners):
+// they are ignored.
 Singleton {
     id: root
 
@@ -136,23 +137,6 @@ Singleton {
         return glassMode(appId) === "opaque";
     }
 
-    // Blur behind the app's window: an explicit per-app choice, else off on
-    // the built-in list, else the global value.
-    function blurOn(appId) {
-        const r = rule(appId);
-        return r.blur !== undefined ? r.blur === true : blurDefault(appId);
-    }
-
-    // …without the app's own blur choice.
-    function blurDefault(appId) {
-        const m = glassMode(appId);
-        if (m === "native" || m === "custom")
-            return true;
-        if (m === "opaque")
-            return !(builtinFor(appId)?.on);
-        return enabled && glass.blur === true;
-    }
-
     // Config rules (any origin) whose matches name this app.
     function configRulesFor(appId) {
         return configRules.filter(r => (r.app_ids ?? []).some(x => matches(x, appId)));
@@ -190,16 +174,10 @@ Singleton {
             out.push(`${Math.round((r.opacity ?? glass.focused) * 100)}%`);
         else if (m === "native")
             out.push("App's own transparency");
-        if (r.blur === false)
-            out.push("No blur");
-        else if (r.blur === true)
-            out.push("Blur");
         if (r["open-maximized"] === true)
             out.push("Maximized");
         if (r["open-fullscreen"] === true)
             out.push("Full screen");
-        if (r["square-corners"])
-            out.push("Square corners");
         if (r["block-out-from"])
             out.push("Hidden from capture");
         if (r["open-on-workspace"])
@@ -252,7 +230,7 @@ Singleton {
         apply(b);
     }
 
-    // { enabled, focused, unfocused, blur } — null = the theme's.
+    // { enabled, focused, unfocused } — null = off / the theme's.
     function setGlass(fields) {
         apply({ window_glass: fields });
     }
@@ -285,11 +263,6 @@ Singleton {
         }
     }
 
-    // Back to "no choice" when the default already gives this answer.
-    function setBlur(appId, on) {
-        setField(appId, "blur", blurDefault(appId) === on ? null : on);
-    }
-
     function reset() {
         apply({ reset_window_rules: true });
     }
@@ -305,10 +278,8 @@ Singleton {
     function menuItems(appId) {
         const id = windowId(appId);
         const opaque = isOpaque(id);
-        const blur = blurOn(id);
         return [
             { key: "wr-opaque", label: "Keep Opaque", enabled: true, toggle: "check", checked: opaque, run: () => root.setOpaque(id, !opaque) },
-            { key: "wr-blur", label: "Blur Behind Window", enabled: true, toggle: "check", checked: blur, run: () => root.setBlur(id, !blur) },
             { key: "s-wr", separator: true, label: "", enabled: true },
             { key: "wr-glass", label: "Translucent Windows", enabled: true, toggle: "check", checked: root.enabled, run: () => root.setGlass({ enabled: !root.enabled }) },
             { key: "wr-open", label: "Window Rules…", enabled: true, run: () => root.openSettings(id) },

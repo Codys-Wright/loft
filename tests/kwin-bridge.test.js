@@ -55,6 +55,8 @@ function load() {
     return { api, workspace, calls, printed, win, open };
 }
 
+let full_;
+
 const tests = {
     "starts by pushing a snapshot, then polls for commands"() {
         const { calls } = load();
@@ -100,6 +102,58 @@ const tests = {
         assert.strictEqual(api.dim({ px: 300 }, 1000), 300);
         assert.strictEqual(api.dim({ share: 0.5 }, 1000), 500);
         assert.strictEqual(api.dim(null, 1000), null);
+    },
+    "opacity: the global look, focus, exceptions, full screen, and back"() {
+        const { api, workspace, win, open } = load();
+        const a = open(win("a", { opacity: 1 })), b = open(win("b", { opacity: 1 }));
+        const film = open(win("mpv", { opacity: 1 })), mine = open(win("mine", { opacity: 0.6 }));
+        const bar = open(win("quickshell", { opacity: 1, skipTaskbar: true }));
+        const focus = w => {
+            workspace.activeWindow = w;
+            workspace.windowActivated.emit(w);
+        };
+        focus(a);
+        // Nothing set: KWin's own opacity stays.
+        api.setWindowRules({ rules: [], looks: { global: null, apps: [] } });
+        assert.deepStrictEqual([a, b, film, mine].map(w => w.opacity), [1, 1, 1, 0.6]);
+
+        api.setWindowRules({ rules: [], looks: {
+            global: { focused: 0.9, unfocused: 0.8 },
+            apps: [{ appIds: ["^mpv$"], titles: ["^PiP$"], focused: 1, unfocused: 1 }]
+        } });
+        assert.deepStrictEqual([a, b, film, mine].map(w => w.opacity), [0.9, 0.8, 1, 0.8]);
+        assert.strictEqual(bar.opacity, 1);
+        focus(b);
+        assert.deepStrictEqual([a.opacity, b.opacity], [0.8, 0.9]);
+        assert.strictEqual(open(win("c", { opacity: 1 })).opacity, 0.8);
+        assert.strictEqual(open(win("d", { opacity: 1, caption: "PiP" })).opacity, 1);
+
+        const full = open(win("e", { opacity: 1, fullScreen: false, fullScreenChanged: { connect: f => (full_ = f) } }));
+        assert.strictEqual(full.opacity, 0.8);
+        full.fullScreen = true;
+        full_();
+        assert.strictEqual(full.opacity, 1);
+
+        api.apply({ cmd: "restoreLooks" });
+        assert.deepStrictEqual([a, b, film, mine].map(w => w.opacity), [1, 1, 1, 1]);
+    },
+    "opacity: an app's own, with the look off; what a dead loft-kwin left"() {
+        const { api, win, open } = load();
+        const code = open(win("old", { resourceClass: "code", opacity: 0.7 })), user = open(win("x", { opacity: 0.55 }));
+        const apps = [{ appIds: ["^code$"], excludeTitle: "^Main", focused: 0.9, unfocused: 0.7 }];
+        api.setWindowRules({ rules: [], looks: { global: null, apps } });
+        assert.strictEqual(open(win("code", { opacity: 1 })).opacity, 0.7);
+        assert.strictEqual(open(win("main", { resourceClass: "code", opacity: 1, caption: "Main" })).opacity, 1);
+        api.setWindowRules({ rules: [], looks: { global: null, apps: [] } });
+        assert.deepStrictEqual([code.opacity, user.opacity], [1, 0.55]);
+    },
+    "hidden from capture, and shown again"() {
+        const { api, win, open } = load();
+        const w = open(win("secret", { opacity: 1 })), other = open(win("x", { opacity: 1 }));
+        api.setWindowRules({ rules: [], looks: { global: null, apps: [{ appIds: ["^secret$"], focused: null, noCapture: true }] } });
+        assert.deepStrictEqual([w.excludeFromCapture, w.opacity, other.excludeFromCapture], [true, 1, undefined]);
+        api.apply({ cmd: "restoreLooks" });
+        assert.strictEqual(w.excludeFromCapture, false);
     },
     "a bad rule pattern is reported and dropped"() {
         const { api, printed } = load();

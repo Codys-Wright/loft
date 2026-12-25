@@ -38,7 +38,7 @@ SettingsCard {
 
     SettingsRow {
         label: "Transparency"
-        hint: Transparency.reduced ? "Off with Reduce transparency" : `Solid … Clear · windows, terminals, Files and the shell's glass together${Transparency.levelSet ? "" : " · following the theme"}`
+        hint: Transparency.reduced ? "Off with Reduce transparency" : `Solid … Clear · terminals, Files, the shell's glass${WindowRules.enabled ? " and app windows" : ""} together${Transparency.levelSet ? "" : " · following the theme"}`
         enabled: !Transparency.reduced
         SettingsSlider {
             implicitWidth: 280
@@ -55,7 +55,7 @@ SettingsCard {
     // Left Frosted, right Clear: the slider shows 1 − strength.
     SettingsRow {
         label: "Blur"
-        hint: Transparency.reduced ? "Off with Reduce transparency" : `Frosted … Clear (no blur; windows stay see-through)${Transparency.blurSet ? "" : " · following the theme"}`
+        hint: Transparency.reduced ? "Off with Reduce transparency" : `Frosted … Clear (no blur; the glass stays see-through)${Transparency.blurSet ? "" : " · following the theme"}`
         enabled: !Transparency.reduced
         SettingsSlider {
             implicitWidth: 280
@@ -150,7 +150,7 @@ SettingsCard {
             enabled: WindowRules.enabled && !Transparency.reduced
             overridden: WindowRules.userGlass.focused !== undefined
             value: WindowRules.glass.focused ?? 0.9
-            followText: `Following Transparency · fades the whole window, text too`
+            followText: WindowRules.enabled ? "Following Transparency · fades the whole window, text too" : "Translucent windows are off (Window Rules)"
             onPicked: v => WindowRules.setGlass({ focused: v })
             onFollow: WindowRules.setGlass({ focused: null })
         }

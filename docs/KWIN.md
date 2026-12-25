@@ -2337,6 +2337,29 @@ build. Numbers from a nested session (KWin 6.8.2, GPU, 1600×1000), before → a
 
 Not tested on real hardware or the live desktop.
 
+### 4.23 See-through windows and windows hidden from capture
+
+Settings → Window Rules → **Translucent Windows** and each app's **Transparency**
+(`window-glass`, `glass` / `opacity` / `opacity-unfocused`), and **Hide from screen capture**
+(`block-out-from`). `loft-config windows kwin-rules` answers them as `looks`
+(`window_rules::kwin_looks`), next to the placement rules (§4.17) and over the same path;
+loft-bridge.js sets each window's `opacity` when it opens, gets or loses focus, goes full screen
+or changes its title, and `excludeFromCapture`. A change of the theme's opacities or of the
+Transparency dial arrives the same way (`theme.json` is one of the polled sources).
+
+- **Off until the user turns it on**, whatever the theme says (`windows.translucent`): themes
+  were drawn for a compositor that blurs behind every window. KWin blurs only behind windows that
+  ask, so a faded window shows what's behind it sharp. The theme still gives the opacities.
+- `opaque` and `native` = never faded; `custom` = its own values, also with the global look off.
+  The built-in list (video, games, REAPER …), Loft's own windows and full screen windows stay
+  opaque. **Reduce Transparency** turns all of it off.
+- **Removed from Settings** (saved values stay in desktop.json): blur behind windows, global and
+  per app (KWin has no way to force it), and square corners (the decoration's, for every window).
+- KWin has one switch for screenshots and screencasts, so both `block-out-from` values mean both.
+- **Backing out:** loft-kwin has the script restore the windows it changed before unloading it. If
+  it died instead, the next one takes back windows at an opacity Loft uses. An opacity set in KWin
+  is left alone unless Loft has one for that window.
+
 ### 4.24 Dock and tray menus from the keyboard
 
 The dock's and the tray's right-click menus don't take the keyboard: a layer surface with

@@ -602,16 +602,17 @@ def loft_tools(loft: LoftCli) -> list[Tool]:
 
     level = {"type": ["number", "string"], "minimum": 0, "maximum": 1, "pattern": r"^(theme|(0(\.\d+)?|1(\.0+)?)|\d{1,3}%)$"}
     return [
-        Tool("loft_windows_list", "Loft's window settings: glass (translucency) on/off, apps kept opaque, and every per-app window rule. KWin applies the placement fields; glass and opacity are only saved.", _obj({}), windows_list, read_only=True),
+        Tool("loft_windows_list", "Loft's window settings: glass (translucency) on/off, apps kept opaque, and every per-app window rule. blur and square-corners are only saved: KWin has nothing to apply them with.", _obj({}), windows_list, read_only=True),
         Tool(
             "loft_windows_rule",
-            "Show or edit Loft's per-app window rule for one exact app id (applies when windows open). "
+            "Show or edit Loft's per-app window rule for one exact app id (placement applies when windows open, the look at once). "
             "fields: open-on-activity (KDE Activity name), open-on-desktop (number or name), open-on-output (also a role: main/left/right/…), "
             "open-on-workspace (a desktop by name, older rules), open-maximized/open-fullscreen (bool), "
             "open-size (WxH or W%xH%), open-position (center|left|right|X,Y), keep-above, follow (bool), "
             "match-app-id / match-title / exclude-app-id / exclude-title (regex). "
-            "Saved but not applied on KWin yet: glass (opaque|custom|native), opacity, opacity-unfocused, blur (bool), "
-            "square-corners, block-out-from (screencast|screen-capture). null/\"\" drops a field. No fields = show.",
+            "glass (opaque|custom|native), with custom: opacity and opacity-unfocused (0-1); "
+            "block-out-from (screencast|screen-capture: hidden from both). "
+            "Saved but without effect on KWin: blur, square-corners. null/\"\" drops a field. No fields = show.",
             _obj(
                 {
                     "app_id": {"type": "string", "pattern": APP_ID},

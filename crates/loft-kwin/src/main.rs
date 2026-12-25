@@ -757,7 +757,7 @@ impl Places {
                 self.mtimes = placement::mtimes(&self.sources);
                 self.last_error.clear();
                 let names = placement::names_by_id(&self.activities);
-                queue.push(json!({ "cmd": "setWindowRules", "rules": v["rules"], "activityNames": names }));
+                queue.push(json!({ "cmd": "setWindowRules", "rules": v["rules"], "looks": v["looks"], "activityNames": names }));
             }
             Err(e) => {
                 if e != self.last_error {
@@ -1154,6 +1154,16 @@ async fn daemon() -> Result<()> {
     // its own after this. Without the name they are someone else's.
     if names.ours().await {
         menukeys::release(&conn).await;
+        // Faded windows go back to KWin's opacity (once the script took the
+        // command; it can't clean up when it's unloaded).
+        queue.push(json!({ "cmd": "restoreLooks" }));
+        for _ in 0..10 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            if queue.items.lock().unwrap().is_empty() {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                break;
+            }
+        }
         unload_script(&conn).await;
         effects_restore(&conn).await;
         instant_off(&conn).await;
