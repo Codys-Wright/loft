@@ -20,6 +20,8 @@
 //!   preview and the switcher (src/shot.rs, docs/KWIN.md §4.8).
 //! - `loft-kwin record …`: a screen recording through KWin's zkde_screencast
 //!   and PipeWire (src/record.rs).
+//! - `loft-kwin type TEXT`, `loft-kwin key COMBO`: keys into the focused window
+//!   (src/typing.rs).
 //! - `loft-kwin displays [set JSON]`: outputs through KScreen (src/displays.rs).
 //! - `loft-kwin motion [set JSON]`: animation speed and KWin's effects
 //!   (src/motion.rs).
@@ -78,6 +80,7 @@ mod record;
 mod shot;
 mod spinup;
 mod state;
+mod typing;
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -970,6 +973,7 @@ fn print_help() {
          loft-kwin shot screen|window|area|workspace …   a screenshot (ScreenShot2)\n\
          loft-kwin thumbs DIR MAX_PX UUID…               window stills for the dock and switcher\n\
          loft-kwin record screen|area|window …           a screen recording (zkde_screencast)\n\
+         loft-kwin type TEXT | key ctrl+v                keys into the focused window\n\
          loft-kwin displays [set JSON]                   outputs through KScreen\n\
          loft-kwin input [set JSON]                      keyboard layouts (kxkbrc), mouse and trackpad (KWin's InputDevice)\n\
          loft-kwin motion [set JSON]                     animation speed (kdeglobals) and KWin's effects\n\
@@ -985,6 +989,7 @@ async fn main() -> Result<()> {
     let Some((verb, rest)) = args.split_first() else { return daemon().await };
     match verb.as_str() {
         "shot" => shot::run(&shot::parse(rest)?).await,
+        "type" | "key" => typing::run(verb, rest),
         "send" | "state" | "expect" => client(&args).await,
         "thumbs" => shot::thumbs(&shot::parse_thumbs(rest)?).await,
         "record" => record::run(&record::parse(rest)?).await,

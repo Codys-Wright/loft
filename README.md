@@ -357,7 +357,7 @@ loft dock open ID FILE… | show PATH|ID | apps [ID…]
 
 The shell records the clipboard itself (`wl-paste --watch cliphist store`, into cliphist's
 usual db — turn it off in Settings → Clipboard & Files if you already run a recorder).
-Pasting and snippets send keys with `wtype`, so they go to whatever window has keyboard
+Pasting and snippets send keys through KWin (`loft-kwin key`, `loft-kwin type`), so they go to whatever window has keyboard
 focus (Ctrl+V; Ctrl+Shift+V for terminals, matched by app id). Pins, snippets, the shelf
 and notes live under `<state>/` (`clipboard/`, `snippets.json`, `shelf.json`,
 `scratchpad.json`). The Shelf slides out when you drag something to the middle of the

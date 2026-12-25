@@ -18,7 +18,7 @@ import "urlclean.js" as UrlClean
 // <state>/clipboard/pins.json + pins/, so they survive `cliphist wipe`.
 //
 // Pasting = put the entry on the clipboard, then send Ctrl+V (Ctrl+Shift+V in
-// terminals) with wtype. wtype types into whatever has keyboard focus — the
+// terminals) with `loft-kwin key`. It goes to whatever has keyboard focus: the
 // app that was focused before the panel opened.
 //
 // IPC: clipboard toggle | open | close | pastePlain | clear | cleanUrl | wipe | settings
@@ -322,7 +322,7 @@ exec wl-paste --watch sh -c "$1" sh "$2" "$3" </dev/null`
             try {
                 terminal = new RegExp(ClipboardConfig.paste.terminals).test(app);
             } catch (e) {}
-            Quickshell.execDetached(terminal ? ["wtype", "-M", "ctrl", "-M", "shift", "-k", "v", "-m", "shift", "-m", "ctrl"] : ["wtype", "-M", "ctrl", "-k", "v", "-m", "ctrl"]);
+            Quickshell.execDetached([KWin.bin, "key", terminal ? "ctrl+shift+v" : "ctrl+v"]);
         }
     }
 
