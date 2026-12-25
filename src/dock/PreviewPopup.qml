@@ -20,7 +20,7 @@ PanelWindow {
     required property var dock
     screen: dock.modelData
 
-    readonly property bool shown: Previews.current !== null && Previews.current.screen === dock.modelData.name
+    readonly property bool shown: Previews.current !== null && Previews.current.screen === dock.screenName
     // What's on show; kept while the popover fades out.
     property var spec: null
     onShownChanged: if (shown)
@@ -215,7 +215,7 @@ PanelWindow {
     // A point of `item` in screen coordinates (this window covers the screen).
     function menuAt(item, x, y, id) {
         const p = item.mapToItem(root.contentItem, x, y);
-        const name = dock.modelData.name;
+        const name = dock.screenName;
         const e = root.edge;
         Previews.close();
         DockMenu.openWindow(name, p.x, p.y, e, id);

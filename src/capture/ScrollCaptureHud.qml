@@ -28,6 +28,7 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
     readonly property var job: Capture.scrolling
@@ -38,7 +39,7 @@ PanelWindow {
     readonly property bool guarding: visible && Capture.scrollAuto === "running"
     readonly property int holeSize: 24
 
-    visible: job !== null && job.screen === modelData.name
+    visible: job !== null && job.screen === screenName
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "loft:capture-scroll"
     WlrLayershell.keyboardFocus: !visible ? WlrKeyboardFocus.None : autoOn ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand

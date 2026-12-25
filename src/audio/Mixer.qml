@@ -15,9 +15,10 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
-    readonly property bool shown: Sound.mixerOpen && Sound.mixerScreen === modelData.name
+    readonly property bool shown: Sound.mixerOpen && Sound.mixerScreen === screenName
 
     visible: shown || slide.running
     WlrLayershell.layer: WlrLayer.Overlay

@@ -58,6 +58,11 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
+    // The same, still there to clean up with once it is.
+    property string lastScreenName: ""
+    onScreenNameChanged: if (screenName !== "")
+        lastScreenName = screenName
     screen: modelData
 
     // Away in full screen (once it has slid off): unmapped, so the
@@ -119,7 +124,7 @@ PanelWindow {
     // Survive hot reloads (one per screen).
     PersistentProperties {
         id: persist
-        reloadableId: `island-${root.modelData.name}`
+        reloadableId: `island-${root.screenName}`
         property string page: "media"
         property bool pinned: false
     }
@@ -139,17 +144,17 @@ PanelWindow {
     // What just changed (Hud.qml), on the focused output's island: over
     // everything collapsed, but not over an expanded island, a call, or a
     // banner the pointer is on.
-    readonly property bool hudShowing: Hud.inIsland && Hud.onScreen(modelData.name) && !expanded && !calling && !(banner !== null && hover.hovered) && !awayInFullscreen
+    readonly property bool hudShowing: Hud.inIsland && Hud.onScreen(screenName) && !expanded && !calling && !(banner !== null && hover.hovered) && !awayInFullscreen
     readonly property bool bannering: banner !== null && !expanded && !hudShowing && !ringing
 
     // Full screen: away (no input) unless something asks to be seen. The
     // bar's reveal brings it back (FullscreenChrome.islandConcealedOn).
-    readonly property bool awayInFullscreen: FullscreenChrome.islandConcealedOn(modelData.name)
+    readonly property bool awayInFullscreen: FullscreenChrome.islandConcealedOn(screenName)
     readonly property bool concealed: awayInFullscreen && !ringing && !pinned && !typing && !(banner !== null)
     // Hovered or open: keeps a revealed bar down while the pointer is here.
     readonly property bool busy: !concealed && (hover.hovered || expanded)
-    onBusyChanged: FullscreenChrome.setIslandBusy(modelData.name, busy)
-    Component.onDestruction: FullscreenChrome.setIslandBusy(modelData.name, false)
+    onBusyChanged: FullscreenChrome.setIslandBusy(screenName, busy)
+    Component.onDestruction: FullscreenChrome.setIslandBusy(lastScreenName, false)
 
     // Unread = notifications arrived since the notifications page was last seen.
     property int seenCount: 0
@@ -872,7 +877,7 @@ PanelWindow {
             // every banner after the first stayed up until the pointer passed.
             Timer {
                 id: bannerTimer
-                running: root.bannering && !hover.hovered
+                running: root.bannering && !Notifications.held
                 repeat: true
                 interval: Notifications.duration(root.banner)
                 onTriggered: Notifications.next(root.banner)
@@ -1198,7 +1203,7 @@ PanelWindow {
 
     // IPC (IslandIpc, one handler for all screens): the island on the
     // focused output answers (the first screen's when niri isn't known).
-    readonly property bool ipcHere: (Compositor.focusedWorkspace?.output ?? Quickshell.screens[0]?.name ?? modelData.name) === modelData.name
+    readonly property bool ipcHere: (Compositor.focusedWorkspace?.output ?? Quickshell.screens[0]?.name ?? screenName) === screenName
     Connections {
         target: IslandIpc
         function onCommand(cmd) {
@@ -1235,8 +1240,13 @@ PanelWindow {
     QtObject {
         id: hover
         readonly property bool hovered: hoverLoader.item?.hovered ?? false
-        onHoveredChanged: if (!hovered)
-            root.dismissed = false
+        onHoveredChanged: {
+            Notifications.hover(root.lastScreenName, hovered);
+            if (!hovered)
+                root.dismissed = false;
+        }
+        // The display went away with the pointer on it.
+        Component.onDestruction: Notifications.hover(root.lastScreenName, false)
     }
     Loader {
         id: hoverLoader

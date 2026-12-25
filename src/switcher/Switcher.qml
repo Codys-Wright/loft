@@ -24,6 +24,7 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
     // switching.js decides when it opens, commits and closes.
@@ -38,11 +39,11 @@ PanelWindow {
     // The windows mode (App Exposé): stays open until a pick or Escape.
     readonly property bool windowsMode: st.windows
 
-    readonly property bool onThisScreen: (Compositor.focusedWorkspace?.output ?? modelData.name) === modelData.name
+    readonly property bool onThisScreen: (Compositor.focusedWorkspace?.output ?? screenName) === screenName
 
     // Window thumbnails, sized so every app fits on the display.
     readonly property bool thumbs: KWinThumbs.enabled
-    readonly property int cellW: thumbs ? Math.max(120, Math.min(220, Math.floor((modelData.width - 100) / Math.max(1, apps.length)) - 14)) : 96
+    readonly property int cellW: thumbs ? Math.max(120, Math.min(220, Math.floor(((modelData?.width ?? 0) - 100) / Math.max(1, apps.length)) - 14)) : 96
     readonly property int cellH: thumbs ? Math.round(cellW * 0.72) : 96
 
     visible: open

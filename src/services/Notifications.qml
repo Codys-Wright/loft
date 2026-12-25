@@ -48,6 +48,17 @@ Singleton {
         arrived = at;
     }
 
+    // The display whose island has the pointer on it: every island shows the
+    // banner, so that one holds it for all of them.
+    property string hoveredOn: ""
+    readonly property bool held: hoveredOn !== ""
+    function hover(screenName, on) {
+        if (on)
+            hoveredOn = screenName;
+        else if (hoveredOn === screenName)
+            hoveredOn = "";
+    }
+
     // Every waiting banner, the one on screen too (swipe up, IPC).
     function clearQueue() {
         queue = [];

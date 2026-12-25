@@ -226,6 +226,18 @@ wait_until() {
     sleep 0.2
   done
 }
+# plug NAME WxH             a second display, right of the first; unplug NAME takes
+#                           it away. Needs a virtual display from KWin:
+#                           # session: --kwin-env KWIN_WAYLAND_NO_PERMISSION_CHECKS=1
+plug() {
+  in_session python3 "$here/virtual_display.py" "$1" "${2%x*}" "${2#*x}" > "$art/display-$1" 2>&1 &
+  wait_until 10 grep -q '^created' "$art/display-$1" || { cat "$art/display-$1"; return 1; }
+  wait_until 20 window_open "^quickshell"$'\t\t'"1600,0,${2%x*},30"$'\t' # its menu bar
+}
+unplug() {
+  kill "$(head -1 "$art/display-$1")"
+  wait_until 20 window_closed $'\t1600,0,'
+}
 # children_cpu              CPU seconds of the shell's ended child processes so far
 children_cpu() { awk -v hz="$(getconf CLK_TCK)" '{ sub(/.*\) /, ""); print ($14 + $15) / hz }' "/proc/$shell_pid/stat"; }
 # at_most MAX N             N is a number, and no more than MAX

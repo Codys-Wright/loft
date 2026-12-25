@@ -17,6 +17,7 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
     readonly property var job: Capture.trimming
@@ -32,7 +33,7 @@ PanelWindow {
     property int selected: -1
     readonly property var current: selected >= 0 && selected < segments.length ? segments[selected] : null
 
-    visible: job !== null && Capture.screenFocused?.name === modelData.name
+    visible: job !== null && Capture.screenFocused?.name === screenName
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "loft:capture-trim"
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None

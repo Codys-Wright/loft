@@ -264,6 +264,10 @@ Also `hold KEY [TAP...]` / `release`, `keys LINE...` (a timed sequence on one ke
 A line `# session: OPTIONS` passes `loft-dev` options to that scenario's session, e.g.
 `--output-count 2` or `--kwin-env NAME=VALUE` (`@ART@` is the scenario's artifact dir).
 
+`plug NAME WxH` / `unplug NAME` bring and take away a real second display while the session
+runs (KWin's virtual output; it needs `# session: --kwin-env
+KWIN_WAYLAND_NO_PERMISSION_CHECKS=1`). The virtual pointer can't reach it. See `unplug-menu.sh`.
+
 A line `# known-failing: REASON` keeps a scenario that fails today: it runs and is reported,
 but doesn't fail the run. Remove it when the run says it passes. A session that doesn't start
 or a QML error still fails.

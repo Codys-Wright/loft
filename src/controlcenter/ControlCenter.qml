@@ -20,9 +20,10 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
-    readonly property bool shown: Panels.controlCenterOpen && Panels.controlCenterScreen === modelData.name
+    readonly property bool shown: Panels.controlCenterOpen && Panels.controlCenterScreen === screenName
 
     visible: shown || slide.running
     WlrLayershell.layer: WlrLayer.Overlay
@@ -554,7 +555,7 @@ PanelWindow {
                             panel: root.expanded
                             inMenu: false
                             shown: root.expanded !== "" && root.shown
-                            screenName: root.modelData.name
+                            screenName: root.screenName
                             window: root
                             onDismiss: Panels.controlCenterOpen = false
                             onOpenSettings: section => {
