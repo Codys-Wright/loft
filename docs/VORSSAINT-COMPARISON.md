@@ -22,15 +22,15 @@ Legend: ✅ have · 🟡 partial · 🔨 in progress · ⬜ todo · ➖ not appl
 
 | | Count |
 |---|---|
-| ✅ Have | 45 |
+| ✅ Have | 46 |
 | 🧩 Handled by KDE / the apps | 6 |
-| 🟡 Partial | 3 |
+| 🟡 Partial | 2 |
 | 🔨 In progress | 0 |
 | ⬜ Todo | 1 |
 | ➖ Not applicable on Linux/NixOS | 9 |
 | ❌ Removed (the radial menu) | 1 |
 
-Of the 56 rows that apply on Linux: 51 are covered (✅ + 🧩), 3 more are partial, 1 is
+Of the 56 rows that apply on Linux: 52 are covered (✅ + 🧩), 2 more are partial, 1 is
 still todo and 1 was removed — and Loft adds a whole desktop's worth of features vorssaint doesn't need
 (bottom of this file).
 
@@ -103,7 +103,7 @@ still todo and 1 was removed — and Loft adds a whole desktop's worth of featur
 | Quick toggles | ✅ | Control Center controls (+ pin any to the menu bar) |
 | Radial menu | ❌ | Removed from Loft (2026-11) |
 | Scratchpad (tabbed Markdown notes) | ✅ | |
-| Cleaning Mode | 🟡 | The dark surface and its timer are there, but it doesn't block input under KWin yet (#108) |
+| Cleaning Mode | ✅ | A black surface on every display: no keys, clicks or shortcuts get through; a timer, a button on screen or Esc ends it |
 
 ## Capture and create
 | vorssaint | Loft | How |
