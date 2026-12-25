@@ -65,6 +65,8 @@
 #                   fixture tests/test_wallsets.py checks cli/loft/wallsets.py with
 #   lint-compositor  no page compares Compositor.backend (tests/lint_compositor.sh)
 #   keepawake       which logind locks Keep Awake takes (src/services/keepawake.js)
+#   names           names in lists: apps without one show and sort by their app ID
+#                   (src/services/names.js), and no name sort in src/ goes around it
 #   capture-modes   the capture selector's saved mode (src/capture/capturemodes.js)
 #   island-paging   the Dynamic Island's wheel / swipe paging (src/island/paging.js: one
 #                   page per notch or swipe) and that its WheelHandlers take every device
@@ -176,6 +178,11 @@
 
         keepawake = check "keepawake" [ pkgs.nodejs-slim ] ''
           node ${../tests/keepawake.test.js} ${../src/services/keepawake.js}
+          touch $out
+        '';
+
+        names = check "names" [ pkgs.nodejs-slim ] ''
+          node ${../tests/names.test.js} ${../src/services/names.js} ${../src}
           touch $out
         '';
 

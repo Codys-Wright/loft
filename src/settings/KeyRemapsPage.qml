@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Quickshell
 import qs.components
 import qs.services
+import "../services/names.js" as Names
 
 // Settings → Keyboard Remaps: Loft's keyboard layer, the macOS-style remaps
 // xremap runs (⌘ as Ctrl in apps, Esc / Caps Lock hold = the window-manager
@@ -110,15 +111,12 @@ ColumnLayout {
             names[a] = Apps.name(a);
         return ids.filter(a => q === "" || a.toLowerCase().includes(q) || names[a].toLowerCase().includes(q)).sort((a, b) => {
             const ra = has(a) ? 0 : 1, rb = has(b) ? 0 : 1;
-            return ra - rb || names[a].localeCompare(names[b]);
+            return ra - rb || Names.compare(names[a], names[b]);
         }).join("\n");
     }
     readonly property var apps: appsKey === "" ? [] : appsKey.split("\n")
 
-    readonly property var installed: !active ? [] : Apps.entries.filter(e => !e.noDisplay).map(e => ({
-                value: e.startupClass || e.id,
-                label: e.name
-            })).sort((a, b) => a.label.localeCompare(b.label))
+    readonly property var installed: !active ? [] : Names.options(Apps.entries)
 
     // ── Status ───────────────────────────────────────────────────────────
     SettingsCard {
