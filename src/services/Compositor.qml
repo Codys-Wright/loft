@@ -3,12 +3,10 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// The compositor, whichever one the session runs. The shell talks to this,
-// never to a backend directly (docs/KWIN.md §2).
-//
-// The backend is KWin (services/KWin.qml, through `loft-kwin` and its KWin
-// script). What it can't do is off in `capabilities`, and its action is a
-// no-op. In any other session the shell runs without a compositor (inert).
+// The compositor: KWin (services/KWin.qml, through `loft-kwin` and its KWin
+// script). The shell talks to this, never to KWin.qml's records directly
+// (docs/KWIN.md §2). Outside a KDE session the shell runs without a
+// compositor (inert).
 //
 // The data model is niri's (niri-ipc `Window` / `Workspace`), because every
 // consumer was written against it. KWin's backend produces the same shape:
@@ -22,29 +20,16 @@ import Quickshell
 Singleton {
     id: root
 
-    // $LOFT_COMPOSITOR if set, else kwin in a KDE session, else "" (none).
-    readonly property string session: {
+    // A KDE session, or $LOFT_COMPOSITOR=kwin.
+    readonly property bool kde: {
         const forced = Quickshell.env("LOFT_COMPOSITOR") ?? "";
-        if (forced !== "")
-            return forced;
-        return (Quickshell.env("XDG_CURRENT_DESKTOP") ?? "").split(":").includes("KDE") ? "kwin" : "";
+        return forced !== "" ? forced === "kwin" : (Quickshell.env("XDG_CURRENT_DESKTOP") ?? "").split(":").includes("KDE");
     }
-    readonly property string backend: session === "kwin" ? "kwin" : ""
     readonly property var impl: KWin
 
-    // What the backend can do: { minimize, overview,
-    // windowScreenshot, windowThumbnails, windowRecording, workspaceNames,
-    // perOutputWorkspaces, titleBarEvents, serverDecorations,
-    // spaces }. Menus hide what's off;
-    // windowThumbnails = window stills from the compositor (KWinThumbs);
-    // serverDecorations = the compositor gives the shell's own windows a
-    // title bar, so they don't draw traffic lights; spaces = Spaces work
-    // (the KDE Activities).
-    readonly property var capabilities: impl.capabilities
-
     Component.onCompleted: {
-        if (session !== backend)
-            console.warn(`Compositor: no ${session} backend: Loft needs KWin`);
+        if (!kde)
+            console.warn("Compositor: not a KDE session: Loft needs KWin");
     }
 
     // ── State ─────────────────────────────────────────────────────────────
@@ -88,8 +73,8 @@ Singleton {
     signal windowActionsMenuRequested(int id, string output, real x, real y)
     // The set of outputs changed (hotplug, enable/disable).
     signal outputsChanged()
-    // capabilities.shortcutKeys (KWin): one of Loft's shortcuts was pressed,
-    // repeated (held) or released. id is the bind's action id ("quit",
+    // One of Loft's shortcuts was pressed, repeated (held) or released
+    // (docs/KWIN.md §4.13). id is the bind's action id ("quit",
     // "quit-2"; cli/loft/kwinkeys.py), state "pressed" | "repeated" |
     // "released". The shortcut's own command still runs too (later: through
     // systemd and `quickshell ipc`); shortcutRecent() tells them apart.
@@ -191,7 +176,6 @@ Singleton {
         impl.moveFocusedWindowToNextOutput();
     }
 
-    // capabilities.minimize
     function setMinimized(id, minimized) {
         impl.setMinimized(id, minimized);
     }
@@ -238,7 +222,6 @@ Singleton {
     }
 
     // The compositor writes `path` (and copies it); screenshotTaken follows.
-    // capabilities.windowScreenshot
     function screenshotWindow(id, path, showPointer) {
         impl.screenshotWindow(id, path, showPointer);
     }

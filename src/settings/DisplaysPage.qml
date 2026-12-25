@@ -24,7 +24,6 @@ ColumnLayout {
     property int countdown: 0
 
     readonly property var outs: Displays.outputs
-    readonly property var caps: Displays.outputCaps
     readonly property var sel: outs.find(o => o.name === selected) ?? null
     readonly property bool hasPending: Object.keys(pending).length > 0
 
@@ -172,11 +171,11 @@ ColumnLayout {
         }
         pending = {};
         if (!needsConfirm) {
-            Displays.setOutputs(changes, true, true);
+            Displays.setOutputs(changes);
             return;
         }
         // If the compositor refuses the change there's nothing to confirm.
-        Displays.setOutputs(changes, true, false, r => {
+        Displays.setOutputs(changes, r => {
             if (!r.ok) {
                 confirmTimer.stop();
                 page.confirm = null;
@@ -189,15 +188,13 @@ ColumnLayout {
 
     function keep() {
         confirmTimer.stop();
-        if (confirm)
-            Displays.setOutputs(confirm.changes, false, true);
-        confirm = null;
+        confirm = null; // KScreen saved it when it was applied
     }
 
     function revert() {
         confirmTimer.stop();
         if (confirm)
-            Displays.setOutputs(confirm.previous, true, false);
+            Displays.setOutputs(confirm.previous);
         confirm = null;
     }
 
@@ -225,7 +222,7 @@ ColumnLayout {
 
         Text {
             Layout.fillWidth: true
-            text: page.outs.length === 0 ? "No outputs reported by KScreen (kscreen-doctor)" : "Drag displays to arrange them. Edges snap together." + (page.caps.record ? "" : " KDE remembers the arrangement.")
+            text: page.outs.length === 0 ? "No outputs reported by KScreen (kscreen-doctor)" : "Drag displays to arrange them. Edges snap together. KDE remembers the arrangement."
             color: Theme.subtext
             font.family: Theme.fontUi
             font.pixelSize: 11
@@ -472,8 +469,6 @@ ColumnLayout {
         visible: page.sel !== null
         readonly property var o: page.sel
         readonly property var e: o ? page.eff(o) : null
-        readonly property string identity: o?.identity ?? ""
-        readonly property bool hasOverride: Displays.overrides[identity] !== undefined
 
         PageHeader {
             title: details.o ? (details.o.description || details.o.name) : ""
@@ -490,11 +485,6 @@ ColumnLayout {
                     font.family: Theme.fontUi
                     font.pixelSize: 11
                 }
-            }
-            SettingsButton {
-                visible: details.hasOverride
-                text: "Reset"
-                onClicked: Displays.resetOutputs([details.identity])
             }
         }
 
@@ -603,7 +593,7 @@ ColumnLayout {
 
         SettingsRow {
             label: "Main display (KDE)"
-            visible: page.caps.primary && page.outs.filter(o => o.enabled).length > 1
+            visible: page.outs.filter(o => o.enabled).length > 1
             hint: "Where KDE puts new windows and its own panels"
             enabled: details.e?.enabled ?? false
             SettingsSwitch {
@@ -619,7 +609,7 @@ ColumnLayout {
 
         SettingsRow {
             label: "HDR"
-            visible: page.caps.hdr && (details.o?.hdr_supported ?? false)
+            visible: details.o?.hdr_supported ?? false
             hint: "High dynamic range"
             enabled: details.e?.enabled ?? false
             SettingsSwitch {
@@ -636,24 +626,6 @@ ColumnLayout {
                 checked: details.e?.vrr ?? false
                 onToggled: on => page.stage(details.o.name, { vrr: on })
             }
-        }
-    }
-
-    RowLayout {
-        Layout.fillWidth: true
-        visible: Object.keys(Displays.overrides).length > 0
-
-        Text {
-            Layout.fillWidth: true
-            text: `Display changes are saved for ${Object.keys(Displays.overrides).length} display(s), by make, model and serial.`
-            color: Theme.subtext
-            font.family: Theme.fontUi
-            font.pixelSize: 11
-            wrapMode: Text.Wrap
-        }
-        SettingsButton {
-            text: "Reset all displays"
-            onClicked: Displays.resetOutputs(Object.keys(Displays.overrides))
         }
     }
 

@@ -67,8 +67,6 @@ Scope {
             hostWindow: window
             title: Utilities.sections.find(s => s.id === root.section)?.label ?? ""
             sidebarWidth: 200
-            onCloseRequested: Utilities.open = false
-            onHideRequested: Utilities.open = false
 
             focus: Utilities.open
             Keys.onEscapePressed: {

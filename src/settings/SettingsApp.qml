@@ -301,8 +301,6 @@ Scope {
             hostWindow: window
             title: Nav.page(root.current)?.label ?? ""
             searchable: true
-            onCloseRequested: Panels.settingsOpen = false
-            onHideRequested: Panels.settingsOpen = false
             onSearchAccepted: root.acceptSearch()
 
             focus: root.open

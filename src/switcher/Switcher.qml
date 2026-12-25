@@ -163,7 +163,6 @@ PanelWindow {
     // comes later, even after the release: SwitcherIpc drops it.
     Connections {
         target: Compositor
-        enabled: Compositor.capabilities.shortcutKeys === true
         function onShortcutKey(id, state) {
             // ⌘Esc: KWin takes the key, so the surface never sees it.
             if (id === "switcher-cancel" && state === "pressed")

@@ -20,7 +20,7 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property bool wanted: Compositor.backend === "kwin"
+    readonly property bool wanted: Compositor.kde
     property int repeatDelay: 600
     property int repeatRate: 25
     property bool loaded: false

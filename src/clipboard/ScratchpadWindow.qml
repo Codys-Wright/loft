@@ -122,22 +122,19 @@ FloatingWindow {
         }
     }
 
-    // Active = the focused window is this one (the glass dims, the
-    // traffic lights turn grey otherwise).
+    // Active = the focused window is this one (the glass dims
+    // otherwise).
     readonly property bool focusedHere: !Compositor.available || (Compositor.focusedWindow?.title === window.title)
-
-    // The compositor's title bar has the traffic lights and the outline
-    // (as in WindowChrome).
-    readonly property bool decorated: Compositor.capabilities.serverDecorations ?? false
 
     GlassSurface {
         id: frame
         anchors.fill: parent
-        radius: window.fullscreen || window.decorated ? 0 : Theme.windowRadius
+        // Inside KWin's frame, as in WindowChrome.
+        radius: 0
         menu: true
         cards: true
         shadow: false
-        showBorder: !window.decorated && !window.fullscreen
+        showBorder: false
         active: window.focusedHere
 
         ColumnLayout {
@@ -151,16 +148,6 @@ FloatingWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-
-                TrafficLights {
-                    visible: !window.decorated
-                    Layout.leftMargin: 6
-                    Layout.rightMargin: 6
-                    active: window.focusedHere
-                    onClose: Scratchpad.open = false
-                    onHide: Scratchpad.open = false
-                    onFullscreen: window.fullscreen = !window.fullscreen
-                }
 
                 Flickable {
                     Layout.fillWidth: true

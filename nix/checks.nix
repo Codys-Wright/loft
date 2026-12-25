@@ -63,8 +63,8 @@
 #                   headless sessions use against the same fixture
 #   wallpaper-sets  display roles + set resolution (src/services/wallsets.js), against the
 #                   fixture tests/test_wallsets.py checks cli/loft/wallsets.py with
-#   lint-compositor  no page compares Compositor.backend (tests/lint_compositor.sh)
 #   appmenu-focus   what loft-appmenu is told about the focused window (src/services/appmenu.js)
+#   lint-compositor  nothing asks which compositor runs (tests/lint_compositor.sh)
 #   quit            which windows quitting an app closes (src/services/quit.js)
 #   keepawake       which logind locks Keep Awake takes (src/services/keepawake.js)
 #   names           names in lists: apps without one show and sort by their app ID

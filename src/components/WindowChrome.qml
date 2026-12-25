@@ -3,12 +3,12 @@ import QtQuick.Layouts
 import qs.services
 
 // The frame of the shell's own windows (Settings, System Monitor,
-// Scratchpad …), Golden Gate style: one glass surface with the theme's
-// window radius (the one for every window), an optional
-// edge-to-edge full-height sidebar (no inset, no shadow; SidebarItem rows
+// Scratchpad …), Golden Gate style: one glass surface inside KWin's frame
+// (Loft's decoration: title bar, traffic lights, outline, round corners), an
+// optional edge-to-edge full-height sidebar (no inset, no shadow; SidebarItem rows
 // with colored badges), a uniform toolbar (title + `toolbar` items on the
-// right; drag it to move the window) and the traffic lights. The glass dims
-// slightly while the window is in the background.
+// right; drag it to move the window). The glass dims slightly
+// while the window is in the background.
 //
 //   FloatingWindow {
 //       id: window
@@ -21,7 +21,6 @@ import qs.services
 //           title: "Page"
 //           sidebar: [ SidebarItem { … } ]
 //           toolbar: [ … ]
-//           onCloseRequested: …
 //           Item { … }            // content, below the toolbar
 //       }
 //   }
@@ -30,21 +29,14 @@ Item {
 
     required property var hostWindow
     property string title
-    // 0: no sidebar (the traffic lights move into the toolbar).
+    // 0: no sidebar.
     property real sidebarWidth: 220
     readonly property bool hasSidebar: sidebarWidth > 0
     // A search field at the top of the sidebar; read `searchText`.
     property bool searchable: false
     readonly property string searchText: search.text
-    property bool canHide: true
-    property bool canFullscreen: true
 
     readonly property bool fullscreen: hostWindow?.fullscreen ?? false
-    // The compositor's title bar (KWin with Loft's decoration) carries the
-    // traffic lights and moves the window: none of our own, and the sidebar
-    // starts at the top.
-    readonly property bool decorated: Compositor.capabilities.serverDecorations ?? false
-    readonly property int sidebarTop: decorated ? 10 : toolbarHeight
     // Active = the focused window is this one.
     readonly property bool active: {
         if (!Compositor.available)
@@ -53,8 +45,8 @@ Item {
         return w !== null && w.title === (hostWindow?.title ?? "") && (w.app_id ?? "").indexOf("quickshell") >= 0;
     }
     readonly property alias surface: frame
-    // Square inside the compositor's frame: its decoration rounds the window.
-    readonly property real radius: fullscreen || decorated ? 0 : Theme.windowRadius
+    // Square inside KWin's frame: Loft's decoration rounds the window.
+    readonly property real radius: 0
     readonly property int toolbarHeight: 52
 
     default property alias content: contentSlot.data
@@ -63,19 +55,11 @@ Item {
     // Items left of the title (Settings' back button).
     property alias leading: leadingSlot.data
 
-    signal closeRequested
     // Enter in the sidebar's search field.
     signal searchAccepted
-    // By default hiding closes (the owner keeps state).
-    signal hideRequested
 
     function clearSearch() {
         search.text = "";
-    }
-
-    function toggleFullscreen() {
-        if (root.hostWindow)
-            root.hostWindow.fullscreen = !root.hostWindow.fullscreen;
     }
 
     function startMove() {
@@ -92,8 +76,7 @@ Item {
         menu: true
         cards: true
         shadow: false
-        // The compositor's frame has the outline.
-        showBorder: !root.decorated && !root.fullscreen
+        showBorder: false
         active: root.active
 
         // ── Sidebar: flush, full height ─────────────────────────────────
@@ -124,33 +107,10 @@ Item {
                 color: Theme.menuSeparator
             }
 
-            MouseArea {
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                    top: parent.top
-                }
-                height: root.toolbarHeight
-                enabled: !root.decorated
-                onPressed: root.startMove()
-            }
-
-            TrafficLights {
-                visible: !root.decorated
-                x: 18
-                y: (root.toolbarHeight - height) / 2
-                active: root.active
-                canHide: root.canHide
-                canFullscreen: root.canFullscreen
-                onClose: root.closeRequested()
-                onHide: root.hideRequested()
-                onFullscreen: root.toggleFullscreen()
-            }
-
             ColumnLayout {
                 anchors {
                     fill: parent
-                    topMargin: root.sidebarTop
+                    topMargin: 10
                     leftMargin: 10
                     rightMargin: 10
                     bottomMargin: 10
@@ -262,16 +222,6 @@ Item {
                         verticalCenter: parent.verticalCenter
                     }
                     spacing: 16
-
-                    TrafficLights {
-                        visible: !root.hasSidebar && !root.decorated
-                        active: root.active
-                        canHide: root.canHide
-                        canFullscreen: root.canFullscreen
-                        onClose: root.closeRequested()
-                        onHide: root.hideRequested()
-                        onFullscreen: root.toggleFullscreen()
-                    }
 
                     RowLayout {
                         id: leadingSlot

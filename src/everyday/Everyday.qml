@@ -71,7 +71,6 @@ Scope {
     // (docs/KWIN.md §4.13), so a tap cancels as soon as the key is let go.
     Connections {
         target: Compositor
-        enabled: Compositor.capabilities.shortcutKeys === true
         function onShortcutKey(id, state) {
             if (id !== "quit")
                 return;

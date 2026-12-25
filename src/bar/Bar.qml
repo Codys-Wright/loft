@@ -218,7 +218,6 @@ PanelWindow {
                 leftMargin: 12
                 verticalCenter: parent.verticalCenter
             }
-            canHide: Compositor.capabilities.minimize === true
             onClose: Compositor.closeWindow(fsTitle.win.id)
             onHide: Compositor.setMinimized(fsTitle.win.id, true)
             onFullscreen: Compositor.toggleFullscreen(fsTitle.win.id)
