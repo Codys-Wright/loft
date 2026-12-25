@@ -361,7 +361,7 @@ exec wl-paste --watch sh -c "$1" sh "$2" "$3" </dev/null`
                 return;
             copyText(cleaned.trim(), () => {
                 if (auto)
-                    run(["cliphist", "delete-query", out]);
+                    sh(UrlClean.forgetScript, [out.trim()]);
                 toast = "Cleaned link";
             });
         });

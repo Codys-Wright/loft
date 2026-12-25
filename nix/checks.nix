@@ -55,7 +55,8 @@
 #   loft-input-clippy  the same clippy gate for it
 #   glass           the contrast arithmetic of the neutral glass (src/components/glass.js)
 #   shaders         each compiled shader in src/ (*.qsb) is what its source compiles to
-#   clipboard-urlclean  Clean URL's tracking-parameter stripping (src/services/urlclean.js)
+#   clipboard-urlclean  Clean URL's tracking-parameter stripping (src/services/urlclean.js),
+#                   and that dropping the original link leaves other clips alone (cliphist)
 #   phone-protocol  the iPhone bridge's tetherd protocol (src/services/phone.js): a recorded
 #                   subscribed session (tests/fixtures/tether/session.jsonl) replayed through
 #                   the reducer — threads, dedup, fresh-message detection, calls, battery;
@@ -169,8 +170,8 @@
               touch $out
             '';
 
-        clipboard-urlclean = check "clipboard-urlclean" [ pkgs.nodejs-slim ] ''
-          node ${../tests/urlclean.test.js} ${../src/services/urlclean.js}
+        clipboard-urlclean = check "clipboard-urlclean" [ pkgs.nodejs-slim pkgs.gawk ] ''
+          node ${../tests/urlclean.test.js} ${../src/services/urlclean.js} ${lib.getExe pkgs.cliphist}
           touch $out
         '';
 

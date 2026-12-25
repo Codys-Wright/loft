@@ -5,7 +5,7 @@ const assert = require("assert");
 
 // The QML library is plain JS behind a `.pragma library` line.
 const src = fs.readFileSync(process.argv[2], "utf8").replace(/^\.pragma library.*$/m, "");
-const lib = new Function(`${src}; return { clean, isUrl, isTracked };`)();
+const lib = new Function(`${src}; return { clean, isUrl, isTracked, forgetScript };`)();
 
 const cases = [
     ["https://example.com/a?utm_source=x&utm_medium=y", "https://example.com/a"],
@@ -30,4 +30,24 @@ for (const [input, want] of cases)
 assert.strictEqual(lib.isTracked("https://example.com/?fbclid=1"), true);
 assert.strictEqual(lib.isTracked("https://example.com/?id=1"), false);
 assert.strictEqual(lib.isUrl("ftp://example.com"), false);
+
+// The original link leaves the history alone, against the real cliphist (the
+// flake check has it): `node tests/urlclean.test.js src/… /path/to/cliphist`.
+if (process.argv[3]) {
+    const path = require("path");
+    const { execFileSync } = require("child_process");
+    const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "urlclean-"));
+    const env = Object.assign({}, process.env, { CLIPHIST_DB_PATH: path.join(dir, "db"), PATH: `${path.dirname(process.argv[3])}:${process.env.PATH}` });
+    const cliphist = (args, input) => execFileSync("cliphist", args, { env, input, encoding: "utf8" });
+    const long = `https://example.com/${"a".repeat(300)}?utm_source=x`;
+    const link = "https://example.com/a\\b?utm_source=x";
+    const keep = [`Notes: see ${link} by Friday`, `${link}&id=7`, `see ${long}`, "https://example.com/a"];
+    for (const c of [...keep, link, long])
+        cliphist(["store"], c);
+    for (const l of [link, long, "https://example.com/never-copied"])
+        execFileSync("sh", ["-c", lib.forgetScript, "sh", l], { env });
+    const left = cliphist(["-preview-width", "1000", "list"]).trim().split("\n").map(l => l.replace(/^\d+\t/, ""));
+    assert.deepStrictEqual(left.sort(), keep.sort());
+    fs.rmSync(dir, { recursive: true });
+}
 console.log(`urlclean: ${cases.length} cases ok`);
