@@ -72,7 +72,7 @@ ColumnLayout {
 
         SettingsRow {
             label: "Use themes’ own designs"
-            hint: "A theme’s design is code that runs where your password is typed, and it could unlock the screen. Turn this on only for themes you trust"
+            hint: "A theme’s design is code that runs where your password is typed, so it could keep it. Turn this on only for themes you trust"
             SettingsSwitch {
                 checked: Settings.lock.themeDesigns
                 onToggled: on => Settings.lock.themeDesigns = on

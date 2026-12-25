@@ -325,8 +325,9 @@ Plasma **shell package**, picked by `PLASMA_DEFAULT_SHELL` (default
 - **Themes' designs** (docs/THEME-FORMAT-LOCK.md): the shell writes the chosen one to
   `<state>/lockscreen.json` (`src/lock/Lock.qml`), `LoftLock.qml` reads it at every lock
   and `ThemeDesign.qml` gives it SDDM's names. Only with Settings → Lock Screen → **Use
-  themes' own designs** (`lock.themeDesigns`, off by default): the greeter ending *is*
-  the unlock, so a design's code could open the session. The QML modules they import are
+  themes' own designs** (`lock.themeDesigns`, off by default): a design's code
+  gets the password you type. (It can't unlock by quitting: KDE 6.8 refuses that without a
+  login, "Greeter tried to quit without being unlocked".) The QML modules they import are
   added to KWin's environment with the variables below.
 - Always a way in: a design that is missing, broken or takes over 1.5 s to be known gives
   way to `MacLock`. While one is unproven (20 s) `<state>/lock-report.ini` says so; a

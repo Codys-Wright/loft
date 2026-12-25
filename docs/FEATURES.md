@@ -145,7 +145,7 @@ the bar on the display with the status area. Layout in `Settings.controlCenter.l
 | Feature | Status | How |
 |---|---|---|
 | Clipboard history (text/images/files, pin, preview) | have | the shell runs `wl-paste --watch cliphist store` (dies with the shell); glass panel (Mod+Shift+V, IPC `clipboard toggle`): search, filters, image previews, pins kept apart from cliphist (`<state>/clipboard/`), Enter pastes into the focused app via `loft-kwin key` (Ctrl+Shift+V for terminals) |
-| Auto-clear clipboard (delay / lock) | have | N minutes after the last copy and/or on lock (`LockState`), `wl-copy --clear`; history kept |
+| Auto-clear clipboard (delay / lock) | have | N minutes after the last copy and/or on lock (`LockState`), `wl-copy --clear`; history kept. Not on lock: KWin empties the clipboard while locked, so the copy is put back from the history after unlocking (not with recording off, nor what a password manager marked) |
 | Paste as plain text | have | Mod+Shift+Alt+V / IPC `clipboard pastePlain`: wl-paste --type text → wl-copy text/plain → paste |
 | Shelf (park files/text/links while dragging) | have | edge drop target (a thin strip mid-edge notices drags and slides the shelf out), items persisted, dragged back out as text/uri-list / text/plain (Qt Drag.Automatic); IPC `shelf toggle\|addClipboard`. |
 | Finder shortcuts | n/a | file-manager specific |

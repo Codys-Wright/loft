@@ -33,6 +33,28 @@ ColumnLayout {
 
     // ── Model ───────────────────────────────────────────────────────────
     function stage(name, patch) {
+        const before = rects;
+        put(name, patch);
+        if (patch.mode === undefined && patch.scale === undefined && patch.transform === undefined)
+            return;
+        const o = outs.find(o => o.name === name);
+        const now = o ? eff(o) : null;
+        if (now)
+            place(Changes.makeRoom(before, name, now.w, now.h));
+    }
+
+    // A dragged display, and any that must follow so no gap is left. Here and
+    // not in the tile's handler: the first staged change replaces the tiles.
+    function drop(r, others) {
+        place([r].concat(Changes.closeGaps(others.concat([r]), r.name)));
+    }
+
+    function place(moves) {
+        for (const d of moves)
+            put(d.name, { position: { x: d.x, y: d.y } });
+    }
+
+    function put(name, patch) {
         const p = Object.assign({}, pending);
         p[name] = Object.assign({}, p[name] ?? {}, patch);
         pending = p;
@@ -335,9 +357,9 @@ ColumnLayout {
                                     y: Math.round(tile.modelData.y + tile.dragY / k)
                                 });
                                 r = page.separate(page.snap(r, others, 14 / k), others);
-                                page.stage(tile.modelData.name, {
-                                    position: { x: Math.round(r.x), y: Math.round(r.y) }
-                                });
+                                r.x = Math.round(r.x);
+                                r.y = Math.round(r.y);
+                                page.drop(r, others);
                             }
                         }
                     }

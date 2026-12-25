@@ -321,7 +321,9 @@ Singleton {
             const f = `${tmp}/frozen-${s.name}-${Date.now()}.png`;
             shots[s.name] = f;
             const name = s.name.replace(/'/g, "");
-            cmds.push(`'${KWin.bin}' shot screen '${name}' '${f}'`);
+            // Only a picture wants the pointer in it: not colors, text or a preview.
+            const pointer = kind === "shot" && cfg.showPointer ? " --pointer" : "";
+            cmds.push(`'${KWin.bin}' shot screen '${name}' '${f}'${pointer}`);
         }
         exec(["sh", "-c", `rm -f "$1"/frozen-*.png; mkdir -p "$1" && ${cmds.join(" && ")}`, "sh", tmp], (code, _out, err) => {
             if (serial !== root.freezeSerial)

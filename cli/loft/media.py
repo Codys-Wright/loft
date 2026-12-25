@@ -25,8 +25,10 @@ import mimetypes
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 VIDEO_EXT = {".mp4", ".mkv", ".mov", ".webm", ".avi", ".m4v", ".mpg", ".mpeg", ".wmv", ".flv", ".ts", ".3gp", ".ogv"}
@@ -305,21 +307,33 @@ def emit(**kw) -> None:
 
 def _run_ffmpeg(argv: list[str], duration: float | None, on_progress) -> tuple[int, str]:
     argv = argv[:1] + ["-progress", "pipe:1", "-nostats", "-loglevel", "error"] + argv[1:]
-    p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    last = -1.0
-    assert p.stdout is not None
-    for line in p.stdout:
-        if line.startswith("out_time_us=") and duration:
-            try:
-                t = int(line.split("=", 1)[1]) / 1e6
-            except ValueError:
-                continue
-            frac = max(0.0, min(1.0, t / duration))
-            if frac - last >= 0.01:
-                last = frac
-                on_progress(frac)
-    err = p.stderr.read() if p.stderr else ""
-    return p.wait(), err
+    # The errors go to a file: a damaged video prints more than a pipe holds,
+    # and ffmpeg would wait forever for someone to read them.
+    with tempfile.TemporaryFile() as errors, subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=errors, text=True) as p:
+        try:
+            last = -1.0
+            assert p.stdout is not None
+            for line in p.stdout:
+                if line.startswith("out_time_us=") and duration:
+                    try:
+                        t = int(line.split("=", 1)[1]) / 1e6
+                    except ValueError:
+                        continue
+                    frac = max(0.0, min(1.0, t / duration))
+                    if frac - last >= 0.01:
+                        last = frac
+                        on_progress(frac)
+            code = p.wait()
+        except BaseException:  # cancelled (_stop)
+            p.kill()
+            raise
+        errors.seek(max(0, errors.seek(0, 2) - 4096))
+        return code, errors.read().decode(errors="replace")
+
+
+def _stop(_sig, _frame) -> None:
+    """Cancel (SIGTERM): leave through run(), which ends the tool and removes its file."""
+    raise SystemExit(143)
 
 
 def run(op: str, files: list[str], opts: dict, out_dir: Path | None = None, dry_run: bool = False) -> list[str]:
@@ -341,14 +355,18 @@ def run(op: str, files: list[str], opts: dict, out_dir: Path | None = None, dry_
             emit(event="error", index=i, file=str(src), message=f"{argv[0]} is not installed")
             continue
         emit(event="start", index=i, count=n, file=str(src), output=str(out))
-        if tool == "ffmpeg":
-            dur = ffprobe(src).get("duration")
-            if op == "gif" and opts.get("seconds"):
-                dur = min(dur or 1e9, float(opts["seconds"]))
-            code, err = _run_ffmpeg(argv, dur, lambda f: emit(event="progress", index=i, progress=round(f, 3), overall=round((i + f) / n, 3)))
-        else:
-            r = subprocess.run(argv, capture_output=True, text=True)
-            code, err = r.returncode, r.stderr
+        try:
+            if tool == "ffmpeg":
+                dur = ffprobe(src).get("duration")
+                if op == "gif" and opts.get("seconds"):
+                    dur = min(dur or 1e9, float(opts["seconds"]))
+                code, err = _run_ffmpeg(argv, dur, lambda f: emit(event="progress", index=i, progress=round(f, 3), overall=round((i + f) / n, 3)))
+            else:
+                r = subprocess.run(argv, capture_output=True, text=True)
+                code, err = r.returncode, r.stderr
+        except BaseException:
+            out.unlink(missing_ok=True)
+            raise
         if code != 0 or not out.exists():
             try:
                 out.unlink()
@@ -421,6 +439,7 @@ def add_parser(top, shell_path_of) -> None:
             raise SystemExit(f"loft: audio formats: {', '.join(AUDIO_FORMATS)}")
         if a.op == "convert" and a.format and a.format not in IMAGE_FORMATS:
             raise SystemExit(f"loft: image formats: {', '.join(IMAGE_FORMATS)}")
+        signal.signal(signal.SIGTERM, _stop)
         outs = run(a.op, a.files, opts, Path(a.out).expanduser() if a.out else None, a.dry_run)
         if not outs and not a.dry_run:
             sys.exit(1)

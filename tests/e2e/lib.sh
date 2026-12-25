@@ -79,6 +79,19 @@ EOF
 }
 system_names() { DBUS_SYSTEM_BUS_ADDRESS="$system_bus" busctl --system list --acquired --no-legend | wc -l; }
 
+# What a shell that doesn't answer is doing: whether it is there, which part of
+# shell_ready is missing, and what each of its threads waits for.
+shell_state() {
+  local t
+  find_shell || { echo "no shell process"; return; }
+  echo "ipc: $(ipc motion status 2>&1)"
+  window_open quickshell && echo "windows: yes" || echo "windows: none"
+  launcher_ready > /dev/null 2>&1 && echo "launcher: yes" || echo "launcher: not on the bus"
+  for t in "/proc/$shell_pid/task/"*; do
+    echo "$(cat "$t/comm") $(sed 's/.*) //; s/ .*//' "$t/stat") $(cat "$t/wchan")"
+  done
+}
+
 start_session() {
   shell_pid=""; shell_path=""; input_bin=""
   held_file="$XDG_RUNTIME_DIR/loft-dev-$session/held-keys"
@@ -90,7 +103,7 @@ start_session() {
   until [ -f "$(session_env)" ] && shell_ready > /dev/null 2>&1; do
     kill -0 "$dev_pid" 2> /dev/null || die "loft-dev exited early" || return 1
     ! session_log | grep -q 'Failed to load configuration' || die "the shell does not load" || return 1
-    [ "$SECONDS" -lt "$end" ] || die "timed out after ${ready_timeout}s" || return 1
+    [ "$SECONDS" -lt "$end" ] || { shell_state > "$art/shell-state.txt" 2>&1; die "timed out after ${ready_timeout}s"; } || return 1
     sleep 0.3
   done
   # loft-input and loft-shot: the ones loft-dev itself uses.

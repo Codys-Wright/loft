@@ -265,6 +265,25 @@ PanelWindow {
         wheelIdle.restart();
         return r.d;
     }
+    // A page with a list of its own (scrollBy) takes the vertical wheel until its
+    // end, and the rest of the gesture that got there. Asked here, not left to
+    // the list: a ListView let go of notches with much of it still to come.
+    property real scrolledAt: 0
+    function scrollPage(event) {
+        const px = Paging.scrollPx({
+            ax: event.angleDelta.x,
+            ay: event.angleDelta.y,
+            py: event.pixelDelta.y
+        });
+        const item = slots.itemAt(pages.indexOf(page))?.content;
+        if (px === 0 || !item?.scrollBy)
+            return false;
+        const now = Date.now();
+        if (!item.scrollBy(px) && now - scrolledAt > 250)
+            return false;
+        scrolledAt = now;
+        return true;
+    }
     Timer {
         id: wheelIdle
         interval: 200
@@ -275,6 +294,8 @@ PanelWindow {
     component PageWheel: WheelHandler {
         acceptedDevices: PointerDevice.AllDevices
         onWheel: event => {
+            if (root.expanded && orientation === Qt.Vertical && root.scrollPage(event))
+                return;
             const d = root.wheelStep(event);
             if (d === 0)
                 return;
@@ -463,8 +484,8 @@ PanelWindow {
         // delivers even a mouse wheel's events from a "touchpad" device
         // (type TouchPad, with pixel deltas), and WheelHandler takes only
         // PointerDevice.Mouse by default — so wheel paging never fired at
-        // all. Children that scroll (a long notification list) take the
-        // vertical wheel first; a horizontal swipe still pages over them.
+        // all. A page that scrolls (a long notification list) comes first
+        // (scrollPage); a horizontal swipe still pages over it.
         PageWheel {
             orientation: Qt.Vertical
         }
@@ -932,12 +953,14 @@ PanelWindow {
                         }
 
                         Repeater {
+                            id: slots
                             model: root.pages
 
                             delegate: Item {
                                 id: slot
                                 required property string modelData
                                 required property int index
+                                readonly property Item content: loader.item
 
                                 x: index * viewport.width
                                 width: viewport.width
@@ -946,6 +969,7 @@ PanelWindow {
                                 visible: x + track.x > -width && x + track.x < width
 
                                 Loader {
+                                    id: loader
                                     anchors.fill: parent
                                     sourceComponent: {
                                         switch (slot.modelData) {
