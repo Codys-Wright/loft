@@ -79,7 +79,8 @@ PanelWindow {
             source: root.frame !== "" ? "file://" + root.frame : ""
             fillMode: Image.Stretch
             smooth: false
-            cache: false
+            // Cached (every grab has its own name): the loupe and the probe
+            // below take this same picture instead of reading it again.
         }
 
         // Dim everything but the selection.
@@ -252,7 +253,6 @@ PanelWindow {
                     source: bg.source
                     smooth: false
                     mipmap: false
-                    cache: false
                     width: bg.sourceSize.width * loupe.cell
                     height: bg.sourceSize.height * loupe.cell
                     x: -(root.pixel.x - (loupe.cells - 1) / 2) * loupe.cell
@@ -332,8 +332,20 @@ PanelWindow {
             width: 1
             height: 1
             readonly property string url: bg.source.toString()
-            onUrlChanged: if (url !== "")
-                loadImage(url)
+            // A canvas keeps every picture it loaded until told otherwise:
+            // that was a whole screen for each capture.
+            property string held: ""
+            onUrlChanged: {
+                if (held !== "")
+                    unloadImage(held);
+                held = url;
+                if (url === "")
+                    return;
+                loadImage(url);
+                // From the cache it is there at once, with no imageLoaded.
+                if (isImageLoaded(url))
+                    requestPaint();
+            }
             onImageLoaded: requestPaint()
             onPaint: {
                 if (url === "" || !isImageLoaded(url))
