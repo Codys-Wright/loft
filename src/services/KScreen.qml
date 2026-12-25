@@ -12,7 +12,7 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property bool wanted: Compositor.backend === "kwin"
+    readonly property bool wanted: Compositor.kde
 
     // records in that shape, identities filled in from the bridge.
     property var outputs: []
@@ -54,14 +54,8 @@ Singleton {
 
     // changes: { "<identity or connector>": { mode, scale, transform,
     // position, off, vrr, hdr, primary } }, as Displays.setOutputs.
-    // `live` applies them; `record` alone (keeping a confirmed change) has
-    // nothing to do: KScreen already saved it.
-    function setOutputs(changes, live, record, done) {
-        if (!live) {
-            if (done)
-                done({ ok: true });
-            return;
-        }
+    // Applied at once, and saved by KScreen.
+    function setOutputs(changes, done) {
         const byName = {};
         for (const key in changes) {
             const o = outputs.find(o => o.name === key || o.identity === key);

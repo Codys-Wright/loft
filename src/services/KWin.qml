@@ -11,7 +11,7 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property bool wanted: Compositor.session === "kwin"
+    readonly property bool wanted: Compositor.kde
     // A state arrived from the bridge (and it's still running).
     property bool available: false
 
@@ -39,32 +39,6 @@ Singleton {
     property string activitiesError: ""
     // [{ name, geometry, identity ("Make Model Serial", niri's), model }]
     property var displays: []
-
-    // What KWin offers, for Compositor.capabilities (menus hide the rest).
-    readonly property var capabilities: ({
-            minimize: true,
-            overview: true,
-            // loft-kwin shot (KWin's ScreenShot2).
-            windowScreenshot: true,
-            // Window stills for the dock preview and the switcher, through
-            // the same ScreenShot2 (KWinThumbs, docs/KWIN.md §4.8).
-            windowThumbnails: true,
-            // loft-kwin record window (KWin's zkde_screencast stream_window).
-            windowRecording: true,
-            workspaceNames: true,
-            perOutputWorkspaces: false,
-            // Loft's decoration: right-click / held green → the window
-            // menu (windowActionsMenuRequested). Minimize is KWin's own.
-            titleBarEvents: true,
-            // KWin puts its title bar (Loft's decoration) on the shell's own
-            // windows too: WindowChrome leaves out its traffic lights.
-            serverDecorations: true,
-            // Spaces are KDE Activities, one per Space (Spaces.qml).
-            spaces: true,
-            // Loft's shortcuts report press, repeat and release
-            // (shortcutKey; docs/KWIN.md §4.13): the quit guard's hold.
-            shortcutKeys: true
-        })
 
     // The session is locked (KWin's screen locker says so).
     property bool locked: false

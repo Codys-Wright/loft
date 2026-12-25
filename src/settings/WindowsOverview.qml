@@ -31,7 +31,6 @@ ColumnLayout {
     SettingsCard {
         SettingsNavRow {
             page: "spaces"
-            available: !!Compositor.capabilities.spaces
             value: Spaces.enabled ? (Spaces.active?.name ?? "") : ""
         }
         // KWin's animation speed and effects (KdeMotion, docs/KWIN.md §4.21).

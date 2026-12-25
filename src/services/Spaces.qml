@@ -64,7 +64,7 @@ Singleton {
         return lib === "none" || lib === "off" ? "" : `${lib}/Spaces`;
     }
 
-    readonly property bool enabled: Features.on("spaces") && !!Compositor.capabilities.spaces
+    readonly property bool enabled: Features.on("spaces")
     // Always: the switcher (src/switcher) still asks.
     readonly property bool byActivity: true
     // Space id → activity id, and back.

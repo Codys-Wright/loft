@@ -105,8 +105,6 @@ Scope {
                 hostWindow: window
                 title: root.sections.find(s => s.id === root.section)?.label ?? ""
                 sidebarWidth: 200
-                onCloseRequested: SystemStats.monitorOpen = false
-                onHideRequested: SystemStats.monitorOpen = false
 
                 focus: root.open
                 Keys.onEscapePressed: {

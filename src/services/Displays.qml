@@ -48,33 +48,17 @@ Singleton {
     // enabled, vrr_supported, vrr_enabled, primary, can_disable,
     // hdr_supported, hdr_enabled, vrr_policy.
     readonly property var outputs: KScreen.outputs
-    // identity → a change recorded by Loft: none, KScreen keeps its own.
-    readonly property var overrides: ({})
     readonly property string error: KScreen.error
-    // What the page may offer beyond the common set.
-    //   record    changes are Loft's overrides (Reset, "changed here")
-    //   primary   KDE's primary display; hdr: HDR on/off
-    //   backend   who reports the outputs, for messages
-    readonly property var outputCaps: ({
-        record: false,
-        primary: true,
-        hdr: true,
-        backend: "KDE (KScreen)"
-    })
 
     function outputByName(name) {
         return outputs.find(o => o.name === name) ?? null;
     }
 
     // changes: { "<identity or connector>": { mode, scale, transform,
-    // position: {x, y}, off, vrr, hdr, primary } }. `live` applies them,
-    // `record` keeps them (KScreen already does).
-    function setOutputs(changes, live, record, done) {
-        KScreen.setOutputs(changes, live, record, done);
-    }
-
-    function resetOutputs(list) {
-        // Nothing recorded by Loft to reset (outputCaps.record).
+    // position: {x, y}, off, vrr, hdr, primary } }. Applied at once;
+    // KScreen saves them.
+    function setOutputs(changes, done) {
+        KScreen.setOutputs(changes, done);
     }
 
     function refreshOutputs() {

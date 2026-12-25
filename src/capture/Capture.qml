@@ -232,12 +232,12 @@ Singleton {
             shootScreen();
     }
 
-    // The focused window on its own (capabilities.windowRecording: KWin's
-    // stream_window, which follows the window as it moves).
+    // The focused window on its own (KWin's stream_window,
+    // which follows the window as it moves).
     function recordWindow() {
         const w = Compositor.focusedWindow;
         const uuid = w ? KWin.uuid(w.id) : "";
-        if (!(Compositor.capabilities.windowRecording ?? false) || uuid === "") {
+        if (uuid === "") {
             failed("No window to record", "Focus a window first");
             return;
         }
@@ -907,7 +907,7 @@ Singleton {
         function recordScreen(): void {
             root.capture("record", "screen", 0);
         }
-        // KWin only (capabilities.windowRecording): the focused window.
+        // The focused window.
         function recordWindow(): void {
             root.capture("record", "window", 0);
         }

@@ -77,12 +77,12 @@ Singleton {
     // really has behind it.
     property real blurSigma: 0
     FileView {
-        path: Compositor.session === "kwin" ? `${Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"}/kwinrc` : ""
+        path: Compositor.kde ? `${Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"}/kwinrc` : ""
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
         onLoaded: root.blurSigma = Glass.kwinBlur(text())
-        onLoadFailed: root.blurSigma = Compositor.session === "kwin" ? Glass.kwinBlur("") : 0
+        onLoadFailed: root.blurSigma = Compositor.kde ? Glass.kwinBlur("") : 0
     }
 
     function request(screen, path, w, h, focus, sigma) {

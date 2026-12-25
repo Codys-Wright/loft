@@ -20,7 +20,7 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property bool enabled: Compositor.backend === "kwin" && Compositor.capabilities.windowThumbnails === true && KWin.available
+    readonly property bool enabled: KWin.available
     readonly property string dir: `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/loft-kwin-thumbs/${Quickshell.env("WAYLAND_DISPLAY") || "wayland"}`
     // The longer side of a still, px (the dock preview's cards are 196×124,
     // the switcher's cells at most 220 wide; ×2 for HiDPI).

@@ -19,7 +19,7 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property bool wanted: Compositor.backend === "kwin"
+    readonly property bool wanted: Compositor.kde
     property real speed: 1
     property var steps: [4, 2, 1.5, 1, 0.75, 0.5, 0]
     property var choices: []
