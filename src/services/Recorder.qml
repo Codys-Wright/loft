@@ -53,7 +53,9 @@ Singleton {
     property bool stopping: false
     // Resumed while the paused part was still being written.
     property bool resumeWanted: false
-    // Stopped recordings waiting to be joined: [{ out, parts }].
+    // Why, in the recorder's own words (for the notice).
+    property string why: ""
+    // Stopped recordings waiting to be joined: [{ out, parts, why }].
     property var joins: []
 
     // opts: { output: name } or { geometry: "x,y WxH" (logical, like slurp),
@@ -66,6 +68,7 @@ Singleton {
         elapsed = 0;
         paused = false;
         failed = false;
+        why = "";
         stopping = false;
         resumeWanted = false;
         parts = [];
@@ -146,7 +149,7 @@ Singleton {
         const list = parts.map(p => p.mic !== "" ? `${p.video}:${p.mic}` : p.video);
         active = false;
         paused = false;
-        joins = joins.concat([{ out: output, parts: list }]);
+        joins = joins.concat([{ out: output, parts: list, why: why }]);
         nextJoin();
     }
 
@@ -157,16 +160,25 @@ Singleton {
         const [j, ...rest] = joins;
         joins = rest;
         join.out = j.out;
+        join.why = j.why;
         join.command = ["loft", "capture", "join", j.out].concat(j.parts);
         join.running = true;
     }
 
-    function done(path, ok) {
+    // All a failed program said goes to the log; the last line is returned
+    // (for the notice).
+    function lastWords(text) {
+        console.warn(`Recorder: ${text.trim()}`);
+        return text.trim().split("\n").slice(-1)[0].trim().replace(/^(Error|loft): /, "");
+    }
+
+    // why: what went wrong (there is no file to point at then).
+    function done(path, ok, why) {
         Notifications.show({
             appName: "Screen Recording",
             appIcon: "media-record",
             summary: ok ? "Recording saved" : "Recording failed",
-            body: path.replace(Quickshell.env("HOME"), "~"),
+            body: ok || why === "" ? path.replace(Quickshell.env("HOME"), "~") : why,
             image: "",
             actions: []
         });
@@ -175,10 +187,15 @@ Singleton {
 
     Process {
         id: proc
+        stderr: StdioCollector {
+            id: procErr
+        }
         onExited: (code, status) => {
             if (!root.active)
                 return;
             root.failed = !(code === 0 || code === 130);
+            if (root.failed)
+                root.why = root.lastWords(procErr.text);
             if (root.stopping || root.failed) {
                 // Stopped, or the recorder gave up (a window closed, an
                 // error): what's recorded so far is the recording.
@@ -222,10 +239,15 @@ Singleton {
     Process {
         id: join
         property string out: ""
+        property string why: ""
+        stderr: StdioCollector {
+            id: joinErr
+        }
         onExited: code => {
             const path = out;
             out = "";
-            root.done(path, code === 0);
+            // The recorder's reason before the join's ("nothing to join").
+            root.done(path, code === 0, code === 0 || why !== "" ? why : root.lastWords(joinErr.text));
             root.nextJoin();
         }
     }
