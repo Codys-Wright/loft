@@ -13,6 +13,7 @@ each needs a reason to stay.
 | `nix/qt/nvidia-vaapi-driver-get-image.patch` | A crash when the GPU's memory is full | Send upstream |
 | `launcher/walker-set-query.patch` | A `!bang` in Spotlight turns into its search | Keep; could go upstream |
 | `launcher/walker-instant.patch` | Spotlight's first open is as fast as the next ones (KWIN.md §4.22) | Keep |
+| `launcher/elephant-query-order.patch` | Typing fast in Spotlight leaves the results of the whole text, not of an earlier one | Keep; could go upstream |
 
 KWin's are only in `loft-kwin-patched`, which a host runs through
 `programs.loft.plasma.kwinPackage`. Loft works on a stock KWin without them.

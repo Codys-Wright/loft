@@ -1,0 +1,156 @@
+Spotlight: the results shown belong to the last text typed.
+Upstream numbers a query, and cancels the one before it, inside the goroutine
+that answers it; typed fast, an older query could start last and win.
+
+--- a/internal/comm/comm.go
++++ b/internal/comm/comm.go
+@@ -124,6 +124,14 @@
+ 			continue
+ 		}
+ 
++		// A query takes its turn here, in the order the client sent it. Taken
++		// in its goroutine, an older query could start last, cancel the newer
++		// one and stay on screen.
++		if mType == QueryRequestHandlerPos {
++			go handlers.StartQuery(cid).Handle(format, cid, conn, p)
++			continue
++		}
++
+ 		go registry[mType].Handle(format, cid, conn, p)
+ 	}
+ }
+--- a/internal/comm/handlers/queryrequesthandler.go
++++ b/internal/comm/handlers/queryrequesthandler.go
+@@ -39,7 +39,27 @@
+ 	qid                              atomic.Uint32
+ )
+ 
+-type QueryRequest struct{}
++type QueryRequest struct {
++	qid    uint32
++	ctx    context.Context
++	cancel context.CancelFunc
++}
++
++// StartQuery numbers a query and cancels the connection's previous one. Call
++// it in the order the queries came in; Handle may then run in any order.
++func StartQuery(cid uint32) *QueryRequest {
++	ctx, cancel := context.WithCancel(context.Background())
++
++	queryMutex.Lock()
++	defer queryMutex.Unlock()
++
++	if val, ok := queries[cid]; ok && val != nil {
++		val()
++	}
++	queries[cid] = cancel
++
++	return &QueryRequest{qid: qid.Add(1), ctx: ctx, cancel: cancel}
++}
+ 
+ func UpdateItem(format uint8, query string, conn net.Conn, item *pb.QueryResponse_Item) {
+ 	req := pb.QueryResponse{
+@@ -78,8 +98,12 @@
+ }
+ 
+ func (h *QueryRequest) Handle(format uint8, cid uint32, conn net.Conn, data []byte) {
+-	qid.Add(1)
+-	qqid := qid.Load()
++	if h.ctx == nil {
++		h = StartQuery(cid)
++	}
++	defer h.cancel()
++
++	qqid, ctx := h.qid, h.ctx
+ 
+ 	start := time.Now()
+ 
+@@ -110,21 +134,6 @@
+ 		}
+ 	}
+ 
+-	queryMutex.Lock()
+-
+-	ctx, cancel := context.WithCancel(context.Background())
+-	defer cancel()
+-
+-	if val, ok := queries[cid]; ok {
+-		if val != nil {
+-			val()
+-		}
+-		queries[cid] = cancel
+-	} else {
+-		queries[cid] = cancel
+-	}
+-	queryMutex.Unlock()
+-
+ 	isCncld := func() bool {
+ 		select {
+ 		case <-ctx.Done():
+--- a/internal/comm/order_test.go
++++ b/internal/comm/order_test.go
+@@ -0,0 +1,64 @@
++package comm
++
++import (
++	"encoding/binary"
++	"encoding/json"
++	"fmt"
++	"io"
++	"net"
++	"testing"
++	"time"
++
++	"github.com/abenz1267/elephant/v2/internal/comm/handlers"
++	"github.com/abenz1267/elephant/v2/internal/providers"
++	"github.com/abenz1267/elephant/v2/pkg/pb/pb"
++)
++
++// Typing fast sends a query per key. The last one's results must be the last
++// to arrive, under the highest number, whichever goroutine runs first.
++func TestLastQueryWins(t *testing.T) {
++	providers.Providers = map[string]providers.Provider{"echo": {
++		Query: func(_ net.Conn, query string, _ bool, _ bool, _ uint8) []*pb.QueryResponse_Item {
++			return []*pb.QueryResponse_Item{{Identifier: "echo", Text: query, Provider: "echo"}}
++		},
++	}}
++
++	for round := range 300 {
++		client, server := net.Pipe()
++		go handle(server, uint32(1000+round))
++
++		last := "q9"
++		go func() {
++			for i := range 10 {
++				body, _ := json.Marshal(&pb.QueryRequest{
++					Providers: []string{"echo"}, Query: fmt.Sprintf("q%d", i), Maxresults: 5,
++				})
++				msg := []byte{QueryRequestHandlerPos, JSON}
++				msg = binary.BigEndian.AppendUint32(msg, uint32(len(body)))
++				client.Write(append(msg, body...))
++			}
++		}()
++
++		shown, top := "", int32(0)
++		client.SetReadDeadline(time.Now().Add(2 * time.Second))
++		for shown != last {
++			head := make([]byte, 5)
++			if _, err := io.ReadFull(client, head); err != nil {
++				t.Fatalf("round %d: the list stays on %q, typed %q", round, shown, last)
++			}
++			body := make([]byte, binary.BigEndian.Uint32(head[1:]))
++			io.ReadFull(client, body)
++			if head[0] != handlers.QueryItem {
++				continue
++			}
++			resp := &pb.QueryResponse{}
++			if err := json.Unmarshal(body, resp); err != nil {
++				t.Fatal(err)
++			}
++			if resp.Qid > top {
++				shown, top = resp.Item.Text, resp.Qid
++			}
++		}
++		client.Close()
++	}
++}
