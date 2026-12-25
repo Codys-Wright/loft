@@ -51,9 +51,17 @@ Singleton {
     function setRepeat(delay, rate) {
         repeatDelay = delay;
         repeatRate = rate;
+        if (writer.running)
+            writer.again = true;
+        else
+            writeRepeat();
+    }
+
+    function writeRepeat() {
+        writer.again = false;
         writer.command = ["sh", "-c", 'kwriteconfig6 --notify --file kcminputrc --group Keyboard --key KeyRepeat repeat'
             + ' && kwriteconfig6 --notify --file kcminputrc --group Keyboard --key RepeatDelay "$1"'
-            + ' && kwriteconfig6 --notify --file kcminputrc --group Keyboard --key RepeatRate "$2"', "sh", String(delay), String(rate)];
+            + ' && kwriteconfig6 --notify --file kcminputrc --group Keyboard --key RepeatRate "$2"', "sh", String(repeatDelay), String(repeatRate)];
         writer.running = true;
     }
 
@@ -128,6 +136,8 @@ Singleton {
             + '$(kreadconfig6 --file kcminputrc --group Keyboard --key RepeatRate --default 25)"']
         stdout: StdioCollector {
             onStreamFinished: {
+                if (writer.running) // read before the change being written
+                    return;
                 const [d, r] = text.trim().split(/\s+/).map(Number);
                 if (d > 0)
                     root.repeatDelay = Math.round(d);
@@ -189,9 +199,13 @@ Singleton {
 
     Process {
         id: writer
+        // Changed while it wrote: write the last values too.
+        property bool again: false
         onExited: code => {
             if (code !== 0)
                 console.warn(`KdeInput: kwriteconfig6 failed (${code})`);
+            if (again)
+                root.writeRepeat();
         }
     }
 }

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# loft media probe / clean scan / clean schedule set, each slow.
+case "$1 $2" in
+  "media probe")
+    sleep 0.5; shift 2
+    printf '['; sep=""
+    for f; do printf '%s{"path": "%s", "kind": "video"}' "$sep" "$f"; sep=", "; done
+    echo ']' ;;
+  "clean scan") # what was saved when it began
+    read -r every days < "$T/schedule" 2> /dev/null || { every=weekly; days=30; }
+    sleep 1
+    echo "{\"caches\": [], \"schedule\": {\"every\": \"$every\", \"olderThanDays\": $days, \"categories\": [\"group:Apps\"]}}" ;;
+  "clean schedule") # set --every E --older-than N …
+    sleep 0.5; echo "$5 $7" > "$T/schedule"; echo '{}' ;;
+esac

@@ -93,7 +93,18 @@ Singleton {
             pickOp();
             return;
         }
-        prober.command = ["loft", "media", "probe"].concat(fresh);
+        toProbe = toProbe.concat(fresh);
+        if (!prober.running)
+            probe();
+    }
+
+    // Files added while others are still being read wait here.
+    property var toProbe: []
+    function probe() {
+        if (toProbe.length === 0)
+            return;
+        prober.command = ["loft", "media", "probe"].concat(toProbe);
+        toProbe = [];
         prober.running = true;
     }
 
@@ -134,6 +145,7 @@ Singleton {
 
     Process {
         id: prober
+        onExited: root.probe()
         stdout: StdioCollector {
             onStreamFinished: {
                 try {

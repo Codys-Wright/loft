@@ -70,6 +70,8 @@
 #   display-changes  what Settings → Displays applies and puts back (src/settings/displaychanges.js)
 #   recorder        two recordings right after each other are each announced under their own
 #                   name (src/services/Recorder.qml in Quickshell, fake recorders)
+#   quick-changes   a second change while the command for the first runs isn't lost: Media Tools'
+#                   files, the key repeat, the Cleaner's schedule (real services, slow fakes)
 #   keepawake       which logind locks Keep Awake takes (src/services/keepawake.js)
 #   names           names in lists: apps without one show and sort by their app ID
 #                   (src/services/names.js), and no name sort in src/ goes around it
@@ -206,6 +208,11 @@
 
         recorder = check "recorder" [ pkgs.quickshell ] ''
           bash ${../tests/recorder}/run.sh ${../src/services/Recorder.qml}
+          touch $out
+        '';
+
+        quick-changes = check "quick-changes" [ pkgs.quickshell ] ''
+          bash ${../tests/quick-changes}/run.sh ${../src/services}
           touch $out
         '';
 

@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# kwriteconfig6 --notify --file F --group G --key KEY VALUE
+sleep 0.2
+echo "$8" > "$T/$7"
