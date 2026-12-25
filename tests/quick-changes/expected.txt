@@ -1,0 +1,5 @@
+files a.mp4 b.mp4 c.mp4
+repeat 250 40
+schedule daily 7
+saved schedule daily 7
+saved repeat 250 40
