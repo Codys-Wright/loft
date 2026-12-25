@@ -610,7 +610,9 @@ on `QT_PLUGIN_PATH`.
 
 **Shortcuts** (`cli/loft/kwinkeys.py`, `loft keys kwin render|claim|release`).
 `loft-plasma-shell.service` runs `loft-plasma-shortcuts load` after start and
-`unload` after stop:
+`unload` after stop, and the shell runs `reload` after each change in
+Settings → Keyboard Shortcuts (only the changed names are registered again, and keys Loft
+no longer uses go back to KDE):
 
 1. **render**: shortcuts/shell-binds.kdl.in (IPC command filled in) plus
    `<state>/overrides/desktop.json` (disabled keys dropped, moved and custom

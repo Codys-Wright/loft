@@ -98,7 +98,8 @@ start_session() {
   mkdir -p "${held_file%/*}"; chmod 700 "${held_file%/*}"; : > "$held_file"
   start_system || return 1
   # shellcheck disable=SC2086 # a scenario's `# session:` line is several words
-  "$dev" --session "$session" --compositor kwin --writable "$art" --kwin-env "LOFT_DEV_HELD_KEYS=$held_file" ${session_args:-} "$root" & dev_pid=$!
+  "$dev" --session "$session" --compositor kwin --writable "$art" --kwin-env "LOFT_DEV_HELD_KEYS=$held_file" \
+    --kwin-env "LOFT_PLASMA_SHORTCUTS=${held_file%/*}/plasma-shortcuts" ${session_args:-} "$root" & dev_pid=$!
   local end=$((SECONDS + ready_timeout)) p
   until [ -f "$(session_env)" ] && shell_ready > /dev/null 2>&1; do
     kill -0 "$dev_pid" 2> /dev/null || die "loft-dev exited early" || return 1
@@ -124,13 +125,32 @@ load_keys() {
   local d="$XDG_RUNTIME_DIR/loft-dev-$session" k
   k="$d/run/loft/plasma-keys"
   sed "s|@IPC@|\"quickshell\" \"ipc\" \"--path\" \"$root/src\" \"call\"|g" "$root/shortcuts/shell-binds.kdl.in" > "$d/shell-binds.kdl"
-  in_session "$d/bin/loft" keys kwin render --binds "$d/shell-binds.kdl" --out "$k" --overrides /dev/null || return 1
+  # The unit's loft-plasma-shortcuts, for this session: the shell (`reload`,
+  # after a change in Settings) and loft-kwin (`heal`) call it too.
+  cat > "$d/plasma-shortcuts" << EOF
+#!$BASH
+d="$d" k="$k"
+EOF
+  cat >> "$d/plasma-shortcuts" << 'EOF'
+kwin() { qdbus org.kde.KWin /Scripting "org.kde.kwin.Scripting.$@"; }
+run() { kwin loadScript "$k/loft-keys.js" loft-keys && kwin start; }
+keys() { "$d/bin/loft" keys kwin "$@"; }
+claim() { keys claim "$@" --names "$k/names" --record "$d/keys-taken.json" --address "$DBUS_SESSION_BUS_ADDRESS"; }
+case "$1" in
+  load) keys render --binds "$d/shell-binds.kdl" --out "$k" && run && claim ;;
+  heal) [ "$(kwin isScriptLoaded loft-keys)" != false ] || run ;;
+  reload)
+    rm -rf "$k.new"
+    keys render --binds "$d/shell-binds.kdl" --out "$k.new" && stale="$(keys stale --old "$k" --new "$k.new")" || exit 1
+    kwin unloadScript loft-keys
+    for name in $stale; do qdbus org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.unregister kwin "$name"; done
+    rm -rf "$k"; mv "$k.new" "$k"
+    run && claim --changed ;;
+esac
+EOF
+  chmod +x "$d/plasma-shortcuts"
   key_units "$k" & units_pid=$!
-  in_session qdbus org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$k/loft-keys.js" loft-keys || return 1
-  in_session qdbus org.kde.KWin /Scripting org.kde.kwin.Scripting.start || return 1
-  # shellcheck disable=SC2016
-  in_session bash -c '"$1" keys kwin claim --names "$2" --record "$3" --address "$DBUS_SESSION_BUS_ADDRESS"' \
-    _ "$d/bin/loft" "$k/names" "$d/keys-taken.json" || return 1
+  in_session "$d/plasma-shortcuts" load || return 1
   # Registered: every name the renderer wrote is in kglobalaccel.
   in_session qdbus org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.shortcutNames | grep -x loft-switcher-next > /dev/null
 }
