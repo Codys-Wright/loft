@@ -50,8 +50,7 @@ fed by `loft-kwin`, and `tests/lint_compositor.sh` keeps anything else from reac
 | workspace | `id`, `idx` (1-based, per output), `name`, `output` (connector), `is_active` (per output), `is_focused` (global), `is_urgent`, `active_window_id`: one per (desktop × output) |
 | other | `available`, `windows`, `workspaces`, `windowMap`, `workspaceMap`, `focusedWindow`, `focusedWorkspace`, `overviewOpen`, `keyboardLayouts {names, current_idx}`, `workspacesOn(output)`, `windowsOn(wsId)` |
 
-**Events and actions** are the signals and functions of `Compositor.qml`. The only
-capability left is `sessionLock` (false: Lock.qml hands over to Plasma's locker, #105).
+**Events and actions** are the signals and functions of `Compositor.qml`.
 
 ## 3. Getting the data out of KWin
 
@@ -302,7 +301,7 @@ and the first sync would have renamed the current Activity and added duplicates.
 
 **Done** (step 8): `lock/plasma/` → package `loft-plasma-lockscreen` (`nix/lock.nix`).
 
-KWin can't host Loft's `WlSessionLock`, but Plasma 6's greeter is themeable.
+KWin has no `ext-session-lock`, so the shell can't lock, but Plasma 6's greeter is themeable.
 `kscreenlocker_greet` (6.8.2) loads `contents/lockscreen/LockScreen.qml` from a
 Plasma **shell package**, picked by `PLASMA_DEFAULT_SHELL` (default
 `org.kde.plasma.desktop`), unless `plasmashellrc [Shell] ShellPackage` is set.

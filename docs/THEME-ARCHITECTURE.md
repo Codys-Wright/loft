@@ -212,10 +212,9 @@ customization patch `{"glass": {"opacity": 0.35}}`. `terminals.opacity: null` me
 (§4.4), not material data. It clamps the resolved material (flat fills, `blur.enabled =
 false`, menu bar background on), so every material behaves the same under it.
 
-`windows` is app windows' translucency: theme.json `windows` (off without blur, so a
-glassless theme and Reduce Transparency keep windows opaque). Settings → Spaces & Windows →
-Window Rules overrides it per user and per app. KWin has no side of it yet, so other apps'
-windows stay opaque (#110). `blur.xray` is kept from Loft's niri days and nothing reads it.
+`windows` is app windows' translucency: theme.json `windows`. The theme gives the opacities;
+fading stays off until it's turned on in Settings → Spaces & Windows → Window Rules, per user
+or per app ([KWIN.md](KWIN.md) §4.23), and Reduce Transparency turns it off. `blur.xray` is kept from Loft's niri days and nothing reads it.
 
 Rendered into: shell `Theme.glass*` tokens, kitty
 `background_opacity` / `background_blur`, Ghostty opacity, `walker.css` glass.

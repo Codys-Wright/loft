@@ -289,7 +289,8 @@ the runtime layer drives, so the two don't fight.
 - The shell asks for blur per surface through `ext-background-effect`
   (`BackgroundEffect.blurRegion`), which KWin implements.
 - Windows: kitty `background_blur 1`, Ghostty's own option, Kvantum for Qt apps (KWIN.md
-  §4.14). Translucency for every other window has no KWin side yet (#110).
+  §4.14). KWin blurs only behind windows that ask, so other apps' windows can fade (off by
+  default, KWIN.md §4.23) but not frost.
 - A per-theme `glass` block decides intensity and can turn blur off entirely.
 
 ### 4.4 Shell (`loft-shell`)
@@ -332,7 +333,7 @@ src/
   design) and falls back to our default design (mac-style: big clock, glass
   card over the blurred wallpaper, avatar, password pill) colored by the
   palette. Through the shim, the *same* design runs as the **SDDM greeter**
-  and as the **Quickshell lock screen** (`WlSessionLock` + PAM).
+  and in **Plasma's locker** ([KWIN.md](KWIN.md) §4.3).
   - Installing or switching lock designs never needs a rebuild, and SDDM's
     configured theme name never changes.
   - qylock themes (`loft theme install qylock:…`) drop straight in, because
@@ -348,8 +349,7 @@ src/
   theme is machine-wide, and the lock theme is per user.
 - Integration: replace `theme = "MacTahoe-Dark"` in `sddm.nix` (otherwise a
   conflicting definition). Add qt6 multimedia/svg/5compat + gstreamer to the
-  greeter's `extraPackages` so video backgrounds work. Drop swaylock and
-  route swayidle → `loft-lock`. Don't use qylock's `lock.sh` (it
+  greeter's `extraPackages` so video backgrounds work. Don't use qylock's `lock.sh` (it
   `killall -9`s other lockers) or its flake module.
 
 ### 4.6 Launcher (walker)
@@ -477,7 +477,6 @@ design decisions from them that still hold.
 **Open**
 - Cut over the remaining hosts (#4, [CUTOVER.md](CUTOVER.md)).
 - Daily use on the real desktops, checked by hand (#75), and tests for the shell (#78).
-- Window opacity, blur and glass rules under KWin (#110).
 - voyager's side of the keyboard (§5).
 
 ---
