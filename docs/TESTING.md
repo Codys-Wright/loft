@@ -355,6 +355,11 @@ playing / held and how they decode, wallpaper surfaces, child processes and relo
 the shell's children by name (duplicate long-running helpers, zombies) and the journal's
 `vaExportSurfaceHandle failed` count. Exit 1 on trouble. In a session: `LOFT_SESSION=NAME loft
 --dev doctor perf --pid <the session shell's pid>` (`ls $XDG_RUNTIME_DIR/loft-dev-NAME/run/quickshell/by-pid/`).
+**What does it wait for?** `loft doctor stalls [SECONDS]` watches the shell's main thread
+through `/proc` (it changes nothing) while you use the desktop, and prints each stall of 50 ms or
+more with its cause: computing, waiting for a CPU core, another thread, the graphics driver, or
+memory.
+
 `quickshell ipc … call videowallpapers stats` lists every player (screen, display copy or
 original, size, playing, why it is held).
 
