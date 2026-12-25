@@ -246,38 +246,14 @@ Singleton {
     }
 
     // ── Open at Login ────────────────────────────────────────────────────
-    property var loginItems: []
+    readonly property var loginItems: LoginItems.ids // read from the start
 
     function openAtLogin(appId) {
         return loginItems.includes(entryId(appId));
     }
 
     function setOpenAtLogin(appId, on) {
-        Quickshell.execDetached(["sh", "-c", 'loft dock autostart set "$1" "$2" >/dev/null; true', "loft-dock", entryId(appId), on ? "on" : "off"]);
-        // Optimistic; re-read shortly.
-        const l = loginItems.filter(i => i !== entryId(appId));
-        if (on)
-            l.push(entryId(appId));
-        loginItems = l;
-        loginRefresh.restart();
-    }
-
-    Process {
-        id: loginList
-        command: ["loft", "dock", "autostart", "list"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    root.loginItems = JSON.parse(text).enabled ?? [];
-                } catch (e) {}
-            }
-        }
-    }
-
-    Timer {
-        id: loginRefresh
-        interval: 700
-        onTriggered: loginList.running = true
+        LoginItems.set(entryId(appId), on);
     }
 
     // Start the Open-at-Login apps once per session (unless systemd's
@@ -558,7 +534,6 @@ Singleton {
 
     Component.onCompleted: {
         refreshRecents();
-        loginList.running = true;
         autostartRun.running = true;
     }
 }
