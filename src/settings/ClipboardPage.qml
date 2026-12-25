@@ -138,6 +138,8 @@ ColumnLayout {
 
         SettingsRow {
             label: "Clear when the screen locks"
+            // KWin empties it while locked; only a recorded copy can come back.
+            hint: ClipboardConfig.autoClear.onLock || ClipboardConfig.history.record ? "" : "Without the history, KDE clears it at every lock anyway"
             SettingsSwitch {
                 checked: ClipboardConfig.autoClear.onLock
                 onToggled: on => ClipboardConfig.autoClear.onLock = on
