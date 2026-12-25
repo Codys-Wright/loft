@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "fileurl.js" as FileUrl
 
 // What the dock knows beyond the windows: recent files per app (recently-used.xbel
 // + editor workspaces, via `loft dock recents`), Open at Login (XDG
@@ -454,7 +455,7 @@ Singleton {
     function fileIcons(item, thumbs) {
         const out = [];
         if (thumbs !== false && item.thumb)
-            out.push("file://" + item.thumb);
+            out.push(FileUrl.source(item.thumb));
         for (const n of [item.icon, item.generic, item.dir ? "folder" : "text-x-generic", "unknown"]) {
             const p = n ? Apps.themed(n) : "";
             if (p && !out.includes(p))

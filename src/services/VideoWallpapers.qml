@@ -6,6 +6,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.UPower
 import qs.services
+import "fileurl.js" as FileUrl
 
 // Live (video) wallpapers: when they may play, the display-sized copies they
 // play from, and what is playing now (for `perf status` / `loft doctor perf`).
@@ -169,7 +170,7 @@ Singleton {
         busyKey = queue[0];
         queue = queue.slice(1);
         const [video, crop, w, h] = busyKey.split("|");
-        const path = video.startsWith("file://") ? video.slice(7) : video;
+        const path = FileUrl.path(video);
         maker.command = ["nice", "-n", "15", "loft", "wallpaper", "video-variant", path, "--crop", crop, "--size", `${w}x${h}`, "--json"];
         maker.running = true;
     }

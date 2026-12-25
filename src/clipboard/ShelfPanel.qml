@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import qs.components
 import qs.services
 import "glyphs.js" as G
+import "../services/fileurl.js" as FileUrl
 
 // The Shelf: a glass tray at the screen edge to park files, links and text.
 //
@@ -284,7 +285,7 @@ PanelWindow {
                             Drag.supportedActions: Qt.CopyAction | Qt.LinkAction
                             Drag.proposedAction: Qt.CopyAction
                             Drag.mimeData: root.mimeFor(card.modelData)
-                            Drag.imageSource: root.isImageFile(card.modelData) ? "file://" + card.modelData.value : ""
+                            Drag.imageSource: root.isImageFile(card.modelData) ? FileUrl.source(card.modelData.value) : ""
                             Drag.hotSpot.x: 20
                             Drag.hotSpot.y: 20
                         }
@@ -328,7 +329,7 @@ PanelWindow {
                                 Image {
                                     id: thumb
                                     anchors.fill: parent
-                                    source: root.isImageFile(card.modelData) ? "file://" + card.modelData.value : ""
+                                    source: root.isImageFile(card.modelData) ? FileUrl.source(card.modelData.value) : ""
                                     sourceSize: Qt.size(72, 72)
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true

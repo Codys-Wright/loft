@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.components
 import qs.services
+import "../services/fileurl.js" as FileUrl
 
 // A capture pinned above everything (layer shell, so it stays on top of
 // every window): drag to move, scroll to resize, double-click to annotate,
@@ -63,7 +64,7 @@ PanelWindow {
             Image {
                 id: img
                 anchors.fill: parent
-                source: "file://" + root.pin.path
+                source: FileUrl.source(root.pin.path)
                 fillMode: Image.PreserveAspectFit
                 cache: false
                 mipmap: true
