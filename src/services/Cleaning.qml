@@ -5,26 +5,37 @@ import Quickshell
 import Quickshell.Io
 
 // Cleaning Mode: wipe the keyboard and screens without typing into apps or
-// firing shortcuts. everyday/CleaningMode.qml shows it as an
-// ext-session-lock (one dark surface per display), so niri routes every key
-// and click to it and runs no binds except allow-when-locked ones (see
-// docs/FEATURES.md). Leave by holding Esc, when the timer runs out, or over
-// IPC from elsewhere (ssh):
+// firing shortcuts. everyday/CleaningMode.qml covers every display and takes
+// the keyboard, KWin's shortcuts included, and reports here once input is
+// really blocked: only then is it `active`. If that doesn't come, or is lost
+// (something else took the keyboard), it ends and says so.
+//
+// Ways out: the timer, always (here, not in the surfaces: at most maxSeconds);
+// holding Esc or the button on screen; Esc five times; or, from elsewhere (ssh):
 //
 //   qs ipc call cleaning start | stop | toggle | status
+//
+// Nothing outlives the shell: if it dies, KWin drops its surfaces and with
+// them the block.
 Singleton {
     id: root
 
-    // Kept across hot reloads: the new lock takes the old one over.
-    property alias active: persist.active
-    // ms since the epoch when it ends by itself (0 = only by hand).
+    readonly property int maxSeconds: 300
+
+    // The surfaces should be up. Kept across hot reloads.
+    property alias wanted: persist.wanted
+    // ms since the epoch when it ends by itself.
     property alias endsAt: persist.endsAt
     property alias startedAt: persist.startedAt
+
+    // Set by the surfaces: keys, clicks and KWin's shortcuts come to them.
+    property bool blocked: false
+    readonly property bool active: wanted && blocked
 
     PersistentProperties {
         id: persist
         reloadableId: "cleaning"
-        property bool active: false
+        property bool wanted: false
         property real endsAt: 0
         property real startedAt: 0
     }
@@ -33,23 +44,41 @@ Singleton {
     property real holdProgress: 0
 
     function start() {
-        if (active || !Features.on("cleaningMode") || LockState.locked)
+        if (wanted || !Features.on("cleaningMode") || LockState.locked)
             return;
+        // 0 was "Never" in older settings: there is always an end.
         const s = EverydayConfig.cleaning.seconds;
         startedAt = Date.now();
-        endsAt = s > 0 ? startedAt + s * 1000 : 0;
+        endsAt = startedAt + (s > 0 ? Math.min(s, maxSeconds) : maxSeconds) * 1000;
         holdProgress = 0;
-        active = true;
+        wanted = true;
     }
 
     function stop() {
-        active = false;
+        wanted = false;
+        blocked = false;
         endsAt = 0;
         holdProgress = 0;
     }
 
     function toggle() {
-        active ? stop() : start();
+        wanted ? stop() : start();
+    }
+
+    // Not by the clock alone: one set back would move the end away.
+    Timer {
+        running: root.wanted
+        interval: Math.max(1, Math.min(root.endsAt - root.startedAt, root.maxSeconds * 1000))
+        onTriggered: root.stop()
+    }
+
+    Timer {
+        running: root.wanted && !root.blocked
+        interval: 2000
+        onTriggered: {
+            root.stop();
+            Quickshell.execDetached(["notify-send", "-a", "Loft", "-i", "dialog-warning", "Cleaning Mode is off", "The keyboard and mouse couldn't be blocked, so keys and clicks reach your apps."]);
+        }
     }
 
     IpcHandler {
@@ -65,9 +94,9 @@ Singleton {
             root.toggle();
         }
         function status(): string {
-            if (!root.active)
+            if (!root.wanted)
                 return "off";
-            return root.endsAt > 0 ? `on ${Math.max(0, Math.ceil((root.endsAt - Date.now()) / 1000))}s` : "on";
+            return root.active ? `on ${Math.max(0, Math.ceil((root.endsAt - Date.now()) / 1000))}s` : "starting";
         }
     }
 }

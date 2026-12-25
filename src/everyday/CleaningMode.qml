@@ -1,76 +1,77 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import Quickshell.Wayland
 import qs.components
 import qs.services
 
-// Cleaning Mode's surfaces (state: services/Cleaning.qml). An
-// ext-session-lock rather than layer surfaces: while a session is locked
-// niri sends every key and click to the lock surfaces and runs only binds
-// marked allow-when-locked (+ quit / VT switch / suspend / monitor power),
-// so wiping the keyboard can't type into apps or fire shortcuts. An
-// exclusive-keyboard layer surface would still let niri run every bind.
+// Cleaning Mode's surfaces (state and timer: services/Cleaning.qml): one on
+// the overlay layer of every display, over everything, taking every click.
+// One of them has the keyboard, exclusively, and inhibits KWin's shortcuts
+// (keyboard-shortcuts-inhibit), so keys can neither type into apps nor fire
+// a shortcut. Input counts as blocked once it has both. Not covered: the
+// power button, and switching to a text console (Ctrl+Alt+F…).
 //
-// Leave: hold Esc (or the key Esc becomes when held, e.g. xremap's
-// Esc-hold → Alt_R = ISO_Level3_Shift), the timer, or `cleaning stop`. In
-// Plasma the hold is xremap's private WM key (cli/loft/keys.py) and sends no
-// key on its own, so there only the timer and `cleaning stop` end it.
+// Leave: hold Esc or the button on screen, or press Esc five times. The taps
+// are for the keyboard layer, where holding Esc is xremap's private WM key
+// and sends nothing (cli/loft/keys.py); a tap still sends Esc.
 Scope {
     id: root
 
     readonly property int holdMs: Math.max(1, EverydayConfig.cleaning.holdSeconds) * 1000
+    readonly property int tapsToExit: 5
     property real now: Date.now()
-    readonly property real remaining: Cleaning.endsAt > 0 ? Math.max(0, Cleaning.endsAt - now) : 0
+    readonly property real remaining: Math.max(0, Cleaning.endsAt - now)
 
-    // If the shell dies mid-clean, niri keeps the screen locked with nothing
-    // on it. This marker lets the restarted shell hand over to the real lock
-    // screen (password), so there's always a way back.
-    readonly property string marker: `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/loft-cleaning.${Quickshell.env("WAYLAND_DISPLAY") || "wayland"}`
+    // The display whose surface has the keyboard: where you were, else the first.
+    property string keyScreen: ""
+    readonly property string keyScreenNow: Quickshell.screens.some(s => s.name === keyScreen) ? keyScreen : (Quickshell.screens[0]?.name ?? "")
 
+    function begin() {
+        now = Date.now();
+        taps = 0;
+        keyScreen = Compositor.focusedWorkspace?.output ?? "";
+    }
+    Component.onCompleted: if (Cleaning.wanted)
+        begin()
     Connections {
         target: Cleaning
-        function onActiveChanged() {
-            if (Cleaning.active) {
-                markerFile.setText(`${Date.now()}\n`);
-                root.now = Date.now();
+        function onWantedChanged() {
+            if (Cleaning.wanted) {
+                root.begin();
             } else {
-                Quickshell.execDetached(["rm", "-f", root.marker]);
+                fill.stop();
+                drain.stop();
+                root.holding = false;
             }
         }
     }
 
-    FileView {
-        id: markerFile
-        path: root.marker
-        printErrors: false
-        // Present at startup without an active clean: the last shell died.
-        onLoaded: if (!Cleaning.active) {
-            Quickshell.execDetached(["rm", "-f", root.marker]);
-            LockState.requestLock();
+    // A trackpad gesture or a hot corner isn't a key or a click on a surface:
+    // put the overview they open away again.
+    Connections {
+        target: Compositor
+        enabled: Cleaning.wanted
+        function onOverviewOpenChanged() {
+            if (Compositor.overviewOpen)
+                Compositor.toggleOverview();
         }
     }
 
     Timer {
-        running: Cleaning.active
+        running: Cleaning.wanted
         interval: 250
         repeat: true
-        onTriggered: {
-            root.now = Date.now();
-            if (Cleaning.endsAt > 0 && root.now >= Cleaning.endsAt)
-                Cleaning.stop();
-        }
+        onTriggered: root.now = Date.now()
     }
 
-    // Hold-to-exit: the progress fills while the key is down, then ends it.
+    // ── Hold to exit: the progress fills while it's held, then ends it ───
     property bool holding: false
     NumberAnimation {
         id: fill
         target: Cleaning
         property: "holdProgress"
         to: 1
-        duration: root.holdMs * (1 - Cleaning.holdProgress)
         onFinished: if (root.holding && Cleaning.holdProgress >= 1)
             Cleaning.stop()
     }
@@ -83,13 +84,8 @@ Scope {
         easing.type: Easing.OutCubic
     }
 
-    function isExitKey(key) {
-        return key === Qt.Key_Escape || key === Qt.Key_AltGr;
-    }
-
-    function press(event) {
-        event.accepted = true;
-        if (!isExitKey(event.key) || event.isAutoRepeat || holding)
+    function hold() {
+        if (holding)
             return;
         holding = true;
         drain.stop();
@@ -97,21 +93,82 @@ Scope {
         fill.start();
     }
 
-    function release(event) {
-        event.accepted = true;
-        if (!isExitKey(event.key) || event.isAutoRepeat)
+    function letGo() {
+        if (!holding)
             return;
         holding = false;
         fill.stop();
         drain.start();
     }
 
-    WlSessionLock {
-        locked: Cleaning.active
+    // ── Esc ──────────────────────────────────────────────────────────────
+    property int taps: 0
+    Timer {
+        id: tapWindow
+        interval: 3000
+        onTriggered: root.taps = 0
+    }
 
-        WlSessionLockSurface {
+    function press(event) {
+        event.accepted = true;
+        if (event.isAutoRepeat)
+            return;
+        if (event.key !== Qt.Key_Escape) {
+            // Another key in between: that's a cloth, not a finger.
+            taps = 0;
+            return;
+        }
+        if (taps === 0)
+            tapWindow.restart();
+        taps += 1;
+        if (taps >= tapsToExit)
+            Cleaning.stop();
+        else
+            hold();
+    }
+
+    function release(event) {
+        event.accepted = true;
+        if (event.key === Qt.Key_Escape && !event.isAutoRepeat)
+            letGo();
+    }
+
+    Variants {
+        model: Cleaning.wanted ? Quickshell.screens : []
+
+        PanelWindow {
             id: surface
+            required property var modelData
+            readonly property bool hasKeys: modelData.name === root.keyScreenNow
+            // Both: the keyboard, and KWin's shortcuts coming to it.
+            readonly property bool blocking: hasKeys && keys.Window.active && inhibitor.active
+
+            screen: modelData
+            anchors {
+                top: true
+                bottom: true
+                left: true
+                right: true
+            }
+            exclusionMode: ExclusionMode.Ignore
             color: "#000000"
+            WlrLayershell.namespace: "loft:cleaning"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: hasKeys ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+            ShortcutInhibitor {
+                id: inhibitor
+                window: surface
+                enabled: surface.hasKeys
+            }
+
+            Binding {
+                target: Cleaning
+                property: "blocked"
+                value: surface.blocking
+                when: surface.hasKeys && Cleaning.wanted
+                restoreMode: Binding.RestoreNone
+            }
 
             Item {
                 id: keys
@@ -119,7 +176,6 @@ Scope {
                 focus: true
                 Keys.onPressed: event => root.press(event)
                 Keys.onReleased: event => root.release(event)
-                Component.onCompleted: forceActiveFocus()
 
                 // Swallow every click and scroll.
                 MouseArea {
@@ -135,7 +191,7 @@ Scope {
                 spacing: 18
                 opacity: 0.92
 
-                // The timer ring with the seconds left (or a broom without one).
+                // The timer ring with the seconds left.
                 Item {
                     Layout.alignment: Qt.AlignHCenter
                     implicitWidth: 132
@@ -143,19 +199,18 @@ Scope {
 
                     ProgressRing {
                         anchors.fill: parent
-                        visible: Cleaning.endsAt > 0
                         lineWidth: 5
                         color: "#ffffff"
                         trackColor: Qt.rgba(1, 1, 1, 0.12)
-                        value: Cleaning.endsAt > 0 ? root.remaining / Math.max(1, Cleaning.endsAt - Cleaning.startedAt) : 0
+                        value: root.remaining / Math.max(1, Cleaning.endsAt - Cleaning.startedAt)
                     }
 
                     Text {
                         anchors.centerIn: parent
-                        text: Cleaning.endsAt > 0 ? String(Math.ceil(root.remaining / 1000)) : "󰃢"
+                        text: String(Math.ceil(root.remaining / 1000))
                         color: "#ffffff"
-                        font.family: Cleaning.endsAt > 0 ? Theme.fontUi : Theme.fontIcons
-                        font.pixelSize: Cleaning.endsAt > 0 ? 44 : 56
+                        font.family: Theme.fontUi
+                        font.pixelSize: 44
                         font.weight: Font.Light
                         font.features: ({ tnum: 1 })
                     }
@@ -163,7 +218,7 @@ Scope {
 
                 Text {
                     Layout.alignment: Qt.AlignHCenter
-                    text: "Cleaning"
+                    text: Cleaning.active ? "Cleaning" : "Starting…"
                     color: "#ffffff"
                     font.family: Theme.fontUi
                     font.pixelSize: 26
@@ -173,60 +228,58 @@ Scope {
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     horizontalAlignment: Text.AlignHCenter
-                    text: "Keyboard, mouse and trackpad are locked."
+                    text: Cleaning.active ? "Keyboard, mouse and trackpad are locked." : "Wait: keys and clicks still reach your apps."
                     color: Qt.rgba(1, 1, 1, 0.6)
                     font.family: Theme.fontUi
                     font.pixelSize: 14
                 }
 
-                // "Hold esc for 3 s to exit" with the hold progress under the keycap.
-                RowLayout {
+                // Held with the mouse, or by holding esc: it fills, then ends it.
+                Rectangle {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.topMargin: 10
-                    spacing: 10
-
-                    Text {
-                        text: "Hold"
-                        color: Qt.rgba(1, 1, 1, 0.6)
-                        font.family: Theme.fontUi
-                        font.pixelSize: 14
-                    }
+                    implicitWidth: exitText.implicitWidth + 44
+                    implicitHeight: 40
+                    radius: 20
+                    color: Qt.rgba(1, 1, 1, 0.1)
+                    border.width: 1
+                    border.color: Qt.rgba(1, 1, 1, 0.25)
 
                     Rectangle {
-                        implicitWidth: 52
-                        implicitHeight: 28
-                        radius: 7
-                        color: Qt.rgba(1, 1, 1, 0.1)
-                        border.width: 1
-                        border.color: Qt.rgba(1, 1, 1, 0.25)
-                        clip: true
-
-                        Rectangle {
-                            anchors {
-                                left: parent.left
-                                top: parent.top
-                                bottom: parent.bottom
-                            }
-                            width: parent.width * Cleaning.holdProgress
-                            color: Qt.rgba(1, 1, 1, 0.35)
+                        anchors {
+                            left: parent.left
+                            top: parent.top
+                            bottom: parent.bottom
                         }
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "esc"
-                            color: "#ffffff"
-                            font.family: Theme.fontUi
-                            font.pixelSize: 13
-                            font.weight: Font.DemiBold
-                        }
+                        width: Math.max(parent.width * Cleaning.holdProgress, Cleaning.holdProgress > 0 ? parent.height : 0)
+                        radius: parent.radius
+                        color: Qt.rgba(1, 1, 1, 0.3)
                     }
 
                     Text {
-                        text: `for ${EverydayConfig.cleaning.holdSeconds} s to exit`
-                        color: Qt.rgba(1, 1, 1, 0.6)
+                        id: exitText
+                        anchors.centerIn: parent
+                        text: `Hold here for ${EverydayConfig.cleaning.holdSeconds} s to exit`
+                        color: "#ffffff"
                         font.family: Theme.fontUi
                         font.pixelSize: 14
+                        font.weight: Font.DemiBold
                     }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onPressed: root.hold()
+                        onReleased: root.letGo()
+                        onCanceled: root.letGo()
+                    }
+                }
+
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: `or hold esc, or press it ${root.tapsToExit} times`
+                    color: Qt.rgba(1, 1, 1, 0.6)
+                    font.family: Theme.fontUi
+                    font.pixelSize: 13
                 }
             }
         }
