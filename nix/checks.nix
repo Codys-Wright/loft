@@ -71,8 +71,6 @@
 #   recorder        two recordings right after each other are each announced under their own
 #                   name, a failed one says why (src/services/Recorder.qml in Quickshell,
 #                   fake recorders)
-#   quick-changes   a second change while the command for the first runs isn't lost: Media Tools'
-#                   files, the key repeat, the Cleaner's schedule (real services, slow fakes)
 #   keepawake       which logind locks Keep Awake takes (src/services/keepawake.js)
 #   names           names in lists: apps without one show and sort by their app ID
 #                   (src/services/names.js), and no name sort in src/ goes around it
@@ -85,6 +83,8 @@
 #                   and both axes
 #   app-icons       app icon candidates (src/services/appicons.js): names deduplicated,
 #                   each themed lookup once (misses too), order-independent entry signature
+#   quick-changes   a second change while the command for the first runs isn't lost: Media Tools'
+#                   files, the key repeat, the Cleaner's schedule (real services, slow fakes)
 #   icon-threads    TemplateIcon (tray icons) loads theme icons on the GUI thread only, and
 #                   still tells badges from symbolic icons: the real component, offscreen,
 #                   with an image provider that records each request's thread
@@ -220,11 +220,6 @@
           touch $out
         '';
 
-        quick-changes = check "quick-changes" [ pkgs.quickshell ] ''
-          bash ${../tests/quick-changes}/run.sh ${../src/services}
-          touch $out
-        '';
-
         quit = check "quit" [ pkgs.nodejs-slim ] ''
           node ${../tests/quit.test.js} ${../src/services/quit.js}
           touch $out
@@ -321,6 +316,11 @@
         settings-nav = check "settings-nav" [ pkgs.nodejs-slim ] ''
           node ${../tests/lock-guard.test.js} ${../lock/plasma/contents/lockscreen/guard.js}
           node ${../tests/settingsnav.test.js} ${../src/settings/settingsnav.js} ${../src/settings/SettingsApp.qml} ${../src} ${../launcher}
+          touch $out
+        '';
+
+        quick-changes = check "quick-changes" [ pkgs.quickshell ] ''
+          bash ${../tests/quick-changes}/run.sh ${../src/services}
           touch $out
         '';
 
