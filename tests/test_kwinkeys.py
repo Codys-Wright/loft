@@ -13,8 +13,10 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import re
 import shlex
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -119,6 +121,26 @@ class FromShellBinds(unittest.TestCase):
         self.assertNotIn("niri msg", " ".join(q.command))
         self.assertIn("invokeShortcut 'Window Close'", q.command[2])
         self.assertEqual(self.by_id["quit-2"].keys, "Alt+F4")
+
+    def test_the_quit_fallback_leaves_a_heard_key_alone(self):
+        """No answer in time, but the shell noted the key: it is only the command that's late."""
+        with tempfile.TemporaryDirectory() as d:
+            for name, body in (("qdbus", f"echo closed >> {d}/closed"), ("late", "exit 124")):
+                (Path(d) / name).write_text(f"#!/bin/sh\n{body}\n")
+                (Path(d) / name).chmod(0o755)
+            heard = Path(d) / "loft" / "quit-heard"
+            heard.parent.mkdir()
+            cmd = self.by_id["quit"].command
+            cmd = [*cmd[: cmd.index("loft-quit") + 1], f"{d}/late"]
+            env = {**os.environ, "PATH": f"{d}:{os.environ['PATH']}", "XDG_RUNTIME_DIR": d}
+            closed = lambda: subprocess.run(cmd, env=env, check=False) and (Path(d) / "closed").exists()
+            heard.write_text("")
+            self.assertFalse(closed())
+            os.utime(heard, (1, 1))  # an old key: the shell is gone or hangs
+            self.assertTrue(closed())
+            (Path(d) / "closed").unlink()
+            heard.unlink()
+            self.assertTrue(closed())
 
     def test_held_keys_keep_repeat_and_cooldown(self):
         # KWin repeats a held shortcut and runs the callback each time.
