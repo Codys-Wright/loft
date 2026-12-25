@@ -15,9 +15,9 @@ Scope {
     readonly property var services: [KeepAwake, QuitOnClose, Cleaning]
 
     LazyLoader {
-        // Kept while active so switching the feature off mid-clean can't
-        // strand a lock.
-        active: Features.on("cleaningMode") || Cleaning.active
+        // Kept while it runs, so switching the feature off doesn't drop the
+        // block mid-clean.
+        active: Features.on("cleaningMode") || Cleaning.wanted
         CleaningMode {}
     }
 

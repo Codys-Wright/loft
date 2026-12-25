@@ -56,9 +56,9 @@ Singleton {
             }
 
             property JsonObject cleaning: JsonObject {
-                // Ends by itself after this many seconds (0 = only by hand).
+                // Ends by itself after this many seconds (at most 300).
                 property int seconds: 60
-                // Hold Esc this long to leave.
+                // Hold Esc or the button this long to leave.
                 property int holdSeconds: 3
             }
 

@@ -51,18 +51,19 @@ ColumnLayout {
             }
         }
         Note {
-            text: "Every display goes dark and keys, clicks and shortcuts stop reaching apps and KWin (it's a session lock), so you can wipe the keyboard, trackpad and screens. Hold Esc to leave (also the key Esc becomes when held, with xremap's Esc → Mod). Also: the Cleaning Mode control (Control Center → Edit Controls), Spotlight “Cleaning Mode”, `qs ipc call cleaning start|stop`."
+            text: "Every display goes dark and keys, clicks and shortcuts stop reaching apps and KWin, so you can wipe the keyboard, trackpad and screens. It ends by itself; to leave earlier, hold Esc or the button on screen, or press Esc five times. The power button still works. Also: the Cleaning Mode control (Control Center → Edit Controls), Spotlight “Cleaning Mode”, `qs ipc call cleaning start|stop`."
         }
         SettingsRow {
             label: "Ends by itself after"
             SettingsSegmented {
-                options: [{ value: 30, label: "30 s" }, { value: 60, label: "1 min" }, { value: 120, label: "2 min" }, { value: 300, label: "5 min" }, { value: 0, label: "Never" }]
-                current: page.cfg.cleaning.seconds
+                options: [{ value: 30, label: "30 s" }, { value: 60, label: "1 min" }, { value: 120, label: "2 min" }, { value: 300, label: "5 min" }]
+                // 0: "Never" in older settings.
+                current: page.cfg.cleaning.seconds || Cleaning.maxSeconds
                 onActivated: v => page.cfg.cleaning.seconds = v
             }
         }
         SettingsRow {
-            label: "Hold Esc for"
+            label: "Hold to leave for"
             SettingsSegmented {
                 options: [{ value: 2, label: "2 s" }, { value: 3, label: "3 s" }, { value: 5, label: "5 s" }]
                 current: page.cfg.cleaning.holdSeconds
