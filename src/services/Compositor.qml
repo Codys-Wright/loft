@@ -223,8 +223,8 @@ Singleton {
     }
 
     // The compositor writes `path` (and copies it); screenshotTaken follows.
-    function screenshotWindow(id, path, showPointer) {
-        impl.screenshotWindow(id, path, showPointer);
+    function screenshotWindow(id, path, showPointer, copy) {
+        impl.screenshotWindow(id, path, showPointer, copy);
     }
 
     // KDE Activities (KWin).
