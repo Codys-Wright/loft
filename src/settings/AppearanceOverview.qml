@@ -16,7 +16,7 @@ ColumnLayout {
     readonly property bool still: /\.(png|jpe?g|webp|avif|bmp|gif)$/i.test(wallpaper)
 
     readonly property string lockName: {
-        if (Vibes.chosenLock === "builtin" || (Vibes.chosenLock === "" && Vibes.defaultLock === ""))
+        if (!Settings.lock.themeDesigns || Vibes.chosenLock === "builtin" || (Vibes.chosenLock === "" && Vibes.defaultLock === ""))
             return "Loft (built-in)";
         const path = Vibes.chosenLock || Vibes.defaultLock;
         const l = Vibes.locks.find(x => x.path === path);
