@@ -31,7 +31,7 @@ function windowRecord(w) {
         uuid: "" + w.internalId,
         title: w.caption || "",
         app_id: w.desktopFileName || w.resourceClass || "",
-        pid: w.pid || 0,
+        pid: w.pid > 0 ? w.pid : 0, // KWin says -1 when it does not know
         desktops: w.onAllDesktops ? [] : (w.desktops || []).map(d => d.id),
         output: w.output ? w.output.name : "",
         geometry: rect(w.frameGeometry),

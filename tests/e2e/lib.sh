@@ -56,6 +56,7 @@ start_session() {
   local end=$((SECONDS + ready_timeout)) p
   until [ -f "$(session_env)" ] && shell_ready > /dev/null 2>&1; do
     kill -0 "$dev_pid" 2> /dev/null || die "loft-dev exited early" || return 1
+    ! unit_log | grep -q 'Failed to load configuration' || die "the shell does not load" || return 1
     [ "$SECONDS" -lt "$end" ] || die "timed out after ${ready_timeout}s" || return 1
     sleep 0.3
   done

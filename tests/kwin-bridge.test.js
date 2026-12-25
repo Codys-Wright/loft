@@ -71,6 +71,12 @@ const tests = {
         open(win("hidden", { skipTaskbar: true }));
         assert.deepStrictEqual(api.snapshot().windows.map(w => w.uuid), ["app"]);
     },
+    "a window whose process KWin does not know has pid 0, never -1"() {
+        const { api, win, open } = load();
+        open(win("known", { pid: 42 }));
+        open(win("unknown", { pid: -1 }));
+        assert.deepStrictEqual(api.snapshot().windows.map(w => w.pid), [42, 0]);
+    },
     "window records: app id fallback, all desktops, maximized"() {
         const { api, win } = load();
         const r = api.windowRecord(win("x", { onAllDesktops: true, maximizeMode: 3 }));

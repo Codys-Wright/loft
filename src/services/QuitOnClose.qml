@@ -34,7 +34,7 @@ Singleton {
 
     // id → { app_id, pid } as of the last change.
     property var last: ({})
-    // pid → { appId, at } waiting for the grace to run out.
+    // pid → { appId, at (when to look again) } waiting.
     property var pending: ({})
 
     Connections {
@@ -58,11 +58,19 @@ Singleton {
                 if (Compositor.windows.some(w => w.pid === g.pid))
                     continue;
                 const p = Object.assign({}, pending);
-                p[g.pid] = { appId: g.app_id, at: Date.now() };
+                p[g.pid] = { appId: g.app_id, at: Date.now() + Math.max(0, EverydayConfig.quit.graceSeconds) * 1000 };
                 pending = p;
             }
         }
         last = now;
+    }
+
+    // Quit (MenuState.doQuit): the process ends `seconds` from now unless it
+    // has a window then.
+    function endAfter(pid, appId, seconds) {
+        const p = Object.assign({}, pending);
+        p[pid] = { appId: appId, at: Date.now() + seconds * 1000 };
+        pending = p;
     }
 
     Timer {
@@ -70,14 +78,14 @@ Singleton {
         interval: 250
         repeat: true
         onTriggered: {
-            const grace = Math.max(0, EverydayConfig.quit.graceSeconds) * 1000;
             const p = Object.assign({}, root.pending);
             for (const pid in p) {
-                if (Date.now() - p[pid].at < grace)
+                if (Date.now() < p[pid].at)
                     continue;
                 const n = Number(pid);
                 delete p[pid];
-                // A window came back (a dialog closed into the main window, …).
+                // A window came back (a dialog closed into the main window, …)
+                // or never went (it asks whether to save).
                 if (Compositor.windows.some(w => w.pid === n))
                     continue;
                 root.terminate(n);
