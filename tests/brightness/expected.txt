@@ -1,0 +1,4 @@
+shown 30 50
+monitor 30
+shown 60 50
+monitor 60

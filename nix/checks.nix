@@ -78,6 +78,8 @@
 #                   (src/services/fileurl.js), and nothing in src/ uses encodeURI for one
 #   capture-modes   the capture selector's saved mode, and that captures and exported clips
 #                   never replace each other (src/capture/capturemodes.js)
+#   brightness      a display ends on the last brightness set, also with a slow ddcutil and while
+#                   the displays are being read (the real service, a slow fake)
 #   island-paging   the Dynamic Island's wheel / swipe paging (src/island/paging.js: one
 #                   page per notch or swipe) and that its WheelHandlers take every device
 #                   and both axes
@@ -326,6 +328,11 @@
 
         capture-modes = check "capture-modes" [ pkgs.nodejs-slim ] ''
           node ${../tests/capturemodes.test.js} ${../src/capture/capturemodes.js}
+          touch $out
+        '';
+
+        brightness = check "brightness" [ pkgs.quickshell ] ''
+          bash ${../tests/brightness}/run.sh ${../src/services}
           touch $out
         '';
 
