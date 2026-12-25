@@ -67,6 +67,7 @@
 #   keepawake       which logind locks Keep Awake takes (src/services/keepawake.js)
 #   workspace-wallpapers  which per-workspace wallpaper surfaces exist (src/services/
 #                   wswallpapers.js): active ± 1, the overview's zoom, the grace period
+#   capture-modes   the capture selector's saved mode (src/capture/capturemodes.js)
 #   island-paging   the Dynamic Island's wheel / swipe paging (src/island/paging.js: one
 #                   page per notch or swipe) and that its WheelHandlers take every device
 #                   and both axes
@@ -275,6 +276,11 @@
 
         workspace-wallpapers = check "workspace-wallpapers" [ pkgs.nodejs-slim ] ''
           node ${../tests/wswallpapers.test.js} ${../src/services/wswallpapers.js}
+          touch $out
+        '';
+
+        capture-modes = check "capture-modes" [ pkgs.nodejs-slim ] ''
+          node ${../tests/capturemodes.test.js} ${../src/capture/capturemodes.js}
           touch $out
         '';
 

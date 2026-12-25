@@ -471,26 +471,21 @@ loft-input -s demo drag 330 72 1100 400 --duration 600 # by the header bar: niri
 loft-dev --stop demo
 ```
 
-## Capture tests: sideways scrolling and workspace panoramas
+## Capture tests: sideways scrolling
 
-Both run against your own session; point captures at a scratch dir first (the session's
+Run it against your own session, and point captures at a scratch dir first (the session's
 `<state>/overrides/capture.json`: `screenshotDir`, `recordingDir`, `copyToClipboard: false`).
-Run the CLI with the session's environment (`session.env`: `NIRI_SOCKET`, `WAYLAND_DISPLAY`)
-so every `niri msg` / `grim` / `loft-pointer` call reaches the session and nothing else.
+Run the CLI with the session's environment (`session.env`), so `loft-kwin` and `loft-pointer`
+reach the session and nothing else.
 
-- **Sideways**: `loft-input -s NAME spawn foot less -S -#16 WIDE.txt` (long lines), `bind`
-  or `niri msg action maximize-column`, then `quickshell ipc … call capture scrolling`, drag
+- **Sideways**: `loft-input -s NAME spawn foot less -S -#16 WIDE.txt` (long lines), then
+  `quickshell ipc … call capture scrolling`, drag
   the area with `loft-input drag`, click into it (the pager gets the keys) and press `key Right`
   a few times: the direction is detected (`capture scrollAxisState` → `x`), `scrollWidth` grows,
   `scrollDone` writes the PNG. For Auto Scroll sideways use an app that takes the horizontal
   wheel, e.g. Firefox with a throwaway profile (`--no-remote --profile SCRATCH`) on a wide
   HTML table with a `position: sticky` first column (the track headers stay once):
   `capture scrollAxis x`, `capture scrollAuto`, poll `scrollAutoState` until `off end`.
-- **Panorama**: spawn several `foot`s, give them different widths (`set-column-width`), stack
-  one (`consume-or-expel-window-left`), tab one (`toggle-column-tabbed-display`), float one
-  (`toggle-window-floating`), then `loft capture panorama --insets 0,0,30,76 --out X.png`
-  (or `capture panorama ""` through the shell). `--plan` prints the computed layout without
-  touching anything. Compare a `loft-shot` before and after: the view should come back.
 - The session's PATH has `<checkout>/target/debug` only if it existed when the session
   started. After changing `loft-pointer`, either restart the session or link the fresh build
   into the session's own `bin`: `ln -sf $PWD/target/debug/loft-pointer
