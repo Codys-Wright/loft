@@ -74,8 +74,10 @@ PanelWindow {
     }
 
     function openFolder() {
+        // Closing lets go of the folder.
+        const path = source?.path || folder?.path || "";
         close();
-        DockData.openFile(source?.path || folder?.path || "");
+        DockData.openFile(path);
     }
 
     function uri(path) {

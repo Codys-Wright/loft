@@ -100,3 +100,27 @@ function signature(entries) {
     rows.sort();
     return rows.join("\u0002");
 }
+
+// A rescan deletes entries; what is left in JavaScript of a deleted one has no
+// properties, or throws.
+function alive(entry) {
+    try {
+        return typeof entry.id === "string";
+    } catch (e) {
+        return false;
+    }
+}
+
+// `cache[appId]`, looked up by `find` when it isn't there or was deleted.
+// null = no such app.
+function cached(cache, appId, find) {
+    const e = cache[appId];
+    if (e === undefined || (e !== null && !alive(e)))
+        cache[appId] = find(appId) ?? null;
+    return cache[appId];
+}
+
+// The app's own "New Window" action, if it has one.
+function newWindowAction(entry) {
+    return Array.from(entry?.actions ?? []).find(a => a.id === "new-window" || /^new window$/i.test(a.name)) ?? null;
+}
