@@ -28,7 +28,7 @@ Singleton {
             Cleaning.start();
             break;
         case "nightLight":
-            NightLight.enabled = !NightLight.enabled;
+            NightLight.toggle();
             break;
         case "performanceMode":
             // Off → Performance → Ultra → Off.

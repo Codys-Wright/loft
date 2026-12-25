@@ -297,7 +297,7 @@ pub fn report(speed: f64, available: &[String], keys: &HashMap<String, String>, 
 
 // ── Config and D-Bus ────────────────────────────────────────────────────────
 
-fn read_key(file: &str, group: &str, key: &str) -> Option<String> {
+pub(crate) fn read_key(file: &str, group: &str, key: &str) -> Option<String> {
     let o = Command::new("kreadconfig6").args(["--file", file, "--group", group, "--key", key]).output().ok()?;
     if !o.status.success() {
         return None;
@@ -307,7 +307,7 @@ fn read_key(file: &str, group: &str, key: &str) -> Option<String> {
 }
 
 /// Write (Some) or remove (None) a key, with KConfig's change notification.
-fn write_key(file: &str, group: &str, key: &str, value: Option<&str>) -> Result<()> {
+pub(crate) fn write_key(file: &str, group: &str, key: &str, value: Option<&str>) -> Result<()> {
     let mut cmd = Command::new("kwriteconfig6");
     cmd.args(["--notify", "--file", file, "--group", group, "--key", key]);
     match value {

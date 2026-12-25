@@ -202,6 +202,8 @@ Singleton {
             keepAwake = msg.KeepAwake;
             if (msg.KeepAwake.error)
                 console.warn(`KWin: keep awake: ${msg.KeepAwake.error}`);
+        } else if (msg.NightLight) {
+            nightLight = msg.NightLight;
         } else if (msg.KeyboardLayouts) {
             keyboardLayouts = msg.KeyboardLayouts;
         } else if (msg.Shortcut) {
@@ -363,6 +365,9 @@ Singleton {
         keepAwakeWhy = why;
         send({ cmd: "keepAwake", why: why });
     }
+
+    // KWin's Night Light: { on, temperature } (NightLight.qml).
+    property var nightLight: ({})
 
     function setActivity(activity) {
         send({ cmd: "setActivity", activity: activity });

@@ -2,20 +2,15 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
 
-// Night light: a warm color temperature via gammastep (wlr-gamma-control).
-// The temperature holds while the process runs; stopping it restores the
-// screen. Needs a compositor with gamma control (not available when niri
-// runs nested as a window).
+// Night Light: KWin's own (loft-kwin's nightlight.rs), so it is the same
+// switch as KDE's Night Light and stays on across logins.
 Singleton {
-    id: root
+    readonly property bool enabled: KWin.nightLight.on === true
+    // What the screen is at, or on its way to.
+    readonly property int temperature: KWin.nightLight.temperature ?? 0
 
-    property bool enabled: false
-    property int temperature: 4000
-
-    Process {
-        running: root.enabled
-        command: ["gammastep", "-m", "wayland", "-O", String(root.temperature), "-P"]
+    function toggle() {
+        KWin.send({ cmd: "nightLight", on: !enabled });
     }
 }
