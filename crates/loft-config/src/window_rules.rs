@@ -262,8 +262,10 @@ impl GlassTheme {
     /// `window-glass`) and `transparency.reduced`; missing keys keep the
     /// defaults.
     pub fn from_theme_json(v: &Value) -> Self {
-        let mut g = GlassTheme::default();
-        g.reduced = v.pointer("/transparency/reduced").and_then(Value::as_bool) == Some(true);
+        let mut g = GlassTheme {
+            reduced: v.pointer("/transparency/reduced").and_then(Value::as_bool) == Some(true),
+            ..Default::default()
+        };
         let Some(w) = v.get("windows") else { return g };
         if let Some(f) = w.pointer("/opacity/focused").and_then(Value::as_f64) {
             g.focused = clamp(f);
