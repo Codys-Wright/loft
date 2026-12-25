@@ -84,7 +84,7 @@ jobs:
           node tests/appicons.test.js src/services/appicons.js
           node tests/wsicons.test.js src/services/wsicons.js
           node tests/settingsnav.test.js src/settings/settingsnav.js src/settings/SettingsApp.qml src launcher
-          node tests/wswallpapers.test.js src/services/wswallpapers.js
+          node tests/capturemodes.test.js src/capture/capturemodes.js
           node tests/island-paging.test.js src/island/paging.js src/island/Island.qml
 
       - name: Clippy

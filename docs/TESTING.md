@@ -116,13 +116,6 @@ and screenshots work as usual (`loft-shot --output headless-2`).
 headless backend has no render-node selection and no dmabuf). For several monitors on the
 GPU use `--compositor kwin --output-count N` (below). `--gpu --outputs` is refused.
 
-- niri here (and in nested sessions) is `niri-loft`, with per-workspace wallpaper surfaces on
-  (`niri/workspace-wallpapers.kdl` included, `LOFT_NIRI_WORKSPACE_LAYERS=1` for the shell).
-  `--stock-wallpapers` runs without them (stock niri when nested; the rule left out with
-  `--outputs`), so the shell swaps one wallpaper per screen as on a stock niri.
-  `quickshell ipc --path <checkout>/src call wswallpapers stats` reports the surfaces and decoded
-  image MB; `LOFT_WS_WALLPAPERS_ALL=1` in loft-dev's environment maps every workspace (the naive
-  cost, for comparison).
 - Unplug and replug a monitor: `niri msg output headless-3 off` / `… on` (niri's real hotplug
   path: its workspaces move to the first monitor and come back).
 - `RUST_LOG=niri=info,niri::ipc_action=debug,niri::headless_frame=debug` in loft-dev's
@@ -551,8 +544,7 @@ reopened (decoder dropped).
 Whole shell, one live wallpaper (a 5120x2560 still + video), `--gpu`, fresh session per row,
 2026-10-30 (#12): stills only (`wallpaper.video` "still", or Performance mode) 93 MB at
 2560x1440 / 185 MB at 5120x1440, Ultra 102 MB; playing the display copy 683 / 1102 MB, the
-original 1304 MB. Per-workspace surfaces (`moveWithWorkspaces`) make no difference. nvidia-vaapi-
-driver's detached backing-image cache (exported frames kept for reuse, up to VRAM/64 = 256 MB)
+original 1304 MB. nvidia-vaapi-driver's detached backing-image cache (exported frames kept for reuse, up to VRAM/64 = 256 MB)
 was part of that: `NVD_MAX_DETACHED_BACKING_IMAGES=0` (set in `qtMultimediaEnv`, loft-dev,
 loft-live) gives 602 / 952 MB, and 952 instead of 1285 MB at the start, with the same CPU (6 %)
 and frame lag. What stays per 5120x1440 copy: the shared device (~264 MB, once), the decoder's

@@ -26,11 +26,8 @@ import qs.services
 // Once the still is laid out, the layer plays a display-sized copy of just
 // the part it shows (VideoWallpapers.variant), when there is one.
 //
-// `decodeScale` < 1 decodes the image smaller (sourceSize × scale) and draws
-// it scaled back up: the overview shows workspaces at its zoom, so a
-// workspace seen only there needs no full-size copy (WorkspaceWallpapers).
-// Such a surface never loads its video, and neither does any in a
-// performance mode (PerformanceMode: no decoder, not even the file open).
+// A performance mode never loads the video (PerformanceMode: no decoder, not
+// even the file open).
 Item {
     // How long a video that stopped being wanted keeps its decoder (paused).
     property int releaseMs: 10000
@@ -40,14 +37,11 @@ Item {
     property string path: ""
     // The screen this is drawn on: picks its role's focus override.
     property string screenName: ""
-    property real decodeScale: 1
     property bool playVideo: true
     readonly property string source: Vibes.url(path)
-    readonly property bool videoAllowed: decodeScale >= 1 && !PerformanceMode.on
+    readonly property bool videoAllowed: !PerformanceMode.on
     // The current image has decoded (or there is none: the gradient).
     readonly property bool ready: source === "" || (flip ? a : b).status === Image.Ready
-    // Bytes of decoded image data held (both layers), for the stats.
-    readonly property real decodedBytes: a.bytes + b.bytes
     // The screen's device pixels per logical pixel (display-sized copies).
     readonly property real dpr: Quickshell.screens.find(s => s.name === screenName)?.devicePixelRatio ?? 1
     // Why the video holds even though playVideo ("" = it may play).
@@ -119,7 +113,7 @@ Item {
 
     // Once the incoming image shows, the outgoing one lets go of its pixels
     // (and its video). A binding, not an event: `ready` doesn't change when
-    // the new source is "" (the gradient, a base surface stepping aside), and
+    // the new source is "" (the gradient), and
     // an outgoing image can still be decoding when it is replaced. Both used
     // to stay decoded, unseen, until the next change.
     readonly property Layer outgoing: flip ? b : a
@@ -133,8 +127,8 @@ Item {
         }
     }
 
-    // A plan arriving later (framing, a paired video), a focus override or a
-    // new decode scale re-fits what is showing.
+    // A plan arriving later (framing, a paired video), or a focus override,
+    // re-fits what is showing.
     function refit() {
         const cur = flip ? a : b;
         fitLayer(cur);
@@ -164,7 +158,6 @@ Item {
         // The layer showing (not the outgoing one): only it plays.
         property bool current: false
         readonly property alias status: img.status
-        readonly property real bytes: img.status === Image.Ready ? img.implicitWidth * img.implicitHeight * 4 : 0
         // The image point (0..1) to keep near the screen's center.
         property var crop: [0.5, 0.5]
         // fit "native": the image's [w, h], drawn 1:1 (scaled up only to
@@ -182,20 +175,19 @@ Item {
             }
         }
 
-        // Decoded to cover the screen × decodeScale (PreserveAspectCrop
-        // scales to cover sourceSize, keeping the aspect), or for fit
-        // "native" at its own size (× decodeScale), and drawn at that size,
+        // Decoded to cover the screen (PreserveAspectCrop scales to cover
+        // sourceSize, keeping the aspect), or for fit "native" at its own
+        // size, and drawn at that size,
         // shifted so the focus sits as close to the center as the image's
         // edges allow.
         Image {
             id: img
-            readonly property real s: Math.max(0.05, root.decodeScale)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             retainWhileLoading: true
-            sourceSize: layer.natural ? Qt.size(Math.ceil(layer.natural[0] * layer.nativeScale * s), Math.ceil(layer.natural[1] * layer.nativeScale * s)) : Qt.size(Math.ceil(root.width * s), Math.ceil(root.height * s))
-            width: layer.natural ? layer.natural[0] * layer.nativeScale : Math.max(implicitWidth / s, root.width)
-            height: layer.natural ? layer.natural[1] * layer.nativeScale : Math.max(implicitHeight / s, root.height)
+            sourceSize: layer.natural ? Qt.size(Math.ceil(layer.natural[0] * layer.nativeScale), Math.ceil(layer.natural[1] * layer.nativeScale)) : Qt.size(Math.ceil(root.width), Math.ceil(root.height))
+            width: layer.natural ? layer.natural[0] * layer.nativeScale : Math.max(implicitWidth, root.width)
+            height: layer.natural ? layer.natural[1] * layer.nativeScale : Math.max(implicitHeight, root.height)
             smooth: true
             x: Math.min(0, Math.max(root.width - width, root.width / 2 - layer.crop[0] * width))
             y: Math.min(0, Math.max(root.height - height, root.height / 2 - layer.crop[1] * height))

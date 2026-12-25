@@ -65,8 +65,6 @@
 #                   fixture tests/test_wallsets.py checks cli/loft/wallsets.py with
 #   lint-compositor  no page compares Compositor.backend (tests/lint_compositor.sh)
 #   keepawake       which logind locks Keep Awake takes (src/services/keepawake.js)
-#   workspace-wallpapers  which per-workspace wallpaper surfaces exist (src/services/
-#                   wswallpapers.js): active ± 1, the overview's zoom, the grace period
 #   capture-modes   the capture selector's saved mode (src/capture/capturemodes.js)
 #   island-paging   the Dynamic Island's wheel / swipe paging (src/island/paging.js: one
 #                   page per notch or swipe) and that its WheelHandlers take every device
@@ -271,11 +269,6 @@
 
         settings-nav = check "settings-nav" [ pkgs.nodejs-slim ] ''
           node ${../tests/settingsnav.test.js} ${../src/settings/settingsnav.js} ${../src/settings/SettingsApp.qml} ${../src} ${../launcher}
-          touch $out
-        '';
-
-        workspace-wallpapers = check "workspace-wallpapers" [ pkgs.nodejs-slim ] ''
-          node ${../tests/wswallpapers.test.js} ${../src/services/wswallpapers.js}
           touch $out
         '';
 
