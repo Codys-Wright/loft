@@ -113,6 +113,8 @@
           ../shortcuts
           # tests/test_kwinkeys.py: the launcher's modes.
           ../launcher/loft-launcher.sh
+          # tests/test_live_guard.py: the test tools and their guard.
+          ../nix/dev
           # tests/test_glass.py: the shell's glass curve against the renderer's;
           # tests/test_mcp.py: its IPC handlers.
           ../src
