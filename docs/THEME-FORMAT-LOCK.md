@@ -119,8 +119,8 @@ Rectangle {
   `lock/theme.conf` (Qt blocks local-file XMLHttpRequest by default). Without
   it the greeter still works, with the built-in palette.
 - **Trust:** a design is code, and on the lock screen it runs in the process that
-  takes the password and whose end unlocks the session. A bad one could keep the
-  password or unlock the screen. So a theme's design isn't used on the lock screen
+  takes the password. A bad one could keep the password. (Quitting doesn't unlock:
+  KDE 6.8 refuses it without a login.) So a theme's design isn't used on the lock screen
   until **Settings → Lock Screen → Use themes' own designs** is turned on; until then
   the choice shows in the preview only, which locks nothing and checks no password.
   Install packs you trust. The greeter only reads packs from a root-owned
