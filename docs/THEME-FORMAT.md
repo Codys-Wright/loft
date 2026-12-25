@@ -103,15 +103,15 @@ that is what the shell reads.
 | `polarity` | `dark` \| `light` | `dark` | Drives defaults, ANSI ramp, GTK color-scheme |
 | `palette.{bg,surface,overlay,text,subtext,accent,accent2,urgent,ok,warn}` | `#rrggbb` | required | Semantic roles every component reads. Extra `#rrggbb` keys pass through |
 | `ansi` | 16 × `#rrggbb` | derived | Terminal colors; derived from the palette when absent |
-| `glass.blur` | bool | `true` | Compositor blur. `false` turns niri blur **off** entirely and makes terminals opaque |
-| `glass.xray` | bool | `true` | Blur only the wallpaper (cheap). `false` = real blur of what is behind |
+| `glass.blur` | bool | `true` | Compositor blur. `false` turns the shell's blur **off** and makes terminals opaque |
+| `glass.xray` | bool | `true` | Accepted, but nothing reads it: KWin blurs what is behind |
 | `glass.tint` | `#rrggbb` | `palette.bg` | Accepted, but colors no surface: glass is neutral ([DESIGN-GOLDEN-GATE.md](DESIGN-GOLDEN-GATE.md)) |
 | `glass.opacity` | 0..1 | 0.45 dark / 0.5 light | Glass fill opacity: the default of the Liquid Glass slider (Settings → Appearance; 0 ultraclear … 1 fully tinted) |
 | `glass.border`, `glass.borderOpacity` | `#rrggbb`, 0..1 | `#ffffff`, 0.14 dark / 0.6 light | Glass hairline |
 | `glass.radius` | px | 14 | Shell surface corner radius |
-| `glass.noise`, `glass.saturation` | number | 0.02, 1.6 | niri blur noise / saturation |
+| `glass.noise`, `glass.saturation` | number | 0.02, 1.6 | Accepted, but KWin's blur has its own setting (System Settings → Desktop Effects) |
 | `glass.terminalOpacity` | 0..1 | 0.85 with blur, else 1 | kitty / Ghostty background opacity |
-| `glass.shadow` | `#rrggbbaa` | `#00000066` dark / `#0000002e` light | niri shadow of the focused window; inactive windows get the same color at 40 % alpha (`inactive-color`) |
+| `glass.shadow` | `#rrggbbaa` | `#00000066` dark / `#0000002e` light | Shadow of the shell's glass surfaces |
 | `glass.edgeDarken` | 0..1 | 0.35 dark / 0.18 light | Darkened inner rim of glass surfaces (depth) |
 | `glass.specular` | 0..1 | 0.5 dark / 0.75 light | Top specular highlight of glass surfaces |
 | `wallpaper.gradient` | `#rrggbb[]` | bg → accent → accent2 blend | Shell fallback wallpaper |
@@ -119,7 +119,7 @@ that is what the shell reads.
 | `wallpaper.images` | (path \| `{path, video?, preview?}`)[] | `[]` | More wallpapers ([Wallpapers](#wallpapers)) |
 | `wallpaperSets` | `{name, description?, displays, workspaces?}`[] | `[]` | Multi-display arrangements by display role ([Wallpaper sets](#wallpaper-sets)) |
 | `fonts.{ui,mono,size}` | string, string, number | sans-serif, monospace, 11 | Declaring `fonts` also sets the terminal font |
-| `shape.windowRadius` | px | `radii.window`, else 12 | One corner radius for every window: niri's window rule (`geometry-corner-radius` + `clip-to-geometry`), the shell's own windows, GTK/libadwaita CSD |
+| `shape.windowRadius` | px | `radii.window`, else 12 | Corner radius of the shell's own windows and GTK/libadwaita CSD. Server-side title bars have the KWin decoration's |
 | `shape.panelRadius` | px | 18 | Shell panels, popovers, cards |
 | `shape.controlRadius` | px | 8 | Buttons, fields, sidebar rows |
 | `bar.adaptiveText` | bool | `true` | Menu bar text/icons turn light or dark with the wallpaper under the bar (per output) |
@@ -150,7 +150,7 @@ still is listed but flagged (`"kind": "video"`): the shell's image layer
 can't play it. The default wallpaper is `wallpaper.image`, else the first
 still. Old packs with a single `wallpaper.image` are unchanged.
 
-The shell shows, per screen and its active niri workspace (all stored per
+The shell shows, per screen and its active workspace (all stored per
 theme in `overrides/shell.json` `perTheme.<theme>`, so switching back restores
 them; `cli/loft/wallsets.py` has the rules):
 
@@ -160,9 +160,9 @@ them; `cli/loft/wallsets.py` has the rules):
 2. with **Auto** on (`auto`; default: on when at least 6 images match the
    theme) and not "same on all workspaces", an auto pick for every workspace
    but the display's first, related to the display's image;
-3. the display's image: its choice (`displays`: `{"<niri identity>": path}`),
+3. the display's image: its choice (`displays`: `{"<display identity>": path}`),
    the theme-wide choice (`wallpaper`), the pack's set for it, or an auto pick;
-4. with rotation (`rotate`, minutes) or per-workspace (`perWorkspace`: niri
+4. with rotation (`rotate`, minutes) or per-workspace (`perWorkspace`:
    workspace *n* shows the collection's *n*-th) on, one from the collection;
 5. the default.
 
@@ -200,7 +200,7 @@ Settings → Displays names), `left` / `right` / `top` / `bottom` of it
 (`left-2` … further out), the shape (`portrait`, `ultrawide` ≥ 2.2:1,
 `landscape`), the ordinal `display-1..N` (by x, then y), and `*` (any). A
 display takes the first of its roles the set names, in that order. Workspace
-keys are a niri workspace name or `<role>#<idx>`. Paths are relative to the
+keys are a workspace name or `<role>#<idx>`. Paths are relative to the
 pack (or absolute); `loft theme validate` checks they exist and that role
 names are known, the rendered `manifest.json` lists the sets with absolute
 paths, and `loft theme export` carries the images like any pack file.
@@ -222,7 +222,7 @@ loft wallpaper set apply|save|show|delete NAME [--pack DIR]
 loft wallpaper shuffle                       # new auto picks
 loft wallpaper auto on|off|default
 # --layout '{outputs: [{name, identity, x, y, width, height}], main, workspaces: [{output, idx, name}]}'
-# (default: ask niri) and --choices JSON (default: shell.json) make it work without a session.
+# (default: ask KWin) and --choices JSON (default: shell.json) make it work without a session.
 ```
 
 ## Rendered bundle
@@ -240,8 +240,6 @@ and `manifest.json`'s `name` is the v1 name: the pack's, or the alias of a facet
 | `theme.json` | the shell | `$LOFT_THEME_FILE` = `<state>/current/theme.json` | `quickshell ipc … call theme reload` |
 | `wallpapers.json` | the shell's wallpaper layer and pickers (phase E) | the resolved Wallpapers facet: collection (absolute paths), default, gradient, sets, behavior, related, the user's arrangement | `quickshell ipc … call vibes refresh` |
 | `manifest.json` | the theme selector, lock loader, pickers | normalized manifest + `wallpapers` / `locks` / `defaults` with absolute paths (own, then curated) | — |
-| `niri.kdl` | niri | `include optional=true "<state>/current/niri.kdl"` after `base.kdl` | niri watches the include (by canonical path); `niri msg action load-config-file` makes it immediate |
-| `niri-loft.kdl` | niri-loft (Loft's niri) | `include optional=true "<state>/current/niri-loft.kdl"` after `niri/title-bar.kdl`, only where niri-loft runs (stock niri rejects it) | the title bar's colors; reloads with niri.kdl |
 | `kitty.conf` | kitty | `include ~/.local/state/loft/current/kitty.conf` | `SIGUSR1` |
 | `ghostty.conf` | Ghostty | `config-file = ?~/.local/state/loft/current/ghostty.conf` | `SIGUSR2` |
 | `gtk.css` | GTK 3/4, libadwaita | `@import url("file://…/current/gtk.css");` from `~/.config/gtk-{3,4}.0/gtk.css`. Palette + accent, the window radius, traffic-light window buttons (put them on the left with `gtk-decoration-layout=close,minimize,maximize:` in `settings.ini`) | `gsettings … color-scheme prefer-dark/light` |

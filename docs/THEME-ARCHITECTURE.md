@@ -13,23 +13,6 @@ Blur and so on. Themes are collections of those settings. Any one of them can be
 overridden and saved as a new theme, or better, as a variation, so there aren't lots of
 duplicate themes.*
 
-## 0. Names (the Loft rename)
-
-This spec uses the Loft names. Until the rename lands, read them as follows:
-
-| Loft (this spec) | Today |
-|---|---|
-| `loft` CLI, `cli/loft/` | `studio` CLI, `cli/studio/` |
-| `~/.local/state/loft/` (`$LOFT_STATE_DIR`) | `~/.local/state/studio-linux/` (`$STUDIO_STATE_DIR`) |
-| `~/.local/share/loft/packs/` | `~/.local/share/studio-linux/themes/` |
-| library `~/Documents/Loft/` (`$LOFT_LIBRARY`) | `~/Documents/Themes/` (`$STUDIO_LIBRARY`) |
-| `LOFT_*` env (reads `STUDIO_*` as a fallback for one release) | `STUDIO_*` |
-| `loft-dev`, `loft-shot`, `loft-input`, `loft-niri` | `studio-dev`, `studio-shot`, `studio-input`, `studio-niri` |
-| SDDM theme `loft`, `/var/lib/loft/greeter` | SDDM theme `studio`, `/var/lib/studio-linux/greeter` |
-| `programs.loft` (NixOS / home-manager) | `programs.studio-linux` |
-| `skills/loft-drive` | `skills/studio-drive` |
-| themes repo `loft-themes` | `studio-linux-themes` |
-
 ## 1. The model in one picture
 
 ```
@@ -67,17 +50,18 @@ This spec uses the Loft names. Until the rename lands, read them as follows:
 ## 2. Facets
 
 Ten kinds. "Pure data" facets are read by the shell or lock as resolved JSON. "Rendered"
-facets also feed per-app files (niri KDL, GTK CSS, terminals, walker) or system settings.
+facets also feed per-app files (GTK CSS, Qt, terminals, walker, the window decoration) or
+system settings.
 
 | Kind | id prefix | Pure data / rendered | Consumers |
 |---|---|---|---|
-| Colors | `colors:` | rendered | shell tokens, niri (ring/border/overview), GTK, kitty, Ghostty, walker, lock, greeter, `color-scheme` |
+| Colors | `colors:` | rendered | shell tokens, GTK, Qt, kitty, Ghostty, walker, window decoration, lock, greeter, `color-scheme` |
 | Wallpapers | `wallpapers:` | pure data | shell wallpaper layer, WallpaperTone, lock (`lock.wallpaper`), greeter (promoted copy) |
-| Material | `material:` | rendered | shell GlassSurface tokens, niri `blur {}` + xray rules, terminal opacity / blur, walker glass |
-| Motion | `motion:` | rendered | shell animation tokens, niri `animations {}` |
-| Shape | `shape:` | rendered | shell radii, niri window rule radius, gaps, border, focus ring, shadows, GTK radius |
+| Material | `material:` | rendered | shell GlassSurface tokens, terminal opacity / blur, walker, GTK and Qt glass, window decoration |
+| Motion | `motion:` | rendered | shell animation tokens |
+| Shape | `shape:` | rendered | shell radii and shadows, GTK and Qt radius |
 | Typography | `typography:` | rendered | shell fonts, GTK `font-name` / `monospace-font-name`, kitty / Ghostty font, walker CSS |
-| Icons & Cursor | `icons:` | rendered (settings) | shell icon theme, GTK `icon-theme`, `cursor-theme` / `cursor-size`, niri `cursor {}` |
+| Icons & Cursor | `icons:` | rendered (settings) | shell icon theme, GTK `icon-theme`, `cursor-theme` / `cursor-size` (phase I) |
 | Lock & Login | `lock:` | pure data (+ greeter promotion) | lock screen loader, SDDM greeter |
 | Launcher | `launcher:` | rendered | walker theme (layout + CSS) |
 | Sounds (optional) | `sounds:` | pure data (+ settings) | shell event sounds, `org.gnome.desktop.sound theme-name` |
@@ -130,8 +114,7 @@ fallback when the Wallpapers facet has no image.
 }
 ```
 
-Rendered into: shell tokens (`Theme.bg` …), `niri.kdl` (focus ring, border, overview
-backdrop, shadow color comes from Shape + polarity), `gtk.css`, `kitty.conf`,
+Rendered into: shell tokens (`Theme.bg` …), `gtk.css`, `kitty.conf`,
 `ghostty.conf` colors, `walker.css`, `gsettings color-scheme`. Role rules, contrast
 fixes and ANSI derivation stay in `palette.py` / `pack.derive_ansi`.
 
@@ -167,12 +150,12 @@ Paths are relative to the document's pack, or absolute.
   replaces the implicit `wallpapers/` scan.
 - `sets` is `wallsets`' `wallpaperSet` unchanged: display roles `main`,
   `left|right|top|bottom[-N]`, `portrait|landscape|ultrawide`, `display-N`, `*`, and
-  workspace keys `<niri name>` or `<role>#<idx>`. The pack's best-covering set applies on
+  workspace keys `<workspace name>` or `<role>#<idx>`. The pack's best-covering set applies on
   a multi-display layout while the user has made no choice, the same rule `wallsets`
   implements.
 - `related` replaces manifest `vibes.wallpapers`. Curated links are now facet refs, not
   `<pack>:<file>`.
-- Machine-specific keys (niri identities such as `"Microstep MPG491CX OLED Unknown"`)
+- Machine-specific keys (display identities such as `"Microstep MPG491CX OLED Unknown"`)
   are allowed **only in the user layer**, never in a pack.
 
 The user's choices are a patch on this facet, stored as customizations (§4). Every key
@@ -229,17 +212,16 @@ customization patch `{"glass": {"opacity": 0.35}}`. `terminals.opacity: null` me
 (§4.4), not material data. It clamps the resolved material (flat fills, `blur.enabled =
 false`, menu bar background on), so every material behaves the same under it.
 
-`windows` is app windows' translucency: theme.json `windows` (off without blur, so a
-glassless theme and Reduce Transparency keep windows opaque), which loft-niri turns into
-niri window rules (Settings → Spaces & Windows → Window Rules overrides it per user and per app).
+`windows` is app windows' translucency: theme.json `windows`. The theme gives the opacities;
+fading stays off until it's turned on in Settings → Spaces & Windows → Window Rules, per user
+or per app ([KWIN.md](KWIN.md) §4.23), and Reduce Transparency turns it off. `blur.xray` is kept from Loft's niri days and nothing reads it.
 
-Rendered into: shell `Theme.glass*` tokens, `niri.kdl` `blur {}` + xray rules, kitty
+Rendered into: shell `Theme.glass*` tokens, kitty
 `background_opacity` / `background_blur`, Ghostty opacity, `walker.css` glass.
 
 ### 2.4 Motion (animations)
 
-Data: one speed, the shell's duration and curve tokens, niri's `animations` block, and
-an optional "minimal" flag.
+Data: one speed, the shell's duration and curve tokens, and an optional "minimal" flag.
 
 ```json
 {
@@ -255,48 +237,34 @@ an optional "minimal" flag.
       },
       "spring": { "damping": 0.82, "stiffness": 380 }
     },
-    "niri": {
-      "workspace-switch": { "spring": { "damping-ratio": 1.0, "stiffness": 1000, "epsilon": 0.0001 } },
-      "window-open":  { "duration-ms": 150, "curve": "ease-out-expo" },
-      "window-close": { "duration-ms": 150, "curve": "ease-out-quad" },
-      "horizontal-view-movement": { "spring": { "damping-ratio": 1.0, "stiffness": 800, "epsilon": 0.0001 } },
-      "window-movement": { "spring": { "damping-ratio": 1.0, "stiffness": 800, "epsilon": 0.0001 } },
-      "window-resize":   { "spring": { "damping-ratio": 1.0, "stiffness": 800, "epsilon": 0.0001 } },
-      "overview-open-close": { "spring": { "damping-ratio": 1.0, "stiffness": 800, "epsilon": 0.0001 } }
-    },
     "minimal": false
   }
 }
 ```
 
-- `speed` multiplies every shell duration (÷) and becomes niri's `slowdown` (= 1/speed).
-  It replaces Settings → Spaces & Windows → Layout & Motion's "Animation speed", which writes
-  `animations.slowdown` into `overrides/niri.json` today.
-- `niri` keys are niri's own animation names and fields, passed through by the renderer
-  (validated with `niri validate`). An omitted key keeps niri's default.
+- `speed` divides every shell duration. KWin's own animations are KDE's setting, not the
+  theme's: Settings → Spaces & Windows → Layout & Motion writes KDE's animation speed and
+  effects ([KWIN.md](KWIN.md) §4.21).
+- A `niri` block in an older facet still loads; nothing reads it.
 - Shipped facets: `motion:loft` (default), `motion:snappy` (speed 1.5, shorter springs),
-  `motion:calm` (speed 0.8), `motion:minimal` (`minimal: true`: crossfades only in the
-  shell, niri `animations { off }`).
+  `motion:calm` (speed 0.8), `motion:minimal` (`minimal: true`: crossfades only).
 - **Reduce Motion** (accessibility) forces `minimal` behavior on top of any motion.
 
-Rendered into: `niri.kdl` `animations {}` and shell tokens. Shell code stops
+Rendered into: shell tokens. Shell code stops
 hard-coding durations (197 `Behavior` / `duration` / `easing` sites today) and reads
 `Theme.motion.dur("fast")` / `Theme.motion.curve("standard")` (§6.4).
 
 ### 2.5 Shape
 
-Data: radii (today's `shape.*` plus `glass.radius`), gaps, border, focus ring, shadows.
-"Focus ring vs shadows" is an explicit choice.
+Data: radii (today's `shape.*` plus `glass.radius`) and shadows. `gaps`, `border`, `focus` and
+`focusRing` were what niri drew around windows. Facets that carry them still load, but under
+KWin the decoration frames a window, and nothing reads them.
 
 ```json
 {
   "kind": "shape", "id": "loft", "name": "Golden Gate",
   "data": {
     "radius": { "window": 12, "panel": 18, "control": 8, "surface": 14 },
-    "gaps": 8,
-    "focus": "shadow",
-    "focusRing": { "width": 2 },
-    "border": { "enabled": false, "width": 1 },
     "shadow": {
       "softness": 30, "spread": 4, "offset": { "x": 0, "y": 6 },
       "opacity": { "dark": 0.4, "light": 0.18 }, "inactive": 0.4
@@ -305,14 +273,11 @@ Data: radii (today's `shape.*` plus `glass.radius`), gaps, border, focus ring, s
 }
 ```
 
-`focus` is `"shadow"` (Golden Gate: the focused window has the larger, deeper shadow and
-no ring), `"ring"` (ring in `@accent`, small shadows), or `"both"`. The shadow color is
-black at the polar opacity, which reproduces today's `#00000066` / `#0000002e`.
-`gaps: null` leaves niri's / the user's gaps alone. Gaps are layout as much as look, so
-a `layout.gaps` override in `overrides/niri.json` always wins.
+The shadow color is black at the polar opacity (`#00000066` / `#0000002e`), unless
+`shadow.color` names one.
 
-Rendered into: `niri.kdl` (window rule radius + clip, `layout { gaps, focus-ring,
-border, shadow }`), `gtk.css` radius, shell `Theme.*Radius`.
+Rendered into: `gtk.css` and Kvantum radius, shell `Theme.*Radius` and shadows. The window
+decoration has its own metrics ([KWIN.md §4.4](KWIN.md#44-lofts-kwin-decoration)).
 
 ### 2.6 Typography
 
@@ -358,8 +323,8 @@ installed. `loft icons list` checks `$XDG_DATA_DIRS/icons`, and the UI greys out
 ones and shows the `requires` package names. A Nix-built system can't install icon
 themes at runtime, so they come from `programs.loft.extraIconThemes`.
 
-Rendered (settings, not files): `gsettings icon-theme`, `cursor-theme`, `cursor-size`;
-`niri.kdl` `cursor { xcursor-theme; xcursor-size }`. The shell reads its icon theme from
+Rendered (settings, not files): `gsettings icon-theme`, `cursor-theme`, `cursor-size`.
+The shell reads its icon theme from
 `QS_ICON_THEME` at startup, so an icon change asks the shell to restart (Quickshell
 can't switch it live). New windows pick up the cursor, and running apps keep theirs.
 
@@ -418,8 +383,8 @@ everything else.
 
 ### 2.11 What is *not* a facet
 
-Layout (column widths, struts, center-focused-column), keybinds, displays, dock contents
-and menu bar items are behavior, not look. They stay in `overrides/niri.json` /
+Window placement, keybinds, displays, dock contents
+and menu bar items are behavior, not look. They stay in `overrides/desktop.json` /
 `overrides/shell.json`. Spaces can switch some of them (SPACES.md). Traffic-light
 colors and badge colors stay fixed product tokens.
 
@@ -560,7 +525,7 @@ R := accessibility(k, R)        # Reduce Motion / Reduce Transparency / Increase
   rendered/units/<unit>/<digest>/…             per-unit render cache
   rendered/compositions/<hash>/                symlinks to units + resolved.json
   overrides/shell.json   non-theme shell settings (dock, island, …; appearance/perTheme migrate out)
-  overrides/niri.json    niri overrides (animations.* migrate out to Motion)
+  overrides/desktop.json window rules and desktop settings (an older niri.json is read once and kept)
 ```
 
 ### 4.2 `appearance.json`
@@ -738,7 +703,7 @@ Steps, each idempotent:
      `perTheme.<name>.lockDesign` → a `lock` customization ref (`"builtin"` → `lock:loft`);
    - global `wallpaper.{rotate, perWorkspace}` and `lock.design` → pins;
    - `overrides/niri.json` `animations.off` / `animations.slowdown` → a motion pin
-     (`{ref: motion:minimal}` / `{patch: {speed: 1/slowdown}}`), removed from niri.json.
+     (`{ref: motion:minimal}` / `{patch: {speed: 1/slowdown}}`).
    - the original files are kept as `*.pre-loft.json`.
 6. Re-render and apply the same theme. The result is checked to look the same (§8 test
    M1).
@@ -787,7 +752,6 @@ facet kinds it reads, and its cache key covers only those.
 | `shell` | `theme.json` (all shell tokens, grouped by kind; §6.4) | all | `qs ipc call theme reload` |
 | `manifest` | `manifest.json` (lock designs, greeter, identity) | lock, colors | lock reads it at each lock |
 | `wallpapers` | `wallpapers.json` (resolved collection, sets, arrangement) | wallpapers, colors | `qs ipc call vibes refresh` |
-| `niri` | `niri.kdl` (colors, blur, radius, gaps, ring/border/shadow, animations, cursor) | colors, material, shape, motion, icons | `niri msg action load-config-file` |
 | `gtk` | `gtk.css` | colors, shape | gsettings `color-scheme` (CSS for new windows) |
 | `qt` | `kde.colors`, `kvantum.kvconfig`, `kvantum.svg`, `dolphin.qss` (Dolphin: Kvantum theme + KDE color scheme `Loft`) | colors, material, shape | `qtapps.sync` (links, Kvantum `[Applications]`, dolphinrc keys); apps restart to pick it up |
 | `gsettings` | no file: `color-scheme`, `icon-theme`, `cursor-*`, `font-name`, `monospace-font-name`, sound theme | colors, icons, typography, sounds | itself |
@@ -806,7 +770,7 @@ digest(unit) = sha256(renderer_salt(unit) + canonical_json({k: R[k] for k in uni
 rendered/units/<unit>/<digest>/<files>         written once, reused forever (GC: keep 8 per unit)
 rendered/compositions/<sha(sorted unit digests)>/
     theme.json -> ../../units/shell/<d>/theme.json      (symlinks)
-    niri.kdl   -> ../../units/niri/<d>/niri.kdl
+    gtk.css    -> ../../units/gtk/<d>/gtk.css
     …
     resolved.json     {theme, variant, sources: {k: [layers…]}, customized: [k…], pinned: [k…], units: {unit: digest}}
 current -> rendered/compositions/<hash>                 (atomic swap, as today)
@@ -817,10 +781,9 @@ current -> rendered/compositions/<hash>                 (atomic swap, as today)
 - Asset fingerprints are file names and sizes, as today's `NOT_RENDERED` rule does.
   Videos never slow an apply.
 - **Hooks run only for units whose digest changed**, found by comparing the old and new
-  `resolved.json` `units`. Switching Motion changes `shell` and `niri`, so it reloads
-  the shell and niri and leaves GTK, terminals and walker alone. Moving the glass slider
-  changes `shell`, `niri` (only if blur changed), `kitty` / `ghostty` (terminal opacity)
-  and `walker`. Switching wallpapers changes `wallpapers` only.
+  `resolved.json` `units`. Switching Motion changes `shell`, so it reloads the shell and
+  leaves GTK, terminals and walker alone. Moving the glass slider changes `shell`, `gtk`,
+  `qt`, `kdecoration` and `walker`. Switching wallpapers changes `wallpapers` only.
 - A cache hit (switching back to a theme or variant you've used) is resolve + symlink
   swap + hooks, under 150 ms with no rendering. Spaces rely on this.
 - `LOFT_HOOKS` keeps its meaning. The hook names are the unit names.
@@ -829,7 +792,7 @@ current -> rendered/compositions/<hash>                 (atomic swap, as today)
 
 Pickers preview before they commit: `loft theme preview cozytile@sakura` renders into a
 composition and points the shell (only) at it through `qs ipc call theme preview <dir>`.
-Niri, terminals and GTK don't change until Apply, and Esc goes back. The Liquid Glass
+Terminals and GTK don't change until Apply, and Esc goes back. The Liquid Glass
 slider keeps its in-shell `Theme.glassPreview` and commits on release
 (`loft material set glass.opacity 0.35`).
 
@@ -847,7 +810,6 @@ change on day one, and adds:
 | `Theme.motion.speed`, `.minimal`, `dur(name)`, `curve(name)` | durations in ms, already divided by speed (0 when minimal); `curve()` returns an `easing` value (`Easing.BezierSpline` + `bezierCurve`) for `NumberAnimation { easing: Theme.motion.curve("standard") }` |
 | `Theme.motion.spring(name)` | `{damping, spring}` for `SpringAnimation` |
 | `Theme.type.ui / mono / display` | font families and sizes (`Theme.fontUi` stays) |
-| `Theme.shape.focus` | `"shadow" \| "ring" \| "both"` (shell windows follow it) |
 | `Theme.icons.theme`, `.cursor` | informational; the shell restarts itself when `icons.theme` changes |
 | `Theme.a11y.reduceMotion / reduceTransparency / increaseContrast` | resolved switches |
 
@@ -927,8 +889,8 @@ Facet As…".
 | Colors | palette swatch strips, polarity | accent / accent2 pickers, Increase Contrast | (new) |
 | Wallpapers | wallpapers facets and saved sets | everything on today's WallpaperPage: the theme's collection, Library (Topic / Color / Theme), rotate, per workspace, per-display + `wallsets` (Sets, auto-fill, shuffle) | Wallpaper page |
 | Material | glass previews over the current wallpaper | Liquid Glass slider, blur, menu bar background, adaptive bar text, Reduce Transparency (accessibility) | Appearance page |
-| Animations | motion facets with a looping demo | speed, minimal, niri on/off, Reduce Motion | Layout & Motion → Motion card |
-| Shape | window / panel radii previews | radii sliders, gaps, focus: shadow / ring / both, border | (new) |
+| Animations | motion facets with a looping demo | speed, minimal, Reduce Motion | Layout & Motion → Motion card |
+| Shape | window / panel radii previews | radii sliders | (new) |
 | Typography | font cards | UI / mono family + size, apply to terminals / GTK | (new) |
 | Icons & Cursor | icon theme grids, cursor strips | cursor size | (new) |
 | Lock & Login | lock design previews (`LockPreviewCard`) | wallpaper: design / desktop, greeter: same / built-in / …, Preview, "Use at login" (promote) | Lock Screen page |
@@ -1062,17 +1024,14 @@ pack `packs/loft/`. Tests are in `tests/test_resolve.py`, and the `theme-golden`
 check also renders `loft@dark` / `loft@light`.
 
 - **Phase B (done): units, composition cache, hook diffing.** `cli/loft/render/`
-  has one module per unit (`shell`, `manifest`, `wallpapers`, `niri`, `gtk`,
+  has one module per unit (`shell`, `manifest`, `wallpapers`, `gtk`, `qt`, `kdecoration`,
   `kitty` + `ghostty` in `terminal.py`, `walker`, `noctalia`, `spotify`; shared
   rules in `look.py`, the cache in `compose.py`). `compat.py` is gone. Each unit
   declares `reads` and an `inputs(resolved)` projection; `render(inputs)` sees
   nothing else, so `sha256(salt + inputs + assets + apps override)` is a complete
   key. Projections are finer than whole kinds where it matters: `shell` keys on
-  the default wallpaper (not the arrangement) and on shape radii / focus / shadow
-  (not gaps / border); `kitty` / `ghostty` on the terminal opacity, not
-  `glass.opacity`. Measured: motion → `shell`, `niri`; `glass.opacity` → `shell`,
-  `gtk`, `walker` (hooks shell, gtk); `blur.enabled` → + `niri`, `kitty`,
-  `ghostty`; gaps → `niri`; an arrangement → `wallpapers` only; launcher glass →
+  the default wallpaper (not the arrangement); `kitty` / `ghostty` on the terminal opacity, not
+  `glass.opacity`. Motion changes `shell` only; an arrangement → `wallpapers` only; launcher glass →
   `walker` (no hook). `loft theme apply` re-renders only new digests and runs
   only the hooks of changed units (`--reload` runs them all, `-v` says what
   happened); a cache hit is ~5 ms of composing on top of resolve.
@@ -1080,30 +1039,20 @@ check also renders `loft@dark` / `loft@light`.
   touching `current`, points `<state>/preview` at it and calls `qs ipc call theme
   preview <dir>` (phase E implements that IPC). `LOFT_THEME_ENGINE=v1` now means
   "the pack alone" (no catalog, no appearance.json) through the same units.
-- **New output (intended golden changes):** `theme.json` gains `shape.focus`,
+- **New output (intended golden changes):** `theme.json` gains
   `motion` (speed, minimal, durations ÷ speed or 0, curves, spring), `type`,
-  `icons`, `a11y`; `niri.kdl` renders `shape.focus` (`on` + width for `ring` /
-  `both`, plus a small focused shadow for `ring`; `focus-ring { off }` for
-  `"shadow"`), `shape.border` (`off` / `on` + width), `shape.gaps` (only when
-  set) and `animations {}` (only when motion isn't the default: `off` when
-  minimal, `slowdown 1/speed`, the facet's `niri` keys passed through);
-  `wallpapers.json` is new. Every other byte is unchanged: `tests/test_resolve.py`
+  `icons`, `a11y`; `wallpapers.json` is new. Every other byte is unchanged: `tests/test_resolve.py`
   compares the frozen v1 renderer (`tests/v1_reference.py`) with the units minus
   exactly these additions, for the built-ins and v1 fixtures.
-- **Decision (2026-10-14): the default `shape.focus` is `"both"`, not `"shadow"`**
-  (`defaults/shape.json`; `shape:loft` inherits it): Cody keeps the accent focus
-  ring, so the built-in look is unchanged (ring on, width 2, same colors; the
-  only new niri.kdl lines are the explicit `on` / `width 2`). `"shadow"` stays
-  available as a choice.
 - **Deviations in B:** the composition hash covers resolved.json as well as the
   unit digests (two selections with the same files but different sources get
   their own resolved.json); identity is only in resolved.json, never in
   `theme.json`, so `loft@dark` and the v1 pack `tokyonight` still render the same
   files; `walker` doesn't read typography and there is no `gsettings` / `fonts`
   unit yet (phase I); the `spicetify.ini` unit is named `spotify` after its hook.
-- **Still not rendered (phase I):** icons / cursor (gsettings, niri `cursor {}`),
-  typography beyond the v1 `fonts` (gsettings, walker), sounds, lock options;
-  shape shadow geometry (softness / spread / offset stay base.kdl's).
+- **Still not rendered (phase I):** icons / cursor (gsettings),
+  typography beyond the v1 `fonts` (gsettings, walker), sounds, lock options,
+  shape shadow geometry (softness / spread / offset).
 - Bundles keep v1 names: `Resolved.name` is the alias that points at the
   selection (`loft@dark` → `tokyonight`), else `theme@variant`, so `perTheme`
   keys and `Theme.name` don't change.
@@ -1151,7 +1100,7 @@ importers, `tests/test_migrate.py` (six real packs, media stubbed).
 - **Library root** `~/Documents/Loft` (`$LOFT_LIBRARY`; `programs.loft.library`'s
   default). While it doesn't exist and `~/Documents/Themes` does, the old root
   is used, so deploying before migrating changes nothing. Spaces follow the
-  library (`$LOFT_SPACES_DIR`, else `$LOFT_LIBRARY/Spaces`: QML and loft-niri).
+  library (`$LOFT_SPACES_DIR`, else `$LOFT_LIBRARY/Spaces`: QML and loft-config).
 - **`loft library migrate [--apply] [--undo [REPORT]]`** (also `loft theme
   migrate`) does §5.5 steps 1–5 with these choices:
   - v1 packs are converted **in place**: each gets `pack.json` and
@@ -1171,8 +1120,7 @@ importers, `tests/test_migrate.py` (six real packs, media stubbed).
     the member's short name, or its polarity for a light/dark pair.
   - User state is merged into `appearance.json` (nothing overwritten);
     `shell.json` / `niri.json` are copied to `*.pre-loft.json` but **left as
-    they are**: the shell reads `appearance` / `perTheme` and niri.json's
-    `animations` until phase E. Customizations go under the slot the old name
+    they are**: the shell reads `appearance` / `perTheme` until phase E. Customizations go under the slot the old name
     meant (`perTheme.tokyonight` → `customizations.loft.dark`), not `"*"`.
   - The report is saved under `<state>/migration/`; `--undo` reverses it
     (hard links stay: same content).
@@ -1192,12 +1140,12 @@ importers, `tests/test_migrate.py` (six real packs, media stubbed).
   patch-merges, the `[T][V]` vs `[T]["*"]` storage rule, polar and `@` refs,
   accessibility clamps, bad layers dropped), the save-variant / save-as round trip
   (resolve(save-as(X)) == resolve(X)), migration fixtures, cache keys (switching motion
-  changes exactly `{shell, niri}`).
+  changes exactly `{shell}`).
 - **Golden**: `loft theme render loft@dark` must be byte-identical to today's
   `studio theme render tokyonight` for every unit (likewise `latte`, and two imported
   packs through the v1 adapter). This is the regression gate for phases A–C.
 - **Headless sessions** ([TESTING.md](TESTING.md), `skills/loft-drive`): each agent
-  uses its own `loft-dev --session <phase>` (today `studio-dev`) and runs `loft --dev
+  uses its own `loft-dev --session <phase>` and runs `loft --dev
   theme apply cozytile@sakura`, then `loft-shot --session <phase> --grid`. Add an IPC
   `theme state` (resolved.json, sources, customized) so agents assert on JSON before
   pixels. UI phases drive the Settings pages and the desktop menu with `loft-input`
@@ -1205,9 +1153,8 @@ importers, `tests/test_migrate.py` (six real packs, media stubbed).
 - **M1, migration visual check**: on a copy of Cody's library (`LOFT_LIBRARY=/tmp/…`,
   never the live one), migrate, apply each of the 46 old names through its alias, and
   compare `loft-shot` captures before and after (pixel diff < 0.5 %).
-- **Multi-display**: wallpaper sets and spaces need several outputs. Phase B0 / SPACES
-  P0 adds `loft-dev --session NAME --outputs 3440x1440,1440x2560,2560x1440` (headless
-  sway `create_output`).
+- **Multi-display**: wallpaper sets and spaces need several outputs: `loft-dev
+  --output-count N`.
 
 ## 10. Risks
 

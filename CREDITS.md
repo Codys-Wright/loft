@@ -7,7 +7,7 @@ from, what it patches, and what it fetches or follows at runtime.
 
 | Project | What Loft takes | License |
 |---|---|---|
-| [javiiervm/dotfiles](https://github.com/javiiervm/dotfiles) | **The starting point of the shell**: its Hyprland + Quickshell "Liquid Glass" macOS-style components (Dynamic Island, Control Center, dock, switcher, lock) were ported to niri and rebuilt on Loft's theme. | No license file; used with the author's permission (link: TODO) |
+| [javiiervm/dotfiles](https://github.com/javiiervm/dotfiles) | **The starting point of the shell**: its Hyprland + Quickshell "Liquid Glass" macOS-style components (Dynamic Island, Control Center, dock, switcher, lock) were ported to Loft and rebuilt on Loft's theme. | No license file; used with the author's permission (link: TODO) |
 | [qylock](https://github.com/Darkkal44/qylock) | The SDDM-API shim that lets a qylock theme run as both the login screen and the lock screen is vendored into the lock/greeter loader. The themes themselves are only fetched at runtime by the `qylock` importer, never shipped. | GPL-3.0 |
 | [Cozytile](https://github.com/Darkkal44/Cozytile) | The theming pattern (a theme = per-app fragments, one apply step, a picker, per-app reload hooks). Its five themes are fetched and converted at install time by the `cozytile` importer; none of its assets are in this repo. | None |
 | [vorssaint-utils](https://github.com/vorssaint/vorssaint-utils) | Not used as code: its feature list was the checklist for Loft's utilities (Phase 7, docs/VORSSAINT-COMPARISON.md). | GPL-3.0 |
