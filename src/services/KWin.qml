@@ -81,6 +81,8 @@ Singleton {
     // ("quit", "quit-2"), state "pressed" | "repeated" | "released".
     signal shortcutKey(string id, string state)
     signal modifiersHeld(bool held)
+    // menuKeys(true): a menu key was pressed or repeats ("Up", "Return", …).
+    signal menuKey(string key)
     // id → Date.now() of its last press, and whether it is still held.
     property var shortcutPressedAt: ({})
     property var shortcutDown: ({})
@@ -208,6 +210,8 @@ Singleton {
             shortcutKey(id, st);
         } else if (msg.Modifiers) {
             modifiersHeld(msg.Modifiers.held === true);
+        } else if (msg.MenuKey) {
+            menuKey(msg.MenuKey.key);
         } else if (msg.Error) {
             console.warn(`KWin: ${msg.Error}`);
         }
@@ -216,6 +220,12 @@ Singleton {
     // ── Actions (Compositor's names) ──────────────────────────────────────
     function spawn(command) {
         Quickshell.execDetached(command);
+    }
+
+    // While on, the arrows, Return, Space and Esc come here (menuKey) and not
+    // to the focused app, which keeps its focus (docs/KWIN.md §4.24).
+    function menuKeys(on) {
+        send({ cmd: "menuKeys", on: on });
     }
 
     function focusWindow(id) {

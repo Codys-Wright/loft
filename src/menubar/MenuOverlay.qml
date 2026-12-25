@@ -40,9 +40,11 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "loft:menu"
     // Right-click (context) menus don't take the keyboard: the app keeps its
-    // focus, like macOS, so nothing goes inactive behind the menu. The menu
-    // bar's menus keep exclusive focus for arrow keys / type-to-select.
-    WlrLayershell.keyboardFocus: !shown ? WlrKeyboardFocus.None : MenuState.context !== null ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
+    // focus, like macOS, so nothing goes inactive behind the menu; their
+    // arrows, Enter and Esc come through MenuState.contextKeys. (OnDemand
+    // isn't enough: KWin gives such a surface the focus.) The menu bar's
+    // menus keep exclusive focus for arrow keys / type-to-select.
+    WlrLayershell.keyboardFocus: !shown || MenuState.context !== null ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
     exclusionMode: ExclusionMode.Ignore
     anchors {
         top: true
