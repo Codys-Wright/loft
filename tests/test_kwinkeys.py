@@ -419,6 +419,40 @@ class ClaimRelease(unittest.TestCase):
         kwinkeys.release(self.bus, self.record)
         self.assertEqual(self.bus.seqs[("kwin", "Walk Through Windows")], [[ALT_TAB], [META_TAB]])
 
+    def fail_on(self, call: int):
+        """KGlobalAccel goes away at the `call`th change from now."""
+        real, left = self.bus.set_foreign, [call]
+
+        def set_foreign(aid, keys):
+            left[0] -= 1
+            if left[0] == 0:
+                raise OSError("bus gone")
+            real(aid, keys)
+
+        self.bus.set_foreign = set_foreign
+        return lambda: setattr(self.bus, "set_foreign", real)
+
+    def test_a_claim_that_stops_halfway_can_be_released(self):
+        before = {k: [list(s) for s in v] for k, v in self.bus.seqs.items()}
+        again = self.fail_on(2)
+        with self.assertRaises(OSError):
+            kwinkeys.claim(self.bus, self.names, self.record)
+        self.assertNotEqual(self.bus.seqs, before)
+        again()
+        kwinkeys.release(self.bus, self.record)
+        self.assertEqual(self.bus.seqs, before)
+
+    def test_keys_that_could_not_be_given_back_stay_recorded(self):
+        before = {k: [list(s) for s in v] for k, v in self.bus.seqs.items()}
+        kwinkeys.claim(self.bus, self.names, self.record)
+        again = self.fail_on(1)
+        self.assertEqual(len(kwinkeys.release(self.bus, self.record)), 1)
+        self.assertEqual(len(json.loads(self.record.read_text())), 1)
+        again()
+        kwinkeys.release(self.bus, self.record)
+        self.assertEqual(self.bus.seqs, before)
+        self.assertFalse(self.record.exists())
+
     def test_release_without_record_is_a_noop(self):
         self.assertEqual(kwinkeys.release(self.bus, self.record), [])
         self.assertEqual(self.bus.calls, [])
