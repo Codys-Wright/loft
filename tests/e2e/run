@@ -49,6 +49,13 @@ fi
 foot="$(nix build --no-link --print-out-paths --inputs-from "$root" 'nixpkgs#foot^out' 2>> "$out/build.log")/bin/foot"
 [ -x "$foot" ] || { echo "e2e: no foot (see $out/build.log)" >&2; exit 1; }
 
+# Scenarios with a `# system:` line (start_system in lib.sh) need python-dbusmock.
+mock_python=""
+if grep -q '^# system: ' "${files[@]}"; then
+  mock_python="$(nix build --no-link --print-out-paths --impure --expr "with (builtins.getFlake \"$root\").inputs.nixpkgs.legacyPackages.\${builtins.currentSystem}; python3.withPackages (p: [ p.python-dbusmock ])" 2>> "$out/build.log")/bin/python3"
+  [ -x "$mock_python" ] || { echo "e2e: no python-dbusmock (see $out/build.log)" >&2; exit 1; }
+fi
+
 # shellcheck source=tests/e2e/lib.sh
 . "$here/lib.sh"
 
@@ -62,6 +69,7 @@ one() {
   known="$(sed -n 's/^# known-failing: *//p' "$f" | head -1)"
   session_args="$(sed -n 's/^# session: *//p' "$f" | head -1)"
   session_args="${session_args//@ART@/$art}"
+  system_mocks="$(sed -n 's/^# system: *//p' "$f" | head -1)" system_bus="" mocks=()
   if ! start_session > "$art/start.log" 2>&1; then
     why="session not ready: $(tail -1 "$art/start.log")"
     known="" # that is never the known failure

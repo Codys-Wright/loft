@@ -54,10 +54,36 @@ find_shell() {
 shell_ready() { find_shell && ipc motion status > /dev/null && window_open quickshell && launcher_ready; }
 launcher_ready() { in_session gdbus wait --session --timeout 1 dev.benz.walker && in_session gdbus wait --session --timeout 1 dev.loft.Launcher; }
 
+# A system bus with a scenario's `# system:` services on it, for the session only:
+# python-dbusmock templates (networkmanager, upower, bluez5, logind, …), there
+# before the shell starts. Scenarios give them devices with `mock`.
+start_system() {
+  local d="$XDG_RUNTIME_DIR/loft-dev-$session-system" t n
+  mocks=()
+  [ -n "${system_mocks:-}" ] || return 0
+  mkdir -p "$d"; system_bus="unix:path=$d/bus"
+  cat > "$d/bus.conf" << EOF
+<busconfig>
+  <type>system</type><listen>$system_bus</listen><auth>EXTERNAL</auth>
+  <policy context="default"><allow send_destination="*"/><allow receive_sender="*"/><allow own="*"/></policy>
+</busconfig>
+EOF
+  dbus-daemon --config-file="$d/bus.conf" --nofork --nopidfile & mocks+=($!)
+  wait_until 10 test -S "$d/bus" || return 1
+  for t in $system_mocks; do
+    n="$(system_names)"
+    DBUS_SYSTEM_BUS_ADDRESS="$system_bus" "$mock_python" -m dbusmock --system --template "$t" > "$art/$t.log" 2>&1 & mocks+=($!)
+    wait_until 30 eval "[ \"\$(system_names)\" -gt $n ]" || return 1
+  done
+  session_args="${session_args:-} --kwin-env DBUS_SYSTEM_BUS_ADDRESS=$system_bus"
+}
+system_names() { DBUS_SYSTEM_BUS_ADDRESS="$system_bus" busctl --system list --acquired --no-legend | wc -l; }
+
 start_session() {
   shell_pid=""; shell_path=""; input_bin=""
   held_file="$XDG_RUNTIME_DIR/loft-dev-$session/held-keys"
   mkdir -p "${held_file%/*}"; chmod 700 "${held_file%/*}"; : > "$held_file"
+  start_system || return 1
   # shellcheck disable=SC2086 # a scenario's `# session:` line is several words
   "$dev" --session "$session" --compositor kwin --kwin-env "LOFT_DEV_HELD_KEYS=$held_file" ${session_args:-} "$root" & dev_pid=$!
   local end=$((SECONDS + ready_timeout)) p
@@ -118,7 +144,8 @@ stop_session() {
   # A second Ctrl-C (or timeout's TERM to the group) must not cut this short.
   (trap '' INT TERM; "$dev" --stop "$session") > /dev/null 2>&1
   [ -z "${dev_pid:-}" ] || { kill "$dev_pid"; wait "$dev_pid"; } 2> /dev/null
-  rm -rf "${XDG_RUNTIME_DIR:?}/loft-dev-$session"
+  rm -rf "${XDG_RUNTIME_DIR:?}/loft-dev-$session" "${XDG_RUNTIME_DIR:?}/loft-dev-$session-system"
+  [ "${#mocks[@]}" = 0 ] || { kill "${mocks[@]}"; wait "${mocks[@]}"; } 2> /dev/null
   [ -z "${units_pid:-}" ] || wait "$units_pid" 2> /dev/null # ends with the bus
   session=""; dev_pid=""; units_pid=""
 }
@@ -134,6 +161,15 @@ qml_errors() {
 }
 
 # --- helpers for scenarios ---
+# mock NAME PATH METHOD [SIGNATURE ARG...]   steer a `# system:` service: python-dbusmock's
+#                           org.freedesktop.DBus.Mock, and what its template adds to
+#                           it; IFACE.METHOD for another interface (org.bluez.Mock.…)
+mock() {
+  local n="$1" p="$2" i=org.freedesktop.DBus.Mock m="$3"; shift 3
+  [ -n "${system_bus:-}" ] || die "mock: the scenario has no '# system:' line" || return 1
+  case "$m" in *.*) i="${m%.*}"; m="${m##*.}" ;; esac
+  DBUS_SYSTEM_BUS_ADDRESS="$system_bus" busctl --system call "$n" "$p" "$i" "$m" "$@"
+}
 # press COMBO...            e.g. press super+space Escape
 press() { "$input_bin" --session "$session" key "$@"; }
 # type_text TEXT

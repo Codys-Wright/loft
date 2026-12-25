@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.audio
 import qs.components
 import qs.services
@@ -84,9 +85,13 @@ ColumnLayout {
         text: Brightness.probing ? "Looking for displays…" : "Brightness isn't adjustable here"
     }
 
-    // Per display (more than one).
+    // Per display (more than one). ScriptModel: a new value updates the row, and
+    // leaves the slider that is being dragged in place.
     Repeater {
-        model: Brightness.displays.length > 1 ? Brightness.displays : []
+        model: ScriptModel {
+            values: Brightness.displays.length > 1 ? Brightness.displays : []
+            objectProp: "key"
+        }
         delegate: ColumnLayout {
             required property var modelData
             Layout.fillWidth: true
