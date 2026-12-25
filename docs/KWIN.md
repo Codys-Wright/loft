@@ -431,7 +431,20 @@ Plasma **shell package**, picked by `PLASMA_DEFAULT_SHELL` (default
   copied in with `qs.*` rewritten, as for SDDM) with the user's rendered theme and
   wallpaper: `$XDG_STATE_HOME/loft/current/{theme.json,wallpapers.json}`, read at
   every lock, so it follows `loft theme apply` without a rebuild.
-- Never unlockable: if `LockScreen.qml` fails to load, the greeter uses its built-in
+- **Themes' designs** (docs/THEME-FORMAT-LOCK.md): the shell writes the chosen one to
+  `<state>/lockscreen.json` (`src/lock/Lock.qml`), `LoftLock.qml` reads it at every lock
+  and `ThemeDesign.qml` gives it SDDM's names. Only with Settings → Lock Screen → **Use
+  themes' own designs** (`lock.themeDesigns`, off by default): the greeter ending *is*
+  the unlock, so a design's code could open the session. The QML modules they import are
+  added to KWin's environment with the variables below.
+- Always a way in: a design that is missing, broken or takes over 1.5 s to be known gives
+  way to `MacLock`. While one is unproven (20 s) `<state>/lock-report.ini` says so; a
+  greeter that dies in that time is started again by KWin, finds the note and shows
+  `MacLock`. F1, or the corner button, switches to `MacLock` by hand. Settings shows why
+  a design wasn't used.
+- `loft-kwin` passes on the locker's `ActiveChanged` as `{"Locked": …}`
+  (`LockState.locked`): clearing the clipboard on lock and pausing video wallpapers.
+- If `LockScreen.qml` fails to load, the greeter uses its built-in
   fallback locker. If the design fails, `LockScreen.qml` shows a plain password field.
   The card fails open: when the greeter can't tell which screen is active, every
   screen shows it. Lock, unlock, idle and sleep stay Plasma's (kscreenlocker +
@@ -449,7 +462,9 @@ Plasma **shell package**, picked by `PLASMA_DEFAULT_SHELL` (default
 - `loft-plasma use plasma|loft` switches the shell live, but not the lock screen:
   KWin's environment is fixed at start, so the lock follows the login entry until
   the next login.
-- Preview: `kscreenlocker_greet --testing --shell <id or path>` (the option is
+- Preview: Settings → Lock Screen → **Preview** runs the same `LoftLock.qml` under
+  Quickshell (`Preview.qml`), in a process of its own, with nothing locked and no
+  password checked. The greeter itself: `kscreenlocker_greet --testing --shell <id or path>` (the option is
   `--shell`, not `--theme`). With `PLASMA_DEFAULT_SHELL` and the package on
   `XDG_DATA_DIRS`, no option is needed. Run it in the nested KWin of §6, never on the
   live session. Testing mode still authenticates through real PAM (the `kde` service).

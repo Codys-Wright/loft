@@ -8,13 +8,16 @@ import qs.services
 // ones; "Matching vibes": every other installed pack's, closest colors
 // first. Thumbnails are the pack's preview image when it ships one, else a
 // static card in the design's colors over its backdrop. Choices are per
-// theme (Vibes); "Preview lock" locks now with the current choice. When it
-// locks (idle, sleep) is in Lock & Sleep ("Timing…").
+// theme (Vibes); "Preview" shows the current one without locking. A theme's
+// design is used only once "Use themes' own designs" is on: it's code from the
+// theme, run where the password is checked. When the screen locks (idle, sleep)
+// is in Lock & Sleep ("Timing…").
 ColumnLayout {
     id: page
     spacing: 12
 
-    readonly property bool devMode: Quickshell.env("LOFT_DEV") === "1"
+    // A theme's design is chosen, but Loft's own is what locks.
+    readonly property bool heldBack: Vibes.lockDesign !== null && !Settings.lock.themeDesigns
 
     readonly property string currentName: {
         if (Vibes.chosenLock === "builtin" || (Vibes.chosenLock === "" && Vibes.defaultLock === ""))
@@ -32,7 +35,7 @@ ColumnLayout {
         subtitle: (modelData.origin === "curated" ? "Curated · " : "") + modelData.source_pack + (modelData.format === "qylock" ? " · qylock" : "")
         isDefault: modelData.path === Vibes.defaultLock
         selected: Vibes.isCurrentLock(modelData.path)
-        badge: Vibes.lockErrorDesign === modelData.path && Vibes.lockError !== "" ? "fails to load" : ""
+        badge: Vibes.lockErrorDesign === (modelData.main || modelData.path + "/Main.qml") && Vibes.lockError !== "" ? "fails to load" : ""
         onClicked: Vibes.chooseLock(modelData.origin === "own" && modelData.path === Vibes.defaultLock ? "" : modelData.path)
 
         LockPreviewCard {
@@ -55,8 +58,8 @@ ColumnLayout {
                 onClicked: Vibes.chooseLock("")
             }
             SettingsButton {
-                text: "Preview lock"
-                icon: "󰌾"
+                text: "Preview"
+                icon: "󰈈"
                 primary: true
                 onClicked: Vibes.previewLock()
             }
@@ -64,7 +67,16 @@ ColumnLayout {
 
         SettingsRow {
             label: "Design for " + Vibes.theme
-            hint: page.currentName + (page.devMode ? "  ·  dev session: unlock with `lock devUnlock`" : "")
+            hint: page.currentName + (page.heldBack ? "  ·  shown in the preview only; Loft’s own locks until themes’ designs are allowed" : "")
+        }
+
+        SettingsRow {
+            label: "Use themes’ own designs"
+            hint: "A theme’s design is code that runs where your password is typed, and it could unlock the screen. Turn this on only for themes you trust"
+            SettingsSwitch {
+                checked: Settings.lock.themeDesigns
+                onToggled: on => Settings.lock.themeDesigns = on
+            }
         }
 
         Text {
@@ -73,7 +85,7 @@ ColumnLayout {
             wrapMode: Text.Wrap
             maximumLineCount: 3
             elide: Text.ElideRight
-            text: `${Vibes.lockErrorDesign.split("/").slice(-3).join("/")} didn't load, so the built-in design was used: ${Vibes.lockError}`
+            text: `${Vibes.lockErrorDesign.split("/").slice(-3).join("/")} wasn’t used the last time the screen locked; Loft’s own design was: ${Vibes.lockError}`
             color: Theme.warn
             font.family: Theme.fontUi
             font.pixelSize: 11

@@ -31,7 +31,7 @@ Singleton {
     property bool loading: false
     readonly property string theme: Theme.name
 
-    // The last lock design that failed to load, for the Lock Screen page.
+    // The last lock design the locker couldn't use, and why (lock/Lock.qml).
     property string lockError: ""
     property string lockErrorDesign: ""
 
@@ -495,14 +495,16 @@ Singleton {
     }
 
     // ── lock resolution ─────────────────────────────────────────────────
-    // { builtin: true } | { path, main, format, name } | null (= the theme's default)
-    readonly property var lockChoice: {
-        if (chosenLock === "builtin")
-            return { builtin: true };
-        if (chosenLock === "")
+    // The theme's design to lock with, { path, main, name }, or null = Loft's own.
+    readonly property var lockDesign: {
+        const path = chosenLock || defaultLock;
+        if (path === "" || path === "builtin")
             return null;
-        return locks.find(l => l.path === chosenLock) ?? { path: chosenLock, main: chosenLock + "/Main.qml", format: "", name: chosenLock.split("/").pop() };
+        const l = locks.find(x => x.path === path);
+        return { path: path, main: l?.main || path + "/Main.qml", name: l?.name ?? path.split("/").pop() };
     }
+    // False while the theme's designs load: lockDesign may be the last theme's.
+    readonly property bool lockKnown: data !== null && !loading
 
     function isCurrentLock(path) {
         if (chosenLock === "")
@@ -510,11 +512,11 @@ Singleton {
         return chosenLock === path;
     }
 
-    // Lock now with the current choice (Lock.qml listens).
-    signal lockRequested
+    // Show the current choice without locking (lock/Lock.qml runs it).
+    signal lockPreviewRequested
 
     function previewLock() {
-        lockRequested();
+        lockPreviewRequested();
     }
 
     // ── data ────────────────────────────────────────────────────────────
@@ -585,7 +587,7 @@ Singleton {
             return root.chosenLock || "(theme default) " + root.defaultLock;
         }
 
-        // Lock now with this theme's chosen design (Settings → Lock Screen → Preview).
+        // This theme's chosen design, without locking (Settings → Lock Screen → Preview).
         function previewLock(): void {
             root.previewLock();
         }

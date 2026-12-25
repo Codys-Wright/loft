@@ -61,12 +61,13 @@ Singleton {
             serverDecorations: true,
             // Spaces are KDE Activities, one per Space (Spaces.qml).
             spaces: true,
-            // No ext-session-lock: Plasma's locker locks (Lock.qml).
-            sessionLock: false,
             // Loft's shortcuts report press, repeat and release
             // (shortcutKey; docs/KWIN.md §4.13): the quit guard's hold.
             shortcutKeys: true
         })
+
+    // The session is locked (KWin's screen locker says so).
+    property bool locked: false
 
     signal outputsChanged
     // A screen moved, was resized or rescaled (KScreen re-reads its outputs).
@@ -211,6 +212,8 @@ Singleton {
             if (st === "pressed" || st === "released")
                 shortcutDown[id] = st === "pressed";
             shortcutKey(id, st);
+        } else if (msg.Locked !== undefined) {
+            locked = msg.Locked === true;
         } else if (msg.Modifiers) {
             modifiersHeld(msg.Modifiers.held === true);
         } else if (msg.MenuKey) {

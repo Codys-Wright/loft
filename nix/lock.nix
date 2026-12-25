@@ -9,8 +9,7 @@
 #   greeter-preview    `nix run .#greeter-preview [THEME_DIR]` — the greeter in SDDM's
 #                      test mode; LOFT_GREETER_PACK=DIR previews it with that pack dir
 #
-# The Quickshell lock itself ships with the shell (src/lock/). The SDDM theme
-# reuses its design: src/lock/design + the glass components are copied in
+# Both use the shell's design: src/lock/design + the glass components are copied in
 # with Quickshell's `qs.*` module imports rewritten to relative directory
 # imports, and lock/sddm/services/Theme.qml stands in for the shell's Theme.
 { lib, ... }:
@@ -78,9 +77,12 @@
         dir=$pkg/contents/lockscreen
         mkdir -p $dir
         cp ${../lock/plasma/metadata.json} $pkg/metadata.json
-        cp ${../lock/plasma/contents/lockscreen}/*.qml $dir/
+        cp ${../lock/plasma/contents/lockscreen}/{LockScreen,LoftLock,ThemeDesign}.qml $dir/
+        cp ${../lock/plasma/contents/lockscreen}/guard.js $dir/
         ${shareDesign "loft-plasma-lockscreen" "$dir"}
         ${loads "$dir/design/MacLock.qml $dir/LoftLock.qml"}
+        # Settings' preview: run by Quickshell, never by the greeter.
+        cp ${../lock/plasma/contents/lockscreen}/Preview.qml $dir/
       '';
 
       # QML modules pack designs (qylock / SDDM themes) import beyond what

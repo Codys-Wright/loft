@@ -116,6 +116,13 @@
         chmod 644 ${lib.escapeShellArg keymapConfig}
       '';
 
+      # The QML modules themes' lock designs import, for Plasma's locker.
+      lockQmlPath = lib.concatMapStringsSep ":" (p: "${p}/lib/qt-6/qml") [
+        pkgs.kdePackages.qt5compat
+        pkgs.kdePackages.qtmultimedia
+        pkgs.kdePackages.sddm.unwrapped # SddmComponents
+      ];
+
       # ── Loft as the shell of a Plasma session (programs.loft.plasma) ─────
       # The "Loft" login entry (Loft's NixOS module) records the PID of the
       # startplasma-wayland it execs in $XDG_RUNTIME_DIR/loft/plasma-session.
@@ -213,7 +220,12 @@
               mkdir -p "$rt"
               rm -f "$rt/plasma-lock.env"
               if is_loft; then
-                printf '%s\n' PLASMA_DEFAULT_SHELL=dev.loft.desktop QML_XHR_ALLOW_FILE_READ=1 > "$rt/plasma-lock.env"
+                # The QML modules themes' lock designs import (qylock ones are
+                # SDDM themes); after what KWin has, which stays first.
+                printf '%s\n' PLASMA_DEFAULT_SHELL=dev.loft.desktop QML_XHR_ALLOW_FILE_READ=1 \
+                  "QML_IMPORT_PATH=''${QML_IMPORT_PATH:+$QML_IMPORT_PATH:}${lockQmlPath}" \
+                  "QT_PLUGIN_PATH=''${QT_PLUGIN_PATH:+$QT_PLUGIN_PATH:}${pkgs.kdePackages.qtmultimedia}/lib/qt-6/plugins" \
+                  > "$rt/plasma-lock.env"
               fi
               ;;
             fallback)

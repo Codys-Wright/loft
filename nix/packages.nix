@@ -165,6 +165,8 @@
             export LOFT_UI_FONT="${uiFont}" LOFT_ICON_FONT="${iconFont}"
             # Island timers ring with the freedesktop alarm.
             export LOFT_ALARM_SOUND="''${LOFT_ALARM_SOUND:-${pkgs.sound-theme-freedesktop}/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga}"
+            # Settings → Lock Screen → Preview (src/lock/Lock.qml).
+            export LOFT_LOCK_DIR="${self'.packages.loft-plasma-lockscreen}/share/plasma/shells/dev.loft.desktop/contents/lockscreen"
             export QML_IMPORT_PATH="${lockQmlPath}''${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
             ${qtMultimediaEnv}
             # LOFT_SHELL_SRC runs the QML from a checkout instead (hot reload);

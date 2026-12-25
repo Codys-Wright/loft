@@ -202,6 +202,9 @@ Singleton {
             property JsonObject lock: JsonObject {
                 // A lock design directory, "builtin", or "" = the theme's default.
                 property string design: ""
+                // Let a theme's own design run on the lock screen. Off: it's
+                // code from the theme, in the process that takes the password.
+                property bool themeDesigns: false
             }
             // What was chosen before Settings → Lock & Sleep had its own file:
             // read once, by `loft idle import` (cli/loft/kdeidle.py).

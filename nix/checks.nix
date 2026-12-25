@@ -287,6 +287,7 @@
         '';
 
         settings-nav = check "settings-nav" [ pkgs.nodejs-slim ] ''
+          node ${../tests/lock-guard.test.js} ${../lock/plasma/contents/lockscreen/guard.js}
           node ${../tests/settingsnav.test.js} ${../src/settings/settingsnav.js} ${../src/settings/SettingsApp.qml} ${../src} ${../launcher}
           touch $out
         '';

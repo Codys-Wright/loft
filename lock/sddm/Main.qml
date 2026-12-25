@@ -288,6 +288,12 @@ Item {
         active: root.metaRead
         focus: true
         sourceComponent: root.pack ?? builtin
-        onLoaded: item.forceActiveFocus()
+        // To the field the design gave `focus: true`, else to its root. (Focusing
+        // the root first would take it from a field in a root that's no FocusScope.)
+        onLoaded: {
+            forceActiveFocus();
+            if (Window.activeFocusItem === design)
+                item.forceActiveFocus();
+        }
     }
 }
