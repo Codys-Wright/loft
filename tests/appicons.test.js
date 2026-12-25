@@ -11,7 +11,7 @@ const fs = require("fs");
 const assert = require("assert");
 
 const src = fs.readFileSync(process.argv[2], "utf8").replace(/^\.pragma library.*$/m, "");
-const lib = new Function(`${src}; return { candidateNames, sources, signature };`)();
+const lib = new Function(`${src}; return { candidateNames, sources, signature, cached, newWindowAction };`)();
 
 // A fake icon theme that counts lookups, cached like Apps.themed().
 function theme(icons) {
@@ -97,3 +97,22 @@ const opts = (t, extra) => Object.assign({ themed: t.themed, pixmapDirs: ["/p1",
 }
 
 console.log("appicons: ok");
+
+// An entry deleted by a rescan is looked up again, not handed out ("execute is
+// not a function" from the dock's New Window).
+{
+    const gone = { get id() { throw new TypeError("Type error"); } };
+    const fresh = { id: "app", actions: [{ id: "x", name: "New Window" }] };
+    let finds = 0;
+    const find = id => (finds++, id === "app" ? fresh : undefined);
+    const cache = { app: gone, app2: { } };
+    assert.strictEqual(lib.cached(cache, "app", find), fresh);
+    assert.strictEqual(lib.cached(cache, "app", find), fresh);
+    assert.strictEqual(finds, 1);
+    assert.strictEqual(lib.cached(cache, "app2", find), null);
+    assert.strictEqual(lib.cached(cache, "app2", find), null); // no such app: remembered
+    assert.strictEqual(finds, 2);
+    assert.strictEqual(lib.newWindowAction(fresh).id, "x");
+    assert.strictEqual(lib.newWindowAction({ id: "b", actions: [{ id: "new-private", name: "New Private Window" }] }), null);
+    assert.strictEqual(lib.newWindowAction(null), null);
+}

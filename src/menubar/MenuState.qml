@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.services
+import "../services/appicons.js" as AppIcons
 import "../services/quit.js" as Quit
 
 // Which bar menu is open, the app menu's contents, and the window commands
@@ -617,13 +618,13 @@ Singleton {
             items.push(sep("s-new"));
             const actions = entry.actions ?? [];
             // The app's own "new window" action, if it has one, beats relaunching.
-            const isNew = a => a.id === "new-window" || /^new window$/i.test(a.name);
-            const newAction = actions.find(isNew);
-            items.push({ key: "new", label: "New Window", enabled: true, run: () => newAction ? newAction.execute() : entry.execute() });
+            const newId = AppIcons.newWindowAction(entry)?.id;
+            const appId = w.app_id;
+            items.push({ key: "new", label: "New Window", enabled: true, run: () => Apps.newWindow(appId) });
             for (let i = 0; i < actions.length; i++) {
-                const a = actions[i];
-                if (a !== newAction)
-                    items.push({ key: `action-${i}`, label: a.name, enabled: true, run: () => a.execute() });
+                const id = actions[i].id;
+                if (id !== newId)
+                    items.push({ key: `action-${i}`, label: actions[i].name, enabled: true, run: () => Apps.runAction(appId, id) });
             }
         }
 

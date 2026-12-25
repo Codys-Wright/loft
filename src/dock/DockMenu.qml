@@ -5,6 +5,7 @@ import Quickshell
 import qs.services
 import qs.menubar
 import qs.everyday
+import "../services/appicons.js" as AppIcons
 import "../services/quit.js" as Quit
 
 // The dock's right-click menus, shown by the menu bar's own cascade
@@ -109,20 +110,6 @@ Singleton {
         Compositor.closeWindow(w.id);
     }
 
-    function newWindow(appId) {
-        const e = Apps.entry(appId);
-        if (!e) {
-            Apps.launch(appId);
-            return;
-        }
-        const actions = e.actions ?? [];
-        const a = actions.find(x => x.id === "new-window" || /^new window$/i.test(x.name));
-        if (a)
-            a.execute();
-        else
-            e.execute();
-    }
-
     function forceQuit(appId) {
         if (Apps.own[appId] !== undefined)
             return;
@@ -172,12 +159,13 @@ Singleton {
             items.push({ key: "open", label: "Open", enabled: true, run: () => Apps.launch(appId) });
         if (entry) {
             const actions = entry.actions ?? [];
-            const isNew = a => a.id === "new-window" || /^new window$/i.test(a.name);
-            if (running || actions.some(isNew))
-                items.push({ key: "new", label: "New Window", enabled: true, run: () => root.newWindow(appId) });
+            const newId = AppIcons.newWindowAction(entry)?.id;
+            if (running || newId !== undefined)
+                items.push({ key: "new", label: "New Window", enabled: true, run: () => Apps.newWindow(appId) });
             actions.forEach((a, i) => {
-                if (!isNew(a))
-                    items.push({ key: `action-${i}`, label: a.name, enabled: true, run: () => a.execute() });
+                const id = a.id;
+                if (id !== newId)
+                    items.push({ key: `action-${i}`, label: a.name, enabled: true, run: () => Apps.runAction(appId, id) });
             });
         }
         items.push(sep("s-new"));
@@ -231,7 +219,8 @@ Singleton {
         if (entry) {
             const login = DockData.openAtLogin(appId);
             items.push(check("login", "Open at Login", login, () => DockData.setOpenAtLogin(appId, !login)));
-            items.push({ key: "show-files", label: "Show in Files", enabled: true, run: () => DockData.showInFiles(entry.id) });
+            const id = entry.id;
+            items.push({ key: "show-files", label: "Show in Files", enabled: true, run: () => DockData.showInFiles(id) });
         }
         // Quit on close / hold ⌘Q (Settings → Everyday).
         if (!own && (Features.on("quitOnClose") || Features.on("quitProtection"))) {

@@ -58,9 +58,7 @@ Singleton {
     function entry(appId) {
         if (!appId)
             return null;
-        if (cache[appId] === undefined)
-            cache[appId] = DesktopEntries.byId(appId) ?? DesktopEntries.heuristicLookup(appId) ?? null;
-        return cache[appId];
+        return AppIcons.cached(cache, appId, id => DesktopEntries.byId(id) ?? DesktopEntries.heuristicLookup(id));
     }
 
     // The desktop entry id (the shell's own windows: their app id), "" without one (quit.js).
@@ -129,6 +127,20 @@ Singleton {
             e.execute();
         else
             Quickshell.execDetached([appId]);
+    }
+
+    // A menu item runs long after the menu was made: the entry is looked up
+    // again then (by id), since a rescan may have replaced it.
+    function runAction(appId, actionId) {
+        Array.from(entry(appId)?.actions ?? []).find(a => a.id === actionId)?.execute();
+    }
+
+    function newWindow(appId) {
+        const a = AppIcons.newWindowAction(entry(appId));
+        if (a)
+            a.execute();
+        else
+            launch(appId);
     }
 
     // "org.gnome.Nautilus" → "Nautilus", "foot" → "Foot"
