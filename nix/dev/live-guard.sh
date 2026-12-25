@@ -32,9 +32,9 @@ live_sockets() {
 # LOFT_DEV_* are the test tools' own.
 drop_owner_vars() {
   local v
-  while read -r v; do
-    case "$v" in LOFT_DEV_*) ;; LOFT_*) unset "$v" ;; esac
-  done < <(compgen -e)
+  for v in "${!LOFT_@}"; do # not `compgen -e`: Nix's bash has no compgen
+    case "$v" in LOFT_DEV_*) ;; *) unset "$v" ;; esac
+  done
 }
 
 # keep_home_safe HOME WRITABLE_DIR...: sets the array home_args, the bwrap

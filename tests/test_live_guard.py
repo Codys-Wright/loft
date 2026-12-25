@@ -95,7 +95,8 @@ class LiveGuard(unittest.TestCase):
         self.assertIn("not a Loft checkout", r.stderr)
 
     def test_the_owners_settings_stay_out(self):
-        r = self.run_("-c", '. "$0"; drop_owner_vars; compgen -e | grep LOFT_', GUARD,
+        # As in the packaged loft-dev: Nix's bash is built without compgen.
+        r = self.run_("-c", 'enable -n compgen 2> /dev/null; set -euo pipefail; . "$0"; drop_owner_vars; env -0 | grep -zo "^X*LOFT_[^=]*" | tr "\\0" "\\n" | sort', GUARD,
                       LOFT_LIBRARY="/x", LOFT_SPOTIFY_DIR="/y", LOFT_DEV_KWIN="/z", XLOFT_A="1")
         self.assertEqual(r.stdout.split(), ["LOFT_DEV_KWIN", "XLOFT_A"], r.stderr)
         for f in ("nix/dev/loft-dev.sh", "tests/e2e/run"):
