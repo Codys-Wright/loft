@@ -21,7 +21,6 @@ wait_until 10 window_open $'^e2e-a\t.*\t(1[6-9]|2)[0-9]{2,3},.*active$'
 ipc capture area
 wait_until 10 selecting
 unplug second
-sleep 1
-assert selecting
+wait_until 10 window_open $'^quickshell\t\t0,0,1600,1000\tactive$' # it has the keyboard
 press Escape
 wait_until 5 idle
