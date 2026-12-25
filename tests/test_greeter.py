@@ -14,6 +14,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import types
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -222,6 +223,26 @@ class Sync(unittest.TestCase):
         self.assertEqual(rc, 0, err)
         rc, out, _ = loft("greeter", "status", "--json")
         self.assertFalse(json.loads(out)["follow"])
+
+    def test_follow_leaves_the_real_login_screen_to_your_own_state(self):
+        """A test's or a dev session's theme never reaches the machine's
+        greeter, even where it is set up and follows the lock."""
+        del os.environ["LOFT_GREETER_CONFIG"]
+        os.environ["LOFT_HOOKS"] = "greeter"
+        with unittest.mock.patch.object(greeter, "config", lambda: {"helper": "unused", "followLock": True}):
+            rc, _, err = loft("material", "set", "glass.opacity", "0.31")
+        self.assertEqual(rc, 0, err)
+        time.sleep(0.5)
+        self.assertFalse((self.state / "greeter-sync.log").exists())
+        self.assertFalse((self.root / "greeter").exists())
+
+    def test_is_yours(self):
+        os.environ.pop("LOFT_GREETER_CONFIG")
+        entry = types.SimpleNamespace(pw_dir=str(self.tmp / "me"))
+        with unittest.mock.patch.object(greeter.pwd, "getpwuid", lambda _: entry):
+            self.assertTrue(greeter.is_yours(self.tmp / "me/.local/state/loft"))
+            self.assertFalse(greeter.is_yours(self.tmp / "state"))
+            self.assertFalse(greeter.is_yours(Path("/run/user/1000/loft-dev-x")))
 
 
 if __name__ == "__main__":
