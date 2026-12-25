@@ -47,8 +47,19 @@ PanelWindow {
         left: root.onLeft
         right: !root.onLeft
     }
-    implicitWidth: expanded ? panelWidth + 16 : hasItems ? 14 : 3
-    implicitHeight: expanded ? panelHeight : hasItems ? 96 : Math.round((modelData?.height ?? 0) * 0.4)
+    // Always the open shelf's size; collapsed, only a strip at the edge takes
+    // input. KWin tells a drag where it is from where the surface stood when
+    // the drag came in: a surface that grows under it loses the drop.
+    implicitWidth: panelWidth + 16
+    implicitHeight: panelHeight
+    readonly property int stripWidth: expanded ? width : hasItems ? 14 : 3
+    readonly property int stripHeight: expanded ? height : hasItems ? 96 : Math.min(height, Math.round((modelData?.height ?? 0) * 0.4))
+    mask: Region {
+        x: root.onLeft ? 0 : root.width - root.stripWidth
+        y: Math.round((root.height - root.stripHeight) / 2)
+        width: root.stripWidth
+        height: root.stripHeight
+    }
     color: "transparent"
 
     BackgroundEffect.blurRegion: blur
@@ -116,23 +127,33 @@ PanelWindow {
         }
     }
 
-    // The collapsed edge: a drop sensor, plus a handle when items are parked.
+    // Drops, on the collapsed edge and the open panel alike.
     DropArea {
+        id: dropArea
         anchors.fill: parent
-        enabled: !root.expanded
         onEntered: drag => {
             root.dragHover = true;
+            collapse.stop();
             drag.accept(Qt.CopyAction);
+        }
+        onExited: {
+            root.dragHover = false;
+            if (!Shelf.open)
+                collapse.restart();
+        }
+        onDropped: drop => {
+            root.dragHover = false;
+            if (Shelf.addDrop(drop) > 0 || root.hasItems)
+                Shelf.open = true;
+            drop.accept(Qt.CopyAction);
         }
     }
 
+    // The handle at the edge when items are parked.
     Rectangle {
         visible: !root.expanded && root.hasItems
-        anchors {
-            right: root.onLeft ? undefined : parent.right
-            left: root.onLeft ? parent.left : undefined
-            verticalCenter: parent.verticalCenter
-        }
+        anchors.verticalCenter: parent.verticalCenter
+        x: root.onLeft ? 0 : parent.width - width
         width: 8
         height: 80
         radius: 4
@@ -160,27 +181,6 @@ PanelWindow {
 
         Keys.onEscapePressed: Shelf.open = false
         focus: Shelf.open && root.onThisScreen
-
-        DropArea {
-            id: dropArea
-            anchors.fill: parent
-            onEntered: drag => {
-                root.dragHover = true;
-                collapse.stop();
-                drag.accept(Qt.CopyAction);
-            }
-            onExited: {
-                root.dragHover = false;
-                if (!Shelf.open)
-                    collapse.restart();
-            }
-            onDropped: drop => {
-                root.dragHover = false;
-                if (Shelf.addDrop(drop) > 0 || root.hasItems)
-                    Shelf.open = true;
-                drop.accept(Qt.CopyAction);
-            }
-        }
 
         Rectangle {
             anchors.fill: parent
@@ -286,6 +286,7 @@ PanelWindow {
                             Drag.proposedAction: Qt.CopyAction
                             Drag.mimeData: root.mimeFor(card.modelData)
                             Drag.imageSource: root.isImageFile(card.modelData) ? FileUrl.source(card.modelData.value) : ""
+                            Drag.imageSourceSize: Qt.size(160, 0)
                             Drag.hotSpot.x: 20
                             Drag.hotSpot.y: 20
                         }
