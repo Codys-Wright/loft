@@ -77,6 +77,9 @@ GHOSTTY_ADDED = (
 # no longer from the palette: tests/golden and tests/test_glass.py cover them.
 RESTYLED = ("gtk.css", "walker.css")
 
+# What the v1 renderer wrote for programs Loft no longer themes.
+DROPPED = ("noctalia.json",)
+
 
 def without_additions(d: Path, into: Path) -> Path:
     """A copy of render dir `d` with phase B's additions taken out."""
@@ -512,13 +515,13 @@ class GoldenGate(Env):
                 rc, _, err = loft("theme", "render", ref, str(out))
                 self.assertEqual(rc, 0, err)
                 stripped = without_additions(out, self.tmp / "v2-stripped" / pack.name / ref.replace("/", "_"))
-                self.assertEqual(same_tree(v1, stripped, RESTYLED), [], ref)
+                self.assertEqual(same_tree(v1, stripped, RESTYLED + DROPPED), [], ref)
 
     def test_goldens_are_v1_plus_additions(self):
         for name in ("tokyonight", "latte"):
             v1 = self.tmp / "v1" / name
             v1_reference.render(Pack(ROOT / "themes" / name), v1)
-            self.assertEqual(same_tree(untinted(v1), without_additions(GOLDEN / name, self.tmp / "g" / name), RESTYLED), [], name)
+            self.assertEqual(same_tree(untinted(v1), without_additions(GOLDEN / name, self.tmp / "g" / name), RESTYLED + DROPPED), [], name)
 
     def test_apply_keeps_v1_names_and_cache(self):
         rc, out, err = loft("theme", "apply", "default")

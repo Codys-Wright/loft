@@ -188,8 +188,7 @@ Singleton {
 
     // tetherd's away lock: lock the session when the iPhone has been out of
     // range for `seconds` (tetherd watches the link and locks through logind,
-    // which reaches Loft's lock screen through swayidle's lock event; see
-    // programs.loft). Off by default; persisted in tetherd. Leaving `seconds`
+    // which Plasma's locker answers). Off by default; persisted in tetherd. Leaving `seconds`
     // out keeps the current grace period (tetherd would reset it to 30).
     function setAwayLock(on, seconds) {
         const s = Math.max(1, Math.round(seconds ?? awayLock.seconds));

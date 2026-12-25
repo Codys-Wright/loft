@@ -1117,8 +1117,8 @@ PanelWindow {
     }
 
     // The flash comes with the picture: Loft's own captures say so at once
-    // (shutter); niri's own screenshots only once their PNG is encoded
-    // (screenshotTaken), which for ours comes after the flash already ran.
+    // (shutter); screenshotTaken, once the PNG is encoded, comes after the
+    // flash already ran.
     property real shutterAt: 0
     Connections {
         target: Compositor

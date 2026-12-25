@@ -759,7 +759,6 @@ facet kinds it reads, and its cache key covers only those.
 | `ghostty` | `ghostty.conf` | colors, material, typography | SIGUSR2 |
 | `walker` | `walker.css` + theme link | colors, material, launcher, typography | next open |
 | `fonts` | links in `~/.local/share/fonts/loft/` | typography | `fc-cache` (once) |
-| `noctalia` | `noctalia.json` (transition only) | colors | its watcher |
 | `kdecoration` | `kdecoration.ini` (Loft's KWin decoration: Tahoe's light or dark appearance) | colors | the plugin watches it |
 
 ### 6.2 Cache and composition
@@ -1025,7 +1024,7 @@ check also renders `loft@dark` / `loft@light`.
 
 - **Phase B (done): units, composition cache, hook diffing.** `cli/loft/render/`
   has one module per unit (`shell`, `manifest`, `wallpapers`, `gtk`, `qt`, `kdecoration`,
-  `kitty` + `ghostty` in `terminal.py`, `walker`, `noctalia`, `spotify`; shared
+  `kitty` + `ghostty` in `terminal.py`, `walker`, `spotify`; shared
   rules in `look.py`, the cache in `compose.py`). `compat.py` is gone. Each unit
   declares `reads` and an `inputs(resolved)` projection; `render(inputs)` sees
   nothing else, so `sha256(salt + inputs + assets + apps override)` is a complete

@@ -207,7 +207,7 @@ ColumnLayout {
         }
         Hint {
             visible: Phone.awayLock.supported
-            text: "tetherd locks through systemd-logind (loginctl lock-session); programs.loft's swayidle passes that to Loft's lock screen. Without swayidle (or with tetherd's lock_command set) it locks some other way or not at all."
+            text: "Locks with Plasma's lock screen, as Lock Screen does. If tetherd has its own lock_command, it runs that instead."
         }
     }
 

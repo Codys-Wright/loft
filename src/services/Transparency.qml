@@ -7,13 +7,13 @@ import Quickshell.Io
 // The Transparency and Blur dials (Settings → Appearance, Window Rules, the
 // Display panel), through `loft appearance` (cli/loft/transparency.py):
 //
-//   level      0 Solid … 0.5 the theme's own look … 1 Clear: windows (niri
-//              opacity), terminals (background-opacity), GTK glass sidebars
+//   level      0 Solid … 0.5 the theme's own look … 1 Clear: windows'
+//              opacity, terminals (background-opacity), GTK glass sidebars
 //              and the shell's own glass, together
 //   glass      the Liquid Glass slider, 0 clear … 1 dense: the shell's glass
 //              (Settings.appearance.glass, live) and native windows, menus and
 //              title bars (forwarded from here); null = follow `level`
-//   blur       0 Clear (niri's blur off; windows stay translucent) … 1 Frosted
+//   blur       0 Clear (no blur; windows stay translucent) … 1 Frosted
 //   terminals  / gtk: absolute overrides (Advanced); null = follow `level`
 //
 // Stored in appearance.json (the user layer); the theme's material facet is
@@ -22,7 +22,7 @@ import Quickshell.Io
 //
 // Dragging: the shell's glass previews at once (Theme.transparencyPreview);
 // the rest is applied at most every `throttle` ms, one `loft` at a time, the
-// latest values winning — so niri and the terminals reload a few times a
+// latest values winning — so the terminals reload a few times a
 // second at most, never per frame.
 Singleton {
     id: root

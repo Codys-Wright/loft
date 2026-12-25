@@ -65,7 +65,7 @@ Singleton {
     }
 
     // The brightness keys (XF86MonBrightnessUp/Down → IPC `brightness up|down`,
-    // niri/shell-binds.kdl.in): the laptop panel when there is one, else
+    // shortcuts/shell-binds.kdl.in): the laptop panel when there is one, else
     // every display. Before the first probe the step waits for it.
     property real queuedStep: 0
     property real queuedSet: -1
