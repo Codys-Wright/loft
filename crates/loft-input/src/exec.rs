@@ -1,5 +1,7 @@
 //! Runs commands against a target: one connection, one keymap, in order.
 
+use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
 use std::process::Command;
 use std::thread::sleep;
@@ -519,33 +521,25 @@ impl Exec {
         Ok(())
     }
 
-    /// A transient unit bound to the session's, with its
-    /// environment, so `loft-dev --stop` takes it down too.
+    /// Handed to the session (`loft-dev`'s kde-session.sh reads its `spawn`
+    /// FIFO), so it runs among the session's processes, with its environment,
+    /// and `loft-dev --stop` takes it down too.
     fn spawn(&self, command: &[String]) -> Result<()> {
-        let unit = self
+        let dir = self
             .target
             .env
-            .get("LOFT_DEV_UNIT")
-            .context("session.env has no LOFT_DEV_UNIT")?;
-        let mut cmd = Command::new("systemd-run");
-        cmd.args(["--user", "--quiet", "--collect"])
-            .arg(format!("--property=BindsTo={unit}"))
-            .arg(format!("--property=After={unit}"));
-        for (k, v) in &self.target.env {
-            cmd.arg(format!("--setenv={k}={v}"));
-        }
-        if let Ok(path) = std::env::var("PATH") {
-            cmd.arg(format!("--setenv=PATH={path}"));
-        }
-        let st = cmd
-            .arg("--")
-            .args(command)
-            .status()
-            .context("running systemd-run")?;
-        if !st.success() {
-            bail!("systemd-run failed ({st})");
-        }
-        Ok(())
+            .get("LOFT_STATE_DIR")
+            .map(PathBuf::from)
+            .context("session.env has no LOFT_STATE_DIR")?;
+        let line = spawn_line(std::env::var("PATH").ok().as_deref(), command)?;
+        let mut fifo = std::fs::OpenOptions::new()
+            .write(true)
+            // Without a reader (a session that is gone) this fails, not waits.
+            .custom_flags(libc::O_NONBLOCK)
+            .open(dir.join("spawn"))
+            .context("the session doesn't take commands (is it running?)")?;
+        fifo.write_all(line.as_bytes())
+            .context("handing the command to the session")
     }
 
     fn shot(&self, args: &[String]) -> Result<()> {
@@ -592,6 +586,26 @@ impl Exec {
     }
 }
 
+/// One line of shell for the session's `spawn` FIFO: `command`, with the
+/// caller's PATH. A line is a request, and must be written in one piece.
+fn spawn_line(path: Option<&str>, command: &[String]) -> Result<String> {
+    let quote = |s: &str| format!("'{}'", s.replace('\'', r"'\''"));
+    let mut line = path.map_or(String::new(), |p| format!("PATH={} ", quote(p)));
+    line += "exec";
+    for c in command {
+        line += " ";
+        line += &quote(c);
+    }
+    if line.contains('\n') {
+        bail!("`spawn` can't pass on a line break");
+    }
+    line += "\n";
+    if line.len() > libc::PIPE_BUF {
+        bail!("`spawn`: the command and PATH are too long");
+    }
+    Ok(line)
+}
+
 /// Run one CLI invocation (a single command or a script).
 pub fn main_with(cli: crate::cli::Cli) -> Result<()> {
     let g = cli.global.clone();
@@ -619,4 +633,21 @@ pub fn main_with(cli: crate::cli::Cli) -> Result<()> {
         ex.run(c)?;
     }
     ex.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::spawn_line;
+
+    #[test]
+    fn a_spawned_command_is_one_quoted_line() {
+        let cmd = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            spawn_line(Some("/a b:/c"), &cmd(&["foot", "it's $HOME; x"])).unwrap(),
+            "PATH='/a b:/c' exec 'foot' 'it'\\''s $HOME; x'\n"
+        );
+        assert_eq!(spawn_line(None, &cmd(&["foot"])).unwrap(), "exec 'foot'\n");
+        assert!(spawn_line(None, &cmd(&["sh", "-c", "a\nb"])).is_err());
+        assert!(spawn_line(None, &cmd(&[&"x".repeat(5000)])).is_err());
+    }
 }

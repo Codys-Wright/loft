@@ -21,9 +21,8 @@
 #
 # The installed units are loft-plasma-shell / loft-plasma-launcher.
 #
-# Inside a `loft-dev` session, loft-live runs against that session: its units are named …-NAME and bound to the
-# session's unit, its marker lives in the session's runtime dir, and nothing
-# on the real desktop is touched. That is how it is tested.
+# Not inside a `loft-dev` session: the units are the real user's systemd's,
+# which a test session never reaches.
 
 usage() {
   cat >&2 <<'EOF'
@@ -55,34 +54,13 @@ say() { echo "loft-live: $*"; }
 env_get() { sed -n "s/^$1=//p" "$live/active" 2>/dev/null | head -n1; }
 is_active() { [ -f "$live/active" ]; }
 
-# Inside a loft-dev KDE session: that session (test mode, see above).
-dev_session=""
-dev_unit=""
 if [ -n "${LOFT_SESSION:-}" ]; then
-  senv="${LOFT_DEV_HOST_RUNTIME:-/run/user/$(id -u)}/loft-dev"
-  [ "$LOFT_SESSION" = dev ] || senv="$senv-$LOFT_SESSION" # as loft-dev's session_dir
-  senv="$senv/session.env"
-  if [ "$(sed -n 's/^LOFT_DEV_COMPOSITOR=//p' "$senv" 2>/dev/null)" = kwin ]; then
-    dev_session="$LOFT_SESSION"
-    dev_unit="$(sed -n 's/^LOFT_DEV_UNIT=//p' "$senv")"
-  fi
+  echo "loft-live: inside the loft-dev session $LOFT_SESSION; run it from the real desktop" >&2
+  exit 1
 fi
-# The user manager is found through XDG_RUNTIME_DIR, which inside a loft-dev
-# session is the session's own.
-mgr_rt="$rt"
-[ -z "$dev_session" ] || mgr_rt="${LOFT_DEV_HOST_RUNTIME:-/run/user/$(id -u)}"
-sctl() { XDG_RUNTIME_DIR="$mgr_rt" systemctl "$@"; }
-srun() { XDG_RUNTIME_DIR="$mgr_rt" systemd-run "$@"; }
 is_kde() { case ":${XDG_CURRENT_DESKTOP:-}:" in *:KDE:*) return 0 ;; esac; return 1; }
-if [ -n "$dev_session" ]; then
-  # Test mode: never the real desktop's units; state is the session's.
-  installed_units=()
-  state="${LOFT_STATE_DIR:-$state}"
-else
-  installed_units=(loft-plasma-shell.service loft-plasma-launcher.service)
-fi
-sfx="${dev_session:+-$dev_session}"
-live_units=("loft-live-shell$sfx.service" "loft-live-launcher$sfx.service")
+installed_units=(loft-plasma-shell.service loft-plasma-launcher.service)
+live_units=(loft-live-shell.service loft-live-launcher.service)
 
 status() {
   if is_active; then
@@ -91,9 +69,8 @@ status() {
     say "not active: the installed Loft runs"
   fi
   for u in "${installed_units[@]}" "${live_units[@]}"; do
-    printf '  %-28s %s\n' "$u" "$(sctl --user is-active "$u" 2>/dev/null || true)"
+    printf '  %-28s %s\n' "$u" "$(systemctl --user is-active "$u" 2>/dev/null || true)"
   done
-  [ -z "$dev_session" ] || say "in the loft-dev session $dev_session"
 }
 
 stop() {
@@ -101,7 +78,7 @@ stop() {
     say "not active"
     return 0
   fi
-  sctl --user stop "${live_units[@]}" 2>/dev/null || true
+  systemctl --user stop "${live_units[@]}" 2>/dev/null || true
   rm -f "$live/active"
   # The installed CLI renders the theme with its own templates again.
   theme="$(LOFT_STATE_DIR="$state" loft theme current 2>/dev/null || true)"
@@ -109,25 +86,17 @@ stop() {
     LOFT_STATE_DIR="$state" LOFT_HOOKS=none loft theme apply "$theme" >/dev/null 2>&1 \
       || say "re-rendering the theme with the installed loft failed; \`loft theme apply\` fixes it"
   fi
-  if [ -n "$dev_session" ]; then
-    say "stopped (loft-dev session $dev_session: no installed units to hand back to)"
-    return 0
-  fi
   # Plasma: the units' ExecCondition (loft-plasma check loft) still decides.
-  sctl --user start "${installed_units[@]}" || true
+  systemctl --user start "${installed_units[@]}" || true
   say "handed back to the installed Loft"
 }
 
 start() {
-  if [ -z "$dev_session" ] && ! is_kde && ! { command -v loft-plasma >/dev/null && loft-plasma check loft; }; then
+  if ! is_kde && ! { command -v loft-plasma >/dev/null && loft-plasma check loft; }; then
     echo "loft-live: needs a Plasma session running Loft; for a window, use loft-dev" >&2
     exit 1
   fi
-  if [ -n "${LOFT_SESSION:-}" ] && [ -z "$dev_session" ]; then
-    echo "loft-live: inside the loft-dev session $LOFT_SESSION; run it from the real desktop" >&2
-    exit 1
-  fi
-  if [ -z "$dev_session" ] && command -v loft-plasma >/dev/null && ! loft-plasma check loft; then
+  if command -v loft-plasma >/dev/null && ! loft-plasma check loft; then
     say "warning: this Plasma session runs plasmashell, not Loft (\`loft-plasma use loft\` switches);"
     say "the checkout's shell runs next to it"
   fi
@@ -143,7 +112,7 @@ start() {
   # then what makes it the checkout's.
   unit_env=()
   [ ${#installed_units[@]} -eq 0 ] \
-    || read -r -a unit_env <<< "$(sctl --user show "${installed_units[0]}" -p Environment --value 2>/dev/null || true)"
+    || read -r -a unit_env <<< "$(systemctl --user show "${installed_units[0]}" -p Environment --value 2>/dev/null || true)"
   [ ${#unit_env[@]} -gt 0 ] || unit_env=("LOFT_STATE_DIR=$state")
 
   # `loft` for the shell: the checkout's CLI (its renderers and templates).
@@ -169,12 +138,12 @@ start() {
 
   # A previous live run first (stopping its shell removes the marker), then
   # mark: from here on the installed units refuse to start.
-  sctl --user stop "${live_units[@]}" 2>/dev/null || true
-  sctl --user reset-failed "${live_units[@]}" 2>/dev/null || true
+  systemctl --user stop "${live_units[@]}" 2>/dev/null || true
+  systemctl --user reset-failed "${live_units[@]}" 2>/dev/null || true
   {
     printf 'CHECKOUT=%s\nSTARTED=%s\n' "$root" "$(date -Iseconds)"
   } > "$live/active"
-  [ ${#installed_units[@]} -eq 0 ] || sctl --user stop "${installed_units[@]}" 2>/dev/null || true
+  [ ${#installed_units[@]} -eq 0 ] || systemctl --user stop "${installed_units[@]}" 2>/dev/null || true
 
   # The theme, rendered by the checkout's templates.
   # (By name: `current` is a rendered composition, not a pack.)
@@ -194,34 +163,24 @@ start() {
   for e in WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP; do
     [ -n "${!e:-}" ] && setenv+=("--setenv=$e=${!e}")
   done
-  # The session's own bus, runtime dir and XDG dirs (the same as the user
-  # manager's in a real session; a loft-dev session's own in one).
+  # The session's own bus, runtime dir and XDG dirs.
   for e in DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME \
-    XDG_STATE_HOME XDG_SESSION_TYPE KDE_FULL_SESSION KDE_SESSION_VERSION LOFT_SESSION LOFT_DEV_HOST_RUNTIME; do
+    XDG_STATE_HOME XDG_SESSION_TYPE KDE_FULL_SESSION KDE_SESSION_VERSION; do
     [ -n "${!e:-}" ] && setenv+=("--setenv=$e=${!e}")
   done
 
   common=(--user --collect --quiet -p Restart=on-failure -p RestartSec=2)
-  if [ -n "$dev_unit" ]; then
-    # Test mode: the loft-dev session's unit takes these down with it.
-    common+=(-p "BindsTo=$dev_unit" -p "After=$dev_unit")
-  else
-    common+=(-p PartOf=graphical-session.target)
-  fi
+  common+=(-p PartOf=graphical-session.target)
   # The marker goes with the live shell: when the session ends (PartOf) —
   # the runtime dir outlives a logout when the user lingers — the next login
   # starts the installed Loft.
-  srun "${common[@]}" --unit="${live_units[0]}" --description="Loft shell (live from $root)" \
+  systemd-run "${common[@]}" --unit="${live_units[0]}" --description="Loft shell (live from $root)" \
     -p "ExecStopPost=$(command -v rm) -f $live/active" \
     "${setenv[@]}" quickshell --path "$root/src"
-  srun "${common[@]}" --unit="${live_units[1]}" --description="Loft launcher (live from $root)" \
+  systemd-run "${common[@]}" --unit="${live_units[1]}" --description="Loft launcher (live from $root)" \
     "${setenv[@]}" "--setenv=LOFT_LAUNCHER_DIR=$root/launcher" loft-launcher service
 
-  if [ -n "$dev_session" ]; then
-    say "live from $root in the loft-dev session $dev_session"
-  else
-    say "live from $root: the installed shell and launcher are stopped"
-  fi
+  say "live from $root: the installed shell and launcher are stopped"
   say "logs: journalctl --user -fu ${live_units[0]%.service}   back: loft-live stop"
 }
 

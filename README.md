@@ -22,13 +22,14 @@ plain "Plasma"; `loft-plasma use loft|plasma` switches a running Plasma session 
 ```sh
 loft dev live                       # in a "Loft" Plasma session: run this checkout's shell + launcher in place
                                     #   of the installed ones, QML hot reload on save (`loft dev live stop` hands back)
-nix run .#dev -- --session NAME     # a headless, nested KDE session for tests (docs/TESTING.md)
+nix run .#safe -- nix run .#dev -- --session NAME   # a headless, nested KDE session for tests (docs/TESTING.md);
+                                    #   refused without `safe`, which hides the live desktop from it
                                     #   (`loft dev …` is the same as `loft-dev …`)
 LOFT_SESSION=NAME nix run .#loft -- --dev theme apply latte   # recolor that session live (checkout templates/themes)
 nix run .#shot -- --session NAME --grid out.png                # screenshot it (--zoom, --output, --mark …)
 ```
 
-Testing (agents included): `nix run .#dev -- --session NAME` starts an isolated, headless test
+Testing (agents included): `nix run .#safe -- nix run .#dev -- --session NAME` starts an isolated, headless test
 session (own bus, runtime dir and state; offscreen, rendered on the GPU, exact size);
 `nix run .#shot -- --session NAME --grid` screenshots it with a coordinate grid, and
 `nix run .#input -- --session NAME click X Y` / `type` / `drag` / `key super+space` drives it.

@@ -2272,7 +2272,7 @@ Control Center) run in it, screenshotted with `loft-shot` and driven with `loft-
 ```sh
 # what loft-dev does, in short (nix/dev/loft-dev.sh, run_kwin):
 # 1. headless sway host on a GPU render node (gles2), one output N×W wide
-# 2. in one user unit, loft-dev-kwin-NAME: a private bus with KWin's socket, scratch HOME
+# 2. in one PID namespace (bwrap): a private bus with KWin's socket, scratch HOME
 #    and XDG dirs, the session's own XDG_RUNTIME_DIR, and only KWin on the host:
 dbus-run-session -- env WAYLAND_DISPLAY=$host kwin_wayland --width W --height H \
   --output-count N --socket wayland-loft --xwayland --no-lockscreen --exit-with-session kde-session.sh
@@ -2296,10 +2296,9 @@ What it took:
   write their config on startup. With `HOME` + XDG dirs pointed at `<session dir>/home`
   nothing outside it changes (checked: no KDE files in the real `~/.config` or
   `~/.local/share` after a run). Defaults still come from `/etc/xdg`.
-- **One transient unit.** D-Bus activation starts portals, gvfs and the document portal (FUSE
-  mounts under the runtime dir), at-spi, ksecretd, Akonadi. Stopping the unit stops them
-  all. Their FUSE mounts can outlive the cgroup (the auto-unmount helper dies with it), so the
-  unit's `ExecStopPost` lazily unmounts them.
+- **One PID namespace.** D-Bus activation starts portals, gvfs and more outside KWin's process
+  tree; the namespace's end takes them all down. No systemd: the user's belongs to the live
+  desktop, which a session must not reach (`loft-safe`, TESTING.md).
 - **The bus must not have the host's `WAYLAND_DISPLAY`**, or every activated service maps
   its surfaces on the host, over KWin. The bus starts with KWin's socket. Only KWin gets the
   host's, and the session script updates the activation environment (as startplasma does).
@@ -2307,8 +2306,7 @@ What it took:
   device appearing per `loft-input` run flips the seat's capabilities. KWin binds a new
   `wl_pointer` each time, the `enter` is lost in that race, and KWin drops the buttons
   (seen with `WAYLAND_DEBUG=client` on KWin: `button` with no `enter`/`motion`). A
-  `loft-input` script holding a pointer + keyboard for the session's lifetime (unit
-  `loft-dev-kwin-NAME-input`) fixes it, with one output or several.
+  `loft-input` script holding a pointer + keyboard for the session's lifetime fixes it, with one output or several.
 - **Several outputs:** `--output-count N` (`WL-0`, `WL-1`, …). The N nested windows sit side
   by side on one host output; with one host output per KWin output the windows rendered, but
   that layout was dropped while chasing the input bug above.
