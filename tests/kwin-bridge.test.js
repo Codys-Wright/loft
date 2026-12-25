@@ -195,6 +195,19 @@ const tests = {
         open(away);
         assert.strictEqual(workspace.activeWindow, here);
     },
+    "a window sent away from an empty screen leaves nobody with the focus"() {
+        const { api, workspace, win, open } = load();
+        api.setWindowRules({ rules: [{ appId: "^away$", activity: "a2" }] });
+        const away = win("away");
+        workspace.activeWindow = away; // KWin focuses a new window by itself
+        open(away);
+        assert.deepStrictEqual(away.activities, ["a2"]);
+        assert.strictEqual(workspace.activeWindow, null);
+        // And when KWin only does it once the window is gone from here.
+        workspace.activeWindow = away;
+        workspace.windowActivated.emit(away);
+        assert.strictEqual(workspace.activeWindow, null);
+    },
     "focusWindow unminimizes and goes to the window's Activity and desktop"() {
         const { api, workspace, win, open } = load();
         const w = open(win("w", { minimized: true, activities: ["a2"], desktops: [workspace.desktops[1]] }));
