@@ -200,6 +200,7 @@ Singleton {
         countdown = 0;
         pendingCapture = null;
         selecting = "";
+        dropFrames(frozen);
         frozen = {};
     }
 
@@ -326,6 +327,8 @@ Singleton {
             cmds.push(`'${KWin.bin}' shot screen '${name}' '${f}'${pointer}`);
         }
         exec(["sh", "-c", `rm -f "$1"/frozen-*.png; mkdir -p "$1" && ${cmds.join(" && ")}`, "sh", tmp], (code, _out, err) => {
+            if (serial !== root.freezeSerial || code !== 0)
+                root.dropFrames(shots);
             if (serial !== root.freezeSerial)
                 return;
             if (code !== 0) {
@@ -338,11 +341,20 @@ Singleton {
         });
     }
 
+    // The frames are whole screens, in memory (the runtime folder).
+    function dropFrames(frames) {
+        const files = Object.values(frames);
+        if (files.length > 0)
+            exec(["rm", "-f"].concat(files));
+    }
+
     // From RegionOverlay: rect in the screen's logical coords, px = the same
     // rect in the frozen image's pixels; color = the picked pixel (#rrggbb).
     function selected(screen, rect, px, color) {
         const kind = selecting;
-        const src = frozen[screen.name] ?? "";
+        const frames = frozen;
+        const src = frames[screen.name] ?? "";
+        const done = () => dropFrames(frames);
         selecting = "";
         if (kind === "color") {
             pickedColor(color);
@@ -356,19 +368,27 @@ Singleton {
             startScroll(screen, rect);
         } else if (kind === "text") {
             const out = `${tmp}/ocr-${Date.now()}.png`;
-            crop(src, px, out, () => recognize(out));
+            crop(src, px, out, () => recognize(out), done);
         } else {
             const out = newShotPath();
             Compositor.shutter();
-            crop(src, px, out, () => root.shotDone(out));
+            crop(src, px, out, () => root.shotDone(out), done);
         }
+        if (["color", "record", "scroll"].includes(kind)) // else once it is cropped
+            done();
         frozen = {};
     }
 
-    function crop(src, px, out, then) {
+    function crop(src, px, out, then, done) {
         // Even sizes aren't needed for PNG; clamp to at least 1 px.
         const w = Math.max(1, Math.round(px.width)), h = Math.max(1, Math.round(px.height));
-        exec(["sh", "-c", 'mkdir -p "$(dirname "$2")" && ffmpeg -v error -y -i "$1" -vf "crop=$3:$4:$5:$6" -frames:v 1 -update 1 "$2"', "sh", src, out, `${w}`, `${h}`, `${Math.round(px.x)}`, `${Math.round(px.y)}`], (code, _o, err) => code === 0 ? then() : failed("Capture failed", err));
+        exec(["sh", "-c", 'mkdir -p "$(dirname "$2")" && ffmpeg -v error -y -i "$1" -vf "crop=$3:$4:$5:$6" -frames:v 1 -update 1 "$2"', "sh", src, out, `${w}`, `${h}`, `${Math.round(px.x)}`, `${Math.round(px.y)}`], (code, _o, err) => {
+            done();
+            if (code === 0)
+                then();
+            else
+                failed("Capture failed", err);
+        });
     }
 
     // ── Scrolling capture ───────────────────────────────────────────────
