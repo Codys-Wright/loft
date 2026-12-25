@@ -64,6 +64,8 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .statefile import keep_broken
+
 THEME = "text"
 LIVE_JS = "loft-live.js"
 UPSTREAM_INI = "upstream-color.ini"
@@ -232,6 +234,7 @@ def load_settings(state_dir: Path) -> dict:
 def save_settings(state_dir: Path, **changes) -> dict:
     s = load_settings(state_dir)
     s.update(changes)
+    keep_broken(settings_file(state_dir))
     write_atomic(settings_file(state_dir), json.dumps(s, indent=2) + "\n")
     return s
 

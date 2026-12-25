@@ -35,6 +35,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
+from .statefile import keep_broken
+
 # ~/.cache/<name> → (label, group)
 KNOWN = {
     "mozilla": ("Firefox", "Browsers"),
@@ -133,6 +135,7 @@ def load_config() -> dict:
 def save_config(c: dict) -> None:
     f = config_file()
     f.parent.mkdir(parents=True, exist_ok=True)
+    keep_broken(f)
     tmp = f.with_suffix(".tmp")
     tmp.write_text(json.dumps(c, indent=2) + "\n")
     tmp.replace(f)

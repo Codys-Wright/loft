@@ -22,6 +22,7 @@ import datetime
 import os
 from pathlib import Path
 
+from ..statefile import keep_broken
 from . import resolve as R
 from .model import KINDS, LIBRARY_DIRS, NAME, THEMES_DIR, USER, Catalog, FacetError, Theme, compact, fold, read_json, selection, write_json
 
@@ -90,6 +91,7 @@ def save(state_dir: Path, state: dict) -> None:
         state["transparency"] = dials
     else:
         state.pop("transparency", None)
+    keep_broken(path(state_dir))
     write_json(path(state_dir), state)
 
 

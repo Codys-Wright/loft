@@ -55,6 +55,8 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
+from .statefile import keep_broken
+
 SECTIONS = ("modmap", "keymap", "experimental_map")
 KEYMAP_DIR = Path(__file__).parent / "keymap"
 DEFAULTS = KEYMAP_DIR / "mac.json"
@@ -272,6 +274,7 @@ def set_leave_alone(state_dir: Path, app: str, on: bool) -> None:
         apps.append(app)
     data["leaveAlone"] = apps
     data.setdefault("pauseShellShortcuts", True)
+    keep_broken(f)
     _write_atomic(f, json.dumps(data, indent=4) + "\n")
 
 

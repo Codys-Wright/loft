@@ -51,6 +51,7 @@ from pathlib import Path
 from . import qtapps
 from .qtapps import ini_get, ini_set
 from .qtglobal import _read, _write, ini_delete
+from .statefile import keep_broken
 
 RECORD = "kde-idle.prev"
 VERSION = 1
@@ -296,6 +297,7 @@ def import_policy(state_dir: Path, upgraded: bool = False, caps: dict | None = N
     merged = {**doc, **out, "version": VERSION}
     if isinstance(doc.get("idle"), dict) and "screenSaver" in doc["idle"]:
         merged["idle"] = {**out["idle"], "screenSaver": doc["idle"]["screenSaver"]}
+    keep_broken(path)
     _write(path, json.dumps(merged, indent=4) + "\n")
     return True
 
@@ -411,6 +413,7 @@ def apply(state_dir: Path, given: dict | None = None, source: str = "ac") -> lis
             notes.append(f"{path}: {n} keys")
     # The record first: a crash in between must not lose the user's values.
     _record_path(state_dir).parent.mkdir(parents=True, exist_ok=True)
+    keep_broken(_record_path(state_dir))
     _write(_record_path(state_dir), json.dumps(rec, indent=1, sort_keys=True) + "\n")
     for name, text in texts.items():
         _write(config_file(name), text)

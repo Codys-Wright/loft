@@ -61,6 +61,7 @@ from pathlib import Path
 
 from . import color, library, palette, vibes
 from .pack import SET_ROLE, VIDEO_EXT
+from .statefile import keep_broken
 
 ULTRAWIDE = 2.2
 DIRECTIONS = ("left", "right", "top", "bottom")
@@ -663,6 +664,7 @@ def save_shell(state_dir: Path, data: dict) -> None:
     """Atomic replace; the running shell watches the file and reloads it."""
     f = shell_file(state_dir)
     f.parent.mkdir(parents=True, exist_ok=True)
+    keep_broken(f)
     tmp = f.with_name(f".{f.name}.{os.getpid()}")
     tmp.write_text(json.dumps(data, indent=4) + "\n")
     os.replace(tmp, f)

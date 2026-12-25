@@ -61,6 +61,7 @@ from pathlib import Path
 
 from . import color, palette, vibes
 from .pack import Pack, media_kind
+from .statefile import keep_broken
 
 MANIFEST = ".loft-library.json"
 # Its name before the rename (studio-linux): read when MANIFEST is missing.
@@ -363,6 +364,7 @@ class Library:
         return {"version": VERSION, "links": {}}
 
     def _write_manifest(self, data: dict) -> None:
+        keep_broken(self.manifest_file)
         tmp = self.manifest_file.with_name(f".{self.manifest_file.name}.{os.getpid()}")
         tmp.write_text(json.dumps(data, indent=1) + "\n")
         os.replace(tmp, self.manifest_file)
