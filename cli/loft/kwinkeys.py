@@ -633,6 +633,18 @@ def write(out: Path, actions: list[Action], presets: list | None = None) -> None
     )
 
 
+def stale(old: Path, new: Path) -> list[str]:
+    """The names `old` (a directory `write` wrote) registered that `new` drops
+    or has on another key. kglobalaccel remembers a registered name's key, so
+    these must be unregistered before `new` is loaded."""
+
+    def keys(d: Path) -> dict[str, str]:
+        return {a["name"]: a["keys"] for a in json.loads((d / "actions.json").read_text())}
+
+    now = keys(new)
+    return [name for name, k in keys(old).items() if now.get(name) != k]
+
+
 # Spaces under KWin are the user's KDE Activities (docs/KWIN.md §4.2), and
 # KDE's own keys for them stay KDE's: Meta+1…9/0 are kactivitymanagerd's
 # "Switch to activity" shortcuts, Meta+Ctrl+←/→ (what ⌃←/→ sends through the
@@ -935,6 +947,32 @@ def _adopt_window_ops_keys(bus, infos: dict, names: set[str], taken: list[dict])
     mine[6] = [k[0] for k in want]
 
 
+def give_back_unused(bus, names: set[str], record: Path) -> list[dict]:
+    """After a change of Loft's shortcuts: the keys `claim` took that no Loft
+    action (`names`) has any more go back; the rest stays taken."""
+    ours = {
+        int(k)
+        for path in bus.components()
+        for r in bus.infos(path)
+        if r[2] == "kwin" and r[0] in names
+        for k in r[6]
+    }
+    taken = _read_record(record)
+    back = []
+    for t in list(taken):
+        free = [list(k) for k in t["keys"] if not (len(k) == 1 and k[0] in ours)]
+        has = bus.keys(t["id"])
+        if all(k in has for k in free):
+            continue
+        if not _give_back(bus, [{"id": t["id"], "keys": free}]):
+            continue
+        back.append(t)
+        if len(free) == len(t["keys"]):
+            taken.remove(t)
+    _write_record(record, taken)
+    return back
+
+
 def release(bus, record: Path) -> list[dict]:
     """Give the recorded keys back and forget them. What couldn't be given
     back stays recorded for the next time."""
@@ -981,13 +1019,27 @@ def add_parser(sub, state_dir_of) -> None:
 
     s.set_defaults(fn=_render)
 
+    s = ksub.add_parser("stale", help="the names to unregister between two rendered directories")
+    s.add_argument("--old", required=True)
+    s.add_argument("--new", required=True)
+
+    def _stale(ctx, a):
+        for name in stale(Path(a.old), Path(a.new)):
+            print(name)
+
+    s.set_defaults(fn=_stale)
+
     s = ksub.add_parser("claim", help="take Loft's keys off the other shortcuts that have them (recorded)")
     s.add_argument("--names", required=True, help="the names file `render` wrote")
     s.add_argument("--record", help="default <state>/kwin-shortcuts-taken.json")
     s.add_argument("--address", help="D-Bus address (default: the session bus)")
+    s.add_argument("--changed", action="store_true", help="after a change: first give back what Loft no longer uses")
 
     def _claim(ctx, a):
         names = {n.strip() for n in Path(a.names).read_text().splitlines() if n.strip()}
+        if a.changed:
+            for t in give_back_unused(Busctl(a.address), names, record_of(ctx, a)):
+                print(f"gave back {t['id'][2]} / {t['id'][3]} ({t['id'][0]})")
         for t in claim(Busctl(a.address), names, record_of(ctx, a)):
             print(f"took {t['id'][2]} / {t['id'][3]} ({t['id'][0]})")
 
