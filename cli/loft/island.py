@@ -1189,14 +1189,16 @@ def chromium_total(path: str) -> int | None:
 class Inotify:
     """Directory change notifications via libc (no dependency); fileno() for select."""
 
-    IN_MODIFY, IN_MOVED_FROM, IN_MOVED_TO, IN_CREATE, IN_DELETE = 0x2, 0x40, 0x80, 0x100, 0x200
+    IN_MOVED_FROM, IN_MOVED_TO, IN_CREATE, IN_DELETE = 0x40, 0x80, 0x100, 0x200
+    # The folder itself went away: deleted, moved, unmounted.
+    IN_DELETE_SELF, IN_MOVE_SELF, IN_UNMOUNT, IN_IGNORED = 0x400, 0x800, 0x2000, 0x8000
 
     def __init__(self, path: str):
         libc = ctypes.CDLL(ctypes.util.find_library("c") or "libc.so.6", use_errno=True)
         self.fd = libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC)
         if self.fd < 0:
             raise OSError(ctypes.get_errno(), "inotify_init1")
-        mask = self.IN_MOVED_FROM | self.IN_MOVED_TO | self.IN_CREATE | self.IN_DELETE
+        mask = self.IN_MOVED_FROM | self.IN_MOVED_TO | self.IN_CREATE | self.IN_DELETE | self.IN_DELETE_SELF | self.IN_MOVE_SELF
         if libc.inotify_add_watch(self.fd, os.fsencode(path), mask) < 0:
             os.close(self.fd)
             raise OSError(ctypes.get_errno(), "inotify_add_watch")
@@ -1204,12 +1206,23 @@ class Inotify:
     def fileno(self) -> int:
         return self.fd
 
-    def drain(self) -> None:
+    def drain(self) -> bool:
+        """Read what happened; False when the folder at this path is no longer the watched one."""
+        there = True
         try:
-            while os.read(self.fd, 65536):
-                pass
+            while data := os.read(self.fd, 65536):
+                at = 0
+                while at < len(data):
+                    _wd, mask, _cookie, length = struct.unpack_from("iIII", data, at)
+                    at += 16 + length
+                    if mask & (self.IN_DELETE_SELF | self.IN_MOVE_SELF | self.IN_UNMOUNT | self.IN_IGNORED):
+                        there = False
         except BlockingIOError:
             pass
+        return there
+
+    def close(self) -> None:
+        os.close(self.fd)
 
 
 class DownloadWatcher:
@@ -1301,12 +1314,16 @@ def _dir_size(p: Path) -> int:
 def watch_downloads(folder: Path, interval: float = 1.0, once: bool = False, out=None, browser_history: bool = True) -> None:
     out = out or sys.stdout
     w = DownloadWatcher(folder, browser_history=browser_history)
-    try:
-        ino = Inotify(str(folder))
-    except OSError:
-        ino = None
+    ino = None
     last = None
     while True:
+        # Before the scan, so nothing falls between the two. Again when the
+        # folder comes late or is replaced: a watch stays with the old one.
+        if ino is None and not once:
+            try:
+                ino = Inotify(str(folder))
+            except OSError:
+                pass
         active, finished = w.scan(time.time())
         line = json.dumps({"folder": str(folder), "active": active, "finished": finished})
         if line != last or finished:
@@ -1319,8 +1336,10 @@ def watch_downloads(folder: Path, interval: float = 1.0, once: bool = False, out
         if ino is not None:
             r, _, _ = select.select([ino], [], [], timeout)
             if r:
-                ino.drain()
                 time.sleep(0.05)  # coalesce a burst (create + rename)
+                if not ino.drain():
+                    ino.close()
+                    ino = None
         else:
             time.sleep(timeout or interval)
         if not folder.is_dir():
