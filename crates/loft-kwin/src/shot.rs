@@ -3,7 +3,8 @@
 //!
 //! KWin answers each Capture* call with the image's metadata (width, height,
 //! stride, QImage format) and writes the raw pixels into the pipe we pass;
-//! we read them, convert to RGBA and write a PNG.
+//! we read them, convert to RGBA and write a PNG, or for a FILE ending in .ppm
+//! a binary PPM (scrolling capture's frames: nothing to compress or unpack).
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -230,7 +231,7 @@ async fn capture(conn: &Connection, target: &Target, pointer: bool) -> Result<(u
     Ok((w, h, rgba))
 }
 
-/// Capture and write the PNG.
+/// Capture and write the file.
 pub async fn run(req: &Request) -> Result<()> {
     let conn = Connection::session().await?;
     let (w, h, rgba) = capture(&conn, &req.target, req.pointer).await?;
@@ -238,7 +239,22 @@ pub async fn run(req: &Request) -> Result<()> {
         Some(max) => downscale(&rgba, w, h, max),
         None => (w, h, rgba),
     };
-    write_png(Path::new(&req.out), w, h, &rgba)
+    let out = Path::new(&req.out);
+    if out.extension().is_some_and(|e| e == "ppm") {
+        std::fs::write(out, ppm(w, h, &rgba)).with_context(|| format!("{}", out.display()))
+    } else {
+        write_png(out, w, h, &rgba)
+    }
+}
+
+/// RGBA8 → a binary PPM (P6), without the alpha.
+fn ppm(w: u32, h: u32, rgba: &[u8]) -> Vec<u8> {
+    let mut out = format!("P6\n{w} {h}\n255\n").into_bytes();
+    out.reserve(rgba.len() / 4 * 3);
+    for px in rgba.as_chunks::<4>().0 {
+        out.extend_from_slice(&px[..3]);
+    }
+    out
 }
 
 /// `loft-kwin thumbs`: window stills for the dock preview and the switcher,
@@ -312,6 +328,11 @@ mod tests {
         assert_eq!((r.max, r.out.as_str()), (Some(320), "c.png"));
         assert!(parse(&args("window {abc} c.png --max")).is_err());
         assert!(parse(&args("window {abc} c.png --max 0")).is_err());
+    }
+
+    #[test]
+    fn writes_ppm_without_alpha() {
+        assert_eq!(ppm(2, 1, &[1, 2, 3, 255, 4, 5, 6, 0]), b"P6\n2 1\n255\n\x01\x02\x03\x04\x05\x06");
     }
 
     #[test]

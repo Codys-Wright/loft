@@ -1,5 +1,6 @@
-//! Where events go: the Wayland virtual-input protocols (the default; one
-//! session, no root, nested or live), or uinput (the whole seat of the live
+//! Where events go: the wlroots virtual-input protocols (loft-input's default:
+//! a test session's host, no root), KWin's fake input (loft-pointer, on the
+//! desktop itself: KWin has no virtual pointer), or uinput (the whole seat of the live
 //! desktop — gated behind `--uinput --yes-live`).
 
 use std::io::Write as _;
@@ -15,6 +16,7 @@ use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
     zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1,
     zwp_virtual_keyboard_v1::ZwpVirtualKeyboardV1,
 };
+use wayland_protocols_plasma::fake_input::client::org_kde_kwin_fake_input::OrgKdeKwinFakeInput;
 use wayland_protocols_wlr::virtual_pointer::v1::client::{
     zwlr_virtual_pointer_manager_v1::ZwlrVirtualPointerManagerV1,
     zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1,
@@ -68,6 +70,7 @@ delegate_noop!(State: ZwlrVirtualPointerManagerV1);
 delegate_noop!(State: ZwlrVirtualPointerV1);
 delegate_noop!(State: ZwpVirtualKeyboardManagerV1);
 delegate_noop!(State: ZwpVirtualKeyboardV1);
+delegate_noop!(State: OrgKdeKwinFakeInput);
 
 pub struct Wayland {
     conn: Connection,
@@ -147,6 +150,82 @@ impl Wayland {
         self.conn
             .flush()
             .context("Wayland connection lost (did the compositor reject the keymap?)")
+    }
+}
+
+/// KWin's `org_kde_kwin_fake_input`: pointer motion and the wheel, nothing
+/// else (all loft-pointer needs).
+pub struct KWinPointer {
+    conn: Connection,
+    queue: EventQueue<State>,
+    input: OrgKdeKwinFakeInput,
+}
+
+/// What one wheel notch is on KWin's axis (libinput's 15 degrees).
+const NOTCH: f64 = 15.0;
+
+impl KWinPointer {
+    pub fn connect(path: &std::path::Path) -> Result<KWinPointer> {
+        let stream = UnixStream::connect(path)
+            .with_context(|| format!("connecting to Wayland socket {}", path.display()))?;
+        let conn = Connection::from_socket(stream).context("Wayland handshake")?;
+        let (globals, mut queue) =
+            registry_queue_init::<State>(&conn).context("reading Wayland globals")?;
+        // 3: pointer_motion_absolute.
+        let input: OrgKdeKwinFakeInput = globals.bind(&queue.handle(), 3..=5, ()).context(
+            "the compositor does not offer org_kde_kwin_fake_input (KWin's virtual input)",
+        )?;
+        input.authenticate("Loft".into(), "Auto Scroll in a scrolling capture".into());
+        queue
+            .roundtrip(&mut State)
+            .context("KWin rejected the virtual input")?;
+        Ok(KWinPointer { conn, queue, input })
+    }
+
+    fn flush(&self) -> Result<()> {
+        self.conn.flush().context("Wayland connection lost")
+    }
+}
+
+impl Backend for KWinPointer {
+    fn motion_abs(&mut self, x: f64, y: f64, _: Rect) -> Result<()> {
+        self.input.pointer_motion_absolute(x, y);
+        self.flush()
+    }
+
+    fn motion_rel(&mut self, dx: f64, dy: f64) -> Result<()> {
+        self.input.pointer_motion(dx, dy);
+        self.flush()
+    }
+
+    fn button(&mut self, _: u32, _: bool) -> Result<()> {
+        bail!("loft-pointer never clicks")
+    }
+
+    fn wheel(&mut self, axis: Axis, notches: i32) -> Result<()> {
+        self.input
+            .axis(wl_axis(axis) as u32, notches as f64 * NOTCH);
+        self.flush()
+    }
+
+    fn smooth_scroll(&mut self, axis: Axis, pixels: f64, _: bool) -> Result<()> {
+        self.input.axis(wl_axis(axis) as u32, pixels);
+        self.flush()
+    }
+
+    fn key(&mut self, _: u32, _: bool) -> Result<()> {
+        bail!("loft-pointer never types")
+    }
+
+    fn modifiers(&mut self, _: u32) -> Result<()> {
+        bail!("loft-pointer never types")
+    }
+
+    fn sync(&mut self) -> Result<()> {
+        self.queue
+            .roundtrip(&mut State)
+            .context("Wayland connection lost")?;
+        Ok(())
     }
 }
 

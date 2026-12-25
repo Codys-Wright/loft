@@ -2,7 +2,7 @@
 (or wide) image.
 
 Frames are grabbed from the same screen rectangle while its content scrolls
-(grim -t ppm). Consecutive frames are compared row by row: every pixel row
+(`loft-kwin shot … FILE.ppm`). Consecutive frames are compared row by row: every pixel row
 gets a hash, and the scroll distance between two frames is the vertical
 shift that lines up the most rows of the new frame with the previous one.
 

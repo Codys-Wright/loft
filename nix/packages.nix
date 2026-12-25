@@ -47,8 +47,7 @@
         brightnessctl # Control Center → Display: laptop backlight
         # nmcli (Wi-Fi details, VPNs) and busctl (Bluetooth RSSI) come from the
         # system's NetworkManager / systemd, matching the running daemons.
-        # Capture: frozen frames, crop/GIF/trim/mic track, clipboard, annotate.
-        grim
+        # Capture: crop/GIF/trim/mic track, clipboard, annotate.
         ffmpeg # also Utilities → Media Tools (compress, GIF, watermark, audio)
         imagemagick # Utilities → Media Tools: convert / watermark images (png, jpg, webp, avif)
         satty
@@ -407,7 +406,6 @@
                   pkgs.git
                   pkgs.ffmpeg-headless
                   pkgs.imagemagick # loft media convert / watermark; `loft mcp` downscales screenshots
-                  pkgs.grim # `loft mcp`: screenshot_output / screenshot_window
                   pkgs.wl-clipboard # `loft mcp`: the clipboard tools
                   pkgs.systemd # busctl: `loft keys kwin`, `loft qt global`'s KConfig notifications
                 ]

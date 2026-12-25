@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 import time
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -168,6 +168,21 @@ class AutoStopTest(unittest.TestCase):
         a = capture.AutoStop(10.0, timeout=5)
         self.assertIsNone(a.frame("added", 14.9))
         self.assertEqual(a.frame("added", 15.0), "timeout")
+
+    def test_grab_asks_kwin(self):
+        with tempfile.TemporaryDirectory() as d:
+            kwin, log, out = Path(d, "loft-kwin"), Path(d, "argv"), Path(d, "f.ppm")
+            kwin.write_text(f'#!/bin/sh\necho "$@" > {log}\nfor f; do :; done\nprintf "P6\\n1 1\\n255\\nabc" > "$f"\n')
+            kwin.chmod(0o755)
+            with mock.patch.dict(os.environ, {"LOFT_KWIN_BIN": str(kwin)}):
+                self.assertTrue(capture.grab("-10,20 300x200", out))
+            self.assertEqual(log.read_text().split(), ["shot", "area", "-10", "20", "300", "200", str(out)])
+            self.assertEqual(stitch.read_ppm(out).width, 1)
+
+    def test_grab_reports_a_failure(self):
+        with mock.patch.dict(os.environ, {"LOFT_KWIN_BIN": "/nonexistent/loft-kwin"}), redirect_stderr(io.StringIO()) as err:
+            self.assertFalse(capture.grab("0,0 5x5", Path("/nonexistent/f.ppm")))
+        self.assertIn("loft-kwin", err.getvalue())
 
     def test_area_center_and_command(self):
         self.assertEqual(capture.area_center("10,20 161x241"), (90, 140))

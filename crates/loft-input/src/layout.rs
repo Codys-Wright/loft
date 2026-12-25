@@ -117,7 +117,8 @@ fn from_kscreen(json: &str) -> Result<Vec<OutputRect>> {
     #[serde(rename_all = "camelCase")]
     struct Output {
         name: String,
-        enabled: bool,
+        /// Left out for a display that can't be turned off (a nested KWin's).
+        enabled: Option<bool>,
         #[serde(default)]
         pos: Option<Pos>,
         #[serde(default = "one")]
@@ -152,7 +153,7 @@ fn from_kscreen(json: &str) -> Result<Vec<OutputRect>> {
     let mut out: Vec<OutputRect> = c
         .outputs
         .into_iter()
-        .filter(|o| o.enabled)
+        .filter(|o| o.enabled.unwrap_or(true))
         .filter_map(|o| {
             let size = &o.modes.iter().find(|m| m.id == o.current_mode_id)?.size;
             let sideways = matches!(o.rotation, 2 | 8 | 32 | 128);
@@ -261,5 +262,15 @@ mod tests {
             ]
         );
         assert!(from_kscreen(r#"{"outputs": []}"#).is_err());
+    }
+
+    #[test]
+    fn a_display_that_cannot_be_disabled_counts() {
+        let o = from_kscreen(
+            r#"{"outputs": [{"name": "WL-0", "pos": {"x": 0, "y": 0}, "scale": 1, "rotation": 1,
+                "currentModeId": "1", "modes": [{"id": "1", "size": {"width": 1600, "height": 1000}}]}]}"#,
+        )
+        .unwrap();
+        assert_eq!(o[0].rect, Rect::new(0.0, 0.0, 1600.0, 1000.0));
     }
 }

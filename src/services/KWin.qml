@@ -105,7 +105,7 @@ Singleton {
     readonly property string bin: Quickshell.env("LOFT_KWIN_BIN") || "loft-kwin"
 
     // argv for a screenshot of one output by name ("" = every output), at
-    // its native resolution, into `path` (PNG). Capture.qml's grim, here.
+    // its native resolution, into `path` (PNG), for Capture.qml.
     function screenshotArgv(output, path, showPointer) {
         const a = output ? [bin, "shot", "screen", output, path] : [bin, "shot", "workspace", path];
         return showPointer ? a.concat(["--pointer"]) : a;
