@@ -65,3 +65,9 @@ function clean(text) {
 function isTracked(text) {
     return clean(text) !== text;
 }
+
+// sh -c forgetScript sh LINK: drops LINK's own entry from the clipboard
+// history. Not `cliphist delete-query`: that also deletes every longer clip
+// the link is part of. (A link has no blanks, so its preview, if not cut
+// short, is the entry.)
+const forgetScript = 'cliphist -preview-width 1000000 list | LINK="$1" awk \'substr($0, index($0, "\\t") + 1) == ENVIRON["LINK"]\' | cliphist delete';
