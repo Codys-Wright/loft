@@ -9,7 +9,9 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    property int duration: Settings.island.focusMinutes * 60
+    // The session's length: the setting counts when one starts.
+    property int duration: 0
+    readonly property int minutes: Math.round(duration / 60)
     property int remaining: 0
     property bool running: false
     property bool paused: false
@@ -17,21 +19,20 @@ Singleton {
     readonly property real progress: duration > 0 ? 1 - remaining / duration : 0
 
     function start() {
-        remaining = duration;
-        paused = false;
-        running = true;
+        startFor(Settings.island.focusMinutes);
     }
 
     // A timer of a given length (Focus control: 25 / 50 min …).
     function startFor(minutes) {
         duration = minutes * 60;
-        start();
+        remaining = duration;
+        paused = false;
+        running = true;
     }
 
     function stop() {
         running = false;
         paused = false;
-        duration = Qt.binding(() => Settings.island.focusMinutes * 60);
     }
 
     function pause() {
@@ -56,7 +57,7 @@ Singleton {
                 appName: "Focus",
                 appIcon: "alarm-symbolic",
                 summary: "Focus session complete",
-                body: `${Settings.island.focusMinutes} minutes done — take a break.`,
+                body: `${root.minutes} minutes done — take a break.`,
                 image: "",
                 actions: []
             });
