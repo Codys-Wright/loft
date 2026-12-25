@@ -39,6 +39,7 @@ would clash with a window-manager one takes its parity.json `kdeKeys`, so
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 from dataclasses import dataclass, field
@@ -819,6 +820,17 @@ def _read_record(path: Path) -> list[dict]:
     return [r for r in data if isinstance(r, dict) and isinstance(r.get("id"), list)] if isinstance(data, list) else []
 
 
+def _write_record(path: Path, taken: list[dict]) -> None:
+    """The whole record or the old one, never half of it; none left: no file."""
+    if not taken:
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}")
+    tmp.write_text(json.dumps(taken, indent=2) + "\n")
+    os.replace(tmp, path)
+
+
 def give_back_protected(bus, record: Path) -> list[dict]:
     """Older Loft builds took KDE's activity keys (ActivityManager's "Switch to
     activity …") for their own Spaces: give those back and drop them from the
@@ -827,17 +839,22 @@ def give_back_protected(bus, record: Path) -> list[dict]:
     back = [t for t in taken if t["id"][0] in PROTECTED_COMPONENTS]
     if not back:
         return []
-    for t in back:
+    done = _give_back(bus, back)
+    _write_record(record, [t for t in taken if t not in done])
+    return done
+
+
+def _give_back(bus, entries: list[dict]) -> list[dict]:
+    """The entries whose action has its keys again; one that fails doesn't
+    keep the others from theirs."""
+    done = []
+    for t in entries:
         try:
             bus.set_foreign(t["id"], [list(k) for k in t.get("keys", [])])
-        except Exception as e:  # keep going: the others must get theirs
+            done.append(t)
+        except Exception as e:
             print(f"loft keys kwin: couldn't give {t['id'][:2]} its keys back: {e}")
-    rest = [t for t in taken if t["id"][0] not in PROTECTED_COMPONENTS]
-    if rest:
-        record.write_text(json.dumps(rest, indent=2) + "\n")
-    elif record.exists():
-        record.unlink()
-    return back
+    return done
 
 
 def _is_default_context(r) -> bool:
@@ -885,11 +902,10 @@ def claim(bus, names: set[str], record: Path) -> list[dict]:
         if tuple(aid[:2]) not in known:
             taken.append(entry)
             known.add(tuple(aid[:2]))
+            # Before the key goes: stopped here, release still gives it back.
+            _write_record(record, taken)
         new.append(entry)
         bus.set_foreign(aid, keep)
-    if new:
-        record.parent.mkdir(parents=True, exist_ok=True)
-        record.write_text(json.dumps(taken, indent=2) + "\n")
     return new
 
 
@@ -920,17 +936,11 @@ def _adopt_window_ops_keys(bus, infos: dict, names: set[str], taken: list[dict])
 
 
 def release(bus, record: Path) -> list[dict]:
-    """Give the recorded keys back, then forget the record."""
+    """Give the recorded keys back and forget them. What couldn't be given
+    back stays recorded for the next time."""
     taken = _read_record(record)
-    done = []
-    for t in taken:
-        try:
-            bus.set_foreign(t["id"], [list(k) for k in t.get("keys", [])])
-            done.append(t)
-        except Exception as e:  # one stale action must not keep the others' keys
-            print(f"loft keys kwin: couldn't give {t['id'][:2]} its keys back: {e}")
-    if record.exists():
-        record.unlink()
+    done = _give_back(bus, taken)
+    _write_record(record, [t for t in taken if t not in done])
     return done
 
 
