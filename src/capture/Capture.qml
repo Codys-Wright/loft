@@ -271,8 +271,8 @@ Singleton {
         }
         const out = newShotPath();
         Compositor.shutter();
-        // The compositor writes the file and copies it; screenshotTaken(path) follows.
-        exec(["mkdir", "-p", screenshotDir], () => Compositor.screenshotWindow(w.id, out, cfg.showPointer));
+        // The compositor writes the file (and copies it); screenshotTaken(path) follows.
+        exec(["mkdir", "-p", screenshotDir], () => Compositor.screenshotWindow(w.id, out, cfg.showPointer, cfg.copyToClipboard));
     }
 
     // A finished image capture of ours (a window's comes via screenshotTaken).

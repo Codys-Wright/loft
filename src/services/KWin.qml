@@ -319,14 +319,13 @@ Singleton {
         send({ cmd: "toggleOverview" });
     }
 
-    // Writes `path`, copies it, then
-    // screenshotTaken(path).
-    function screenshotWindow(id, path, showPointer) {
+    // Writes `path`, copies it if `copy`, then screenshotTaken(path).
+    function screenshotWindow(id, path, showPointer, copy) {
         const w = windowMap[id];
         if (!w?.kwin_uuid || shot.running)
             return;
         shot.path = path;
-        shot.command = ["sh", "-c", '"$@" && wl-copy --type image/png < "$5"', "sh", bin, "shot", "window", w.kwin_uuid, path].concat(showPointer ? ["--pointer"] : []);
+        shot.command = ["sh", "-c", copy ? '"$@" && wl-copy --type image/png < "$5"' : '"$@"', "sh", bin, "shot", "window", w.kwin_uuid, path].concat(showPointer ? ["--pointer"] : []);
         shot.running = true;
     }
 
