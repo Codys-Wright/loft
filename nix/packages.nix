@@ -187,16 +187,7 @@
         #    waits forever (waitSurfaceResolved).
         qtmultimedia-loft = pkgs.kdePackages.qtmultimedia.overrideAttrs (old: {
           pname = "qtmultimedia-loft";
-          # Qt 6.12 rewrote qffmpeghwaccel_vaapi.cpp (DmaBufPlane +
-          # importDmaBufTextures): the same changes, rebased.
-          patches = (old.patches or [ ]) ++ [
-            (
-              if lib.versionAtLeast old.version "6.12" then
-                ./qt/qtmultimedia-nvidia-vaapi-6.12.patch
-              else
-                ./qt/qtmultimedia-nvidia-vaapi.patch
-            )
-          ];
+          patches = (old.patches or [ ]) ++ [ ./qt/qtmultimedia-nvidia-vaapi.patch ];
         });
 
         # nvidia-vaapi-driver + nix/qt/nvidia-vaapi-driver-*.patch, for the
@@ -710,6 +701,43 @@
             ./kwin/unique-script-ids.patch
           ];
         });
+
+        # Every package Loft patches, unpacked and patched but not built: says in
+        # a minute whether the patches still apply (docs/PATCHES.md). Against
+        # another nixpkgs: `nix build .#loft-patches --override-input nixpkgs …`.
+        loft-patches =
+          let
+            patched =
+              p:
+              p.overrideAttrs (_: {
+                name = "${p.name}-patched-source";
+                outputs = [ "out" ];
+                separateDebugInfo = false;
+                phases = [
+                  "unpackPhase"
+                  "patchPhase"
+                  "installPhase"
+                ];
+                nativeBuildInputs = [ ];
+                buildInputs = [ ];
+                propagatedBuildInputs = [ ];
+                prePatch = "";
+                postPatch = "";
+                installPhase = "echo ${p.name} > $out";
+              });
+          in
+          pkgs.runCommand "loft-patches" { } ''
+            cat ${
+              toString (
+                map patched [
+                  self'.packages.loft-kwin-patched
+                  self'.packages.qtmultimedia-loft
+                  self'.packages.nvidia-vaapi-driver-loft
+                  self'.packages.loft-walker
+                ]
+              )
+            } | tee $out
+          '';
 
         # Sets [Windows] TileWhileMovingModifier while Loft runs (Option-drag
         # tiles, like macOS) and restores the previous value after
