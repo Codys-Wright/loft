@@ -1,7 +1,7 @@
 """Capture helpers for the shell (`loft capture …`): scrolling capture and
 recording zooms.
 
-  scroll   a scrolling-capture session: grabs the area (grim -t ppm) a few
+  scroll   a scrolling-capture session: grabs the area (`loft-kwin shot`) a few
            times a second while you scroll it, stitches the frames
            (loft.stitch) and prints one JSON line per change —
            {"event": "frame", "axis", "width", "height", "frames",
@@ -74,7 +74,16 @@ def emit(obj: dict) -> None:
 
 
 def grab(geometry: str, path: Path) -> bool:
-    r = subprocess.run(["grim", "-g", geometry, "-t", "ppm", str(path)], capture_output=True)
+    """One frame of the area ("X,Y WxH", logical) as a PPM, from KWin."""
+    x, y, w, h = area(geometry)
+    exe = os.environ.get("LOFT_KWIN_BIN") or "loft-kwin"
+    try:
+        r = subprocess.run([exe, "shot", "area", *(str(v) for v in (x, y, w, h)), str(path)], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f"loft-kwin shot: {e}", file=sys.stderr)
+        return False
+    if r.returncode != 0:
+        print(r.stderr.strip(), file=sys.stderr)
     return r.returncode == 0 and path.exists()
 
 
@@ -128,12 +137,17 @@ class AutoStop:
         return None
 
 
-def area_center(geometry: str) -> tuple[int, int]:
-    """The middle of a grim geometry "X,Y WxH" (whole px, rounded down —
-    the HUD's hole is centred on the same point)."""
+def area(geometry: str) -> tuple[int, int, int, int]:
+    """An area "X,Y WxH" as x, y, width, height (whole px, rounded down)."""
     pos, size = geometry.split()
     x, y = (int(float(v)) for v in pos.split(","))
     w, h = (int(float(v)) for v in size.split("x"))
+    return x, y, w, h
+
+
+def area_center(geometry: str) -> tuple[int, int]:
+    """The middle of an area (the HUD's hole is centred on the same point)."""
+    x, y, w, h = area(geometry)
     return x + w // 2, y + h // 2
 
 
@@ -395,7 +409,7 @@ def scroll_session(
             n += 1
             f = work / f"frame-{n:05}.ppm"
             if not grabber(geometry, f):
-                emit({"event": "error", "message": "grim failed"})
+                emit({"event": "error", "message": "KWin couldn't capture the area"})
                 return 1
             img = stitch.read_ppm(f)
             if detecting and st.frames and last_img is not None:
@@ -809,7 +823,7 @@ def add_parser(top) -> None:
     sub = cap.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("scroll", help="scrolling-capture session (JSON lines; `done`/`cancel` on stdin)")
-    s.add_argument("--geometry", required=True, help='area as grim takes it: "X,Y WxH" (logical)')
+    s.add_argument("--geometry", required=True, help='the area: "X,Y WxH" (global logical px)')
     s.add_argument("--out", required=True, help="PNG to write on `done`")
     s.add_argument("--work", help="frame scratch dir (default: next to --out's tmp)")
     s.add_argument("--interval", type=float, default=0.12)

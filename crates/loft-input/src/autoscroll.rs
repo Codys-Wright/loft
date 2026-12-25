@@ -11,7 +11,7 @@
 //!    EOF (the session went away), at `--timeout` or after `--max-notches`.
 //!
 //! It only ever sends pointer motion and wheel notches through
-//! `zwlr_virtual_pointer_v1` — never a button or a key — and only to the
+//! KWin's `org_kde_kwin_fake_input` — never a button or a key — and only to the
 //! Wayland display named by `--display` (no fallback to $WAYLAND_DISPLAY).
 //! Deciding *when* to stop (end of content, the user touching the mouse or
 //! keyboard) is the caller's job: the stitcher sees the frames, the shell
@@ -30,7 +30,7 @@ use anyhow::{Context, Result, bail};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use serde_json::{Value, json};
 
-use crate::backend::{Axis, Backend, Wayland};
+use crate::backend::{Axis, Backend, KWinPointer};
 use crate::layout::{self, Rect, bounding};
 
 #[derive(Debug, Parser)]
@@ -378,7 +378,7 @@ pub fn main_with(cli: Cli) -> Result<()> {
             bail!("{what} {x},{y} is outside the outputs ({bounds})");
         }
     }
-    let mut be = Wayland::connect(&socket, true, None)?;
+    let mut be = KWinPointer::connect(&socket)?;
     let mut out = |v: Value| println!("{v}");
     out(json!({"event": "ready", "socket": socket, "bounds": bounds}));
     let mut ctl = Stdin {

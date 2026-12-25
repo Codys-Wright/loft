@@ -14,7 +14,7 @@ import "capturemodes.js" as Modes
 // recording editor (trim + zooms).
 //
 // Area selection happens on a frozen frame: every output is grabbed with
-// grim first, then RegionOverlay shows the frames full-screen with a pixel
+// loft-kwin shot first, then RegionOverlay shows the frames full-screen with a pixel
 // loupe, and the selection is cropped out of the frozen PNG (ffmpeg) — so
 // what you select is exactly what you saw.
 //
@@ -255,7 +255,7 @@ Singleton {
         const out = newShotPath();
         const name = screenFocused?.name ?? "";
         Compositor.shutter();
-        // KWin has no wlr-screencopy (grim): its ScreenShot2, via loft-kwin.
+        // KWin's ScreenShot2, via loft-kwin.
         const argv = KWin.screenshotArgv(name, out, cfg.showPointer);
         exec(argv, (code, _out, err) => code === 0 ? shotDone(out) : failed("Screenshot failed", err));
     }

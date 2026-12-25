@@ -90,7 +90,7 @@ class StitchTest(unittest.TestCase):
         png = self.tmp / "x.png"
         png.write_bytes(stitch.png_bytes(W, 50, iter(doc)))
         self.assertEqual(stitch.read_png(png).data, img.data)
-        with_comment = b"P6\n# grim\n160 1\n255\n" + doc[0]
+        with_comment = b"P6\n# a comment\n160 1\n255\n" + doc[0]
         self.assertEqual(stitch.parse_ppm(with_comment).data, doc[0])
 
     def test_plain_scrolling(self):
