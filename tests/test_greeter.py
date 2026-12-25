@@ -229,7 +229,12 @@ class Sync(unittest.TestCase):
         greeter, even where it is set up and follows the lock."""
         del os.environ["LOFT_GREETER_CONFIG"]
         os.environ["LOFT_HOOKS"] = "greeter"
-        with unittest.mock.patch.object(greeter, "config", lambda: {"helper": "unused", "followLock": True}):
+        # A home of its own: in the Nix sandbox the build user's holds $TMPDIR.
+        entry = types.SimpleNamespace(pw_dir=str(self.tmp / "me"))
+        with (
+            unittest.mock.patch.object(greeter.pwd, "getpwuid", lambda _: entry),
+            unittest.mock.patch.object(greeter, "config", lambda: {"helper": "unused", "followLock": True}),
+        ):
             rc, _, err = loft("material", "set", "glass.opacity", "0.31")
         self.assertEqual(rc, 0, err)
         time.sleep(0.5)
