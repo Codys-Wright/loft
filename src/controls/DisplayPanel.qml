@@ -109,7 +109,7 @@ ColumnLayout {
         detail: NightLight.enabled ? `${NightLight.temperature}K` : ""
         glyph: "󰖔"
         glyphActive: NightLight.enabled
-        onClicked: NightLight.enabled = !NightLight.enabled
+        onClicked: NightLight.toggle()
     }
 
     PanelSection {

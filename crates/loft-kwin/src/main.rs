@@ -55,6 +55,7 @@
 //! - Keep Awake (src/idle.rs, docs/KWIN.md §4.20): stdin `keepAwake` holds
 //!   a PowerDevil inhibition on this connection, answered with
 //!   `{"KeepAwake"}`; added again when PowerDevil restarts.
+//! - Night Light (src/nightlight.rs): stdout `{"NightLight"}`, stdin `nightLight`.
 //! - Spotlight without a process per key (src/launcher.rs): `dev.loft.Launcher`
 //!   `Open(mode)` hands walker's service `loft-launcher MODE`'s command line.
 //! - Loads Loft's KWin effect `loft_instant` (src/instant.js) while it runs:
@@ -72,6 +73,7 @@ mod keys;
 mod launcher;
 mod lock;
 mod motion;
+mod nightlight;
 mod manage;
 mod menukeys;
 mod owner;
@@ -583,6 +585,10 @@ async fn direct(conn: &Connection, cmd: &Value) -> Result<bool> {
             let () = p.call("invokeShortcut", &("Overview",)).await?;
             Ok(true)
         }
+        "nightLight" => {
+            nightlight::set(conn, cmd["on"].as_bool().unwrap_or(false)).await?;
+            Ok(true)
+        }
         "switchLayout" => {
             let p = keyboard(conn).await?;
             let index = cmd["index"].as_u64().unwrap_or(0) as u32;
@@ -1077,6 +1083,7 @@ async fn daemon() -> Result<()> {
     spawn_instant(&conn, &instant);
 
     tokio::spawn(watch_layouts(conn.clone()));
+    tokio::spawn(nightlight::watch(conn.clone(), emit));
     tokio::spawn(keys::watch(conn.clone(), emit));
     tokio::spawn(lock::watch(conn.clone(), emit));
     // The Activities reports come through the loop: it passes them on and

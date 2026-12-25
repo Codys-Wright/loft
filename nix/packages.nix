@@ -36,7 +36,6 @@
       # Programs the shell calls at runtime.
       runtimeDeps = with pkgs; [
         quickshell
-        gammastep # Night Light
         wf-recorder # Screen recording
         gawk # System Monitor: processes (/proc/<pid>/stat)
         gnugrep # System Monitor: hwmon sensors
