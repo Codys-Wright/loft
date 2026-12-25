@@ -123,8 +123,11 @@ Singleton {
 
     readonly property var screenFocused: Quickshell.screens.find(s => s.name === (Compositor.focusedWorkspace?.output ?? "")) ?? Quickshell.screens[0] ?? null
 
+    property string lastStamp: ""
+
     function stamp() {
-        return Qt.formatDateTime(new Date(), "yyyy-MM-dd_HH-mm-ss");
+        lastStamp = Modes.nextStamp(Qt.formatDateTime(new Date(), "yyyy-MM-dd_HH-mm-ss"), lastStamp);
+        return lastStamp;
     }
 
     // ── Entry points ────────────────────────────────────────────────────
