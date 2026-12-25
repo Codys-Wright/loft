@@ -145,7 +145,7 @@ From [BLUETOOTH.md "Known limits"](https://github.com/zackb/tether/blob/main/doc
 - `tetherd` also raises **freedesktop notifications** with `desktop-entry` hints and a
   **Reply** action, so Loft's existing `NotificationServer` (`src/services/Notifications.qml`)
   shows them with no code.
-- The CLI (`tether --bt-calls`, `--bt-call`, `--bt-answer`, …) is good for niri keybinds.
+- The CLI (`tether --bt-calls`, `--bt-call`, `--bt-answer`, …) is good for keybinds.
 - Privacy: socket commands are local-only. The message journal and contact cache are
   encrypted at rest by default, with the key in libsecret (`bt_set_retention`).
 
@@ -385,7 +385,7 @@ There is no open Linux implementation of that path yet.
 1.74 is experimental and adds an internal mDNS (no avahi needed). Discovery can also run over
 a BLE beacon ([README](https://github.com/FDH2/UxPlay#readme)). nixpkgs `uxplay` 1.73.7. One
 direction only: iPhone → Linux, with no remote control. Loft can start or stop it from the
-Control Center ("Mirror iPhone" tile) and treat its window as a niri floating window.
+Control Center ("Mirror iPhone" tile) and place its window with a window rule.
 
 For audio-only AirPlay 2, use [shairport-sync](https://github.com/mikebrady/shairport-sync)
 (nixpkgs 5.5.2). [RPiPlay](https://github.com/FD-/RPiPlay) is stale (nixpkgs 2021).
@@ -423,7 +423,7 @@ but it means storing iCloud credentials. Make it opt-in.
 |---|---|---|---|---|---|---|
 | [KDE Connect](https://github.com/KDE/kdeconnect-kde) | Notifications + reply, SMS read/send, clipboard, files, media control, ring phone, battery, remote input, run commands | Wi-Fi/LAN app | 4056★, 2026-10-14 | GPL | ✅ `kdePackages.kdeconnect-kde` 26.08.1, `programs.kdeconnect` | `kdeconnectd` D-Bus `org.kde.kdeconnect` |
 | [Valent](https://github.com/andyholmes/valent) | KDE Connect protocol, GTK4 | LAN | 919★, 2026-10-11, 1.0 alpha | GPL | ✅ `valent` 1.0.0.alpha.49 | D-Bus |
-| [GSConnect](https://github.com/GSConnect/gnome-shell-extension-gsconnect) | KDE Connect protocol inside GNOME Shell | LAN | 3743★, 2026-10-02 | GPL-2.0 | ✅ `gnomeExtensions.gsconnect` | GNOME-Shell-bound, not usable in niri |
+| [GSConnect](https://github.com/GSConnect/gnome-shell-extension-gsconnect) | KDE Connect protocol inside GNOME Shell | LAN | 3743★, 2026-10-02 | GPL-2.0 | ✅ `gnomeExtensions.gsconnect` | GNOME-Shell-bound, not usable here |
 | [Zorin Connect](https://f-droid.org/app/com.zorinos.zorin_connect) | GSConnect/KDE Connect fork for Zorin OS | LAN | — | GPL | ❌ | Zorin-only |
 | [scrcpy](https://github.com/Genymobile/scrcpy) | Screen mirror + full remote control, audio, camera | adb USB/TCP | 152k★, v4.1 | Apache-2.0 | ✅ `scrcpy` 4.1 | CLI |
 | [mautrix-gmessages](https://github.com/mautrix/gmessages) | Google Messages (SMS/RCS) via web pairing | Google cloud | 182★, 2026-10-13 | AGPL-3.0 | ✅ 26.09 | Matrix |
@@ -528,7 +528,7 @@ iPhone ──BT (MAP/PBAP/ANCS/HFP)──┐
    - Add a Control Center phone tile (link state, phone battery, "Send file…" →
      `send_file`).
    - Merge tether clipboard pushes into the cliphist-backed `Clipboard.qml` history (tether
-     writes via `wlr-data-control`, which niri supports).
+     writes via `wlr-data-control`, which KWin supports).
    - LocalSend as an optional extra.
 3. **Phase 2, messages.**
    - Messages panel on `bt_list_threads`, `bt_list_messages`, `bt_send_message` and the

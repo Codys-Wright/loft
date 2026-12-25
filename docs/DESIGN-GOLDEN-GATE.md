@@ -16,8 +16,8 @@ values below are ours — tokens, so themes can tune them.
 | **Reduce transparency** → flat fills (light grey / near-black) for menu bar, menus, sidebars, Control Center, widgets | `Settings.appearance.reduceTransparency`: GlassSurface renders a flat opaque fill, blur off, everywhere. |
 | Menu bar drawn as **one surface**; built-in **overflow arrow** when items don't fit; **⌘-drag** reorders/removes status items | One bar surface per output (already). Overflow » at the right edge when the status row runs out of room. Super-drag (Cmd) on a status item reorders it or drags it off the bar. |
 | **Menus use icons selectively** — only on common actions, not every item | Menus (app menu, global menu, extras): icons only on a short list of common actions (New, Open, Save, Share, Copy/Paste, Settings, Quit-like); everything else text-only. |
-| **One corner radius for all windows**, less rounded than Tahoe | One `window.radius` token applied to every window via niri (`geometry-corner-radius` + `clip-to-geometry`) and to Loft's own windows. |
-| **Active window more distinct** (window shadows, opacity) | niri shadows: stronger/larger on the focused window, faint on inactive ones; Loft windows dim their glass slightly when inactive. |
+| **One corner radius for all windows**, less rounded than Tahoe | One `window.radius` token for Loft's own windows and GTK / Qt apps; the KWin decoration has Tahoe's own corners ([KWIN.md §4.4](KWIN.md#44-lofts-kwin-decoration)). |
+| **Active window more distinct** (window shadows, opacity) | The decoration greys the buttons and dims the bar of inactive windows; Loft windows dim their glass slightly when inactive. |
 | **Sidebars edge-to-edge**, no floating/inset, no sidebar shadow; **sidebar icons in color again** | Settings app (and Loft windows with sidebars): flush full-height sidebar, colored rounded-square icon badges (System Settings style). |
 | **Uniform toolbars** | One toolbar component (title, controls, search) for Loft windows. |
 | **Traffic lights redesigned — Aqua-like Liquid Glass** | Loft's own windows draw glassy red/yellow/green buttons (close / hide / full screen) with a specular dot; the GTK template styles headerbar buttons to match where apps allow. |
@@ -153,10 +153,9 @@ neutral palettes and one blue accent. Every other theme gets the same material.
   `barOnTextFor` (text on a pill of barText), `barShadowFor`,
   `barDarkTextFor`; `Theme.barText` / `barShadow` are first-screen shorthands.
   The bar's whole content gets one soft MultiEffect shadow.
-- **Windows** — niri (`niri/base.kdl` + the theme fragment): one
-  `geometry-corner-radius` (`shape.windowRadius`) with `clip-to-geometry`;
-  shadow `color` / `inactive-color` from `glass.shadow`, and a larger
-  shadow on `is-focused=true`.
+- **Windows** — Loft's KWin decoration (`kdecoration/`): the title bar, corners,
+  outline and shadow of windows that don't draw their own
+  ([WINDOW-DECORATIONS.md](WINDOW-DECORATIONS.md)).
 - **Shell windows** — `components/WindowChrome.qml` (edge-to-edge sidebar,
   search, toolbar, traffic lights, active/inactive), `SidebarItem.qml`,
   `IconBadge.qml` (`Theme.badgeColor(name)`: Apple system colors),
@@ -175,24 +174,21 @@ neutral palettes and one blue accent. Every other theme gets the same material.
 - **Glass sidebars (Nautilus and its file chooser)** — the same `gtk.css` makes
   Files' window (`.nautilus-window`) and the portal file chooser GTK apps get
   (`.nautilus-file-chooser`: xdg-desktop-portal-gnome hands it to Nautilus)
-  a tint of the theme's glass, the `.sidebar-pane` a veil on it
+  a tint of the theme's glass where it can be blurred, the `.sidebar-pane` a veil on it
   (`gtk_sidebar_glass`, `gtk_pane`, dense enough to read over any wallpaper; opaque when the
-  theme turns blur off) and the file view opaque; a niri window rule
-  (`templates/render/niri.kdl`, `org.gnome.Nautilus`) blurs behind it. KWin has no such rule, so there the window
-  is opaque. Narrow
+  theme turns blur off) and the file view opaque. KWin blurs only what asks for it, and GTK
+  doesn't, so today the window is opaque. Narrow
   windows (collapsed split view) go opaque. Selected files are an accent tint,
   grey in the background, like Finder's; traffic lights sit in the sidebar.
   Glass is per app on purpose: GTK CSS can't match an app id and libadwaita
   gives windows no per-app class, so a generic transparent window would show
-  the desktop unblurred in every app niri doesn't blur. A new glass app needs
-  its window class in gtk.css and its app id in niri.kdl, together.
+  the desktop unblurred in every app KWin doesn't blur.
 - **Dolphin (Qt) glass** — `programs.loft.qt`: the `qt` unit renders a Kvantum
   theme and a KDE color scheme, neutral with the theme's accent; Kvantum paints the window as
   the same glass tint (toolbar, Places panel and status bar sit on it), the
-  file view stays opaque, selections are accent pills. niri.kdl blurs
-  `org.kde.dolphin`. Unlike Nautilus the toolbar spans the window (Dolphin's
-  layout), and there are no traffic lights: Qt apps draw no window buttons on
-  niri. Assigned to Dolphin only (Kvantum `[Applications]`, dolphinrc keys),
+  file view stays opaque, selections are accent pills. Kvantum asks KWin for the
+  blur. Unlike Nautilus the toolbar spans the window (Dolphin's
+  layout), and the traffic lights are in the KWin decoration above it. Assigned to Dolphin only (Kvantum `[Applications]`, dolphinrc keys),
   never as a global Qt style.
   Places is a floating pane with inset hover / selection pills,
   through `dolphin.qss` (a style sheet the `dolphin` launcher passes; the
@@ -204,11 +200,10 @@ neutral palettes and one blue accent. Every other theme gets the same material.
   hardcodes its own greys and blue (#2E7CF7) instead of libadwaita's named
   colors, so gtk.css repeats those selectors with the neutral material: opaque windows
   (MacTahoe's blur build makes every `.background` 75% translucent, which
-  niri doesn't blur), headerbars, views, opaque popovers / menus / dialogs
+  nothing blurs), headerbars, views, opaque popovers / menus / dialogs
   (`gtk_raised`: surface in dark themes, near-white in light ones), and the
   accent on selections, checked / suggested buttons, switches, checks, sliders,
-  progress, links, focus rings and rubberbands. Disabled window buttons (niri has
-  no minimize) are grey. The same rules cover GTK 3 apps on MacTahoe's GTK 3
+  progress, links, focus rings and rubberbands. Disabled window buttons are grey. The same rules cover GTK 3 apps on MacTahoe's GTK 3
   theme.
 
 ## Not copied
