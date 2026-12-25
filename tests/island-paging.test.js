@@ -5,7 +5,7 @@ const fs = require("fs");
 const assert = require("assert");
 
 const src = fs.readFileSync(process.argv[2], "utf8").replace(/^\.pragma library.*$/m, "");
-const P = new Function(`${src}; return { fresh, step, idle, LOCK_MS };`)();
+const P = new Function(`${src}; return { fresh, step, idle, scrollPx, LOCK_MS, NOTCH_PX };`)();
 
 // Feed events (ms apart), the wheel resting (idle) whenever a gap is > 200 ms
 // as the island's timer does; collect the pages stepped.
@@ -55,6 +55,14 @@ assert.deepStrictEqual(run([{ ax: -120, px: -10 }]), []);
 assert.deepStrictEqual(run([...swipe(-3, 20), { wait: 400 }, ...swipe(-3, 20)]), [1, 1]);
 // Mostly-vertical motion with a little sideways drift pages by its vertical.
 assert.deepStrictEqual(run([{ ay: -120, py: -15, ax: 30, px: 4 }]), [1]);
+
+// What a page's list scrolls: a notch some rows, a touchpad its own pixels,
+// sideways nothing.
+const px = (e) => P.scrollPx({ ax: e.ax ?? 0, ay: e.ay ?? 0, py: e.py ?? 0 });
+assert.strictEqual(px(notch(-1)), P.NOTCH_PX);
+assert.strictEqual(px(notch(1)), -P.NOTCH_PX);
+assert.strictEqual(px({ ay: -36, py: -3 }), 3);
+assert.strictEqual(px(hNotch(-1)), 0);
 
 // The regression behind "the mouse wheel doesn't page": QtWayland delivers
 // wheel events from a TouchPad-type device, which WheelHandler ignores by
