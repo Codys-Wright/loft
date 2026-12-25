@@ -242,7 +242,7 @@ tests/e2e/selftest                       # the private-bus guard, against a dumm
 
 Each scenario gets its own headless KWin session (`loft-dev`), waited for
 with a timeout (`E2E_READY_TIMEOUT`, 90 s) and always torn down. It fails when a command
-fails or when the session's log has QML errors (`E2E_ALLOW=REGEX` skips known ones). The logs,
+fails or when the session's log has QML errors (`E2E_ALLOW=REGEX` skips known ones, for one scenario its line `# allow: REGEX`). The logs,
 and a `failure.png` when it failed, land in `~/.cache/loft-e2e/` (`E2E_OUT`). A session that does
 not get ready leaves `shell-state.txt`: what its shell lacks, and what each thread waits for. Commands run in
 the session refuse to start without its private D-Bus.

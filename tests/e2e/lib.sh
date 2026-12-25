@@ -112,9 +112,22 @@ start_session() {
     case "$(cat "/proc/$p/comm")" in *loft-input*) tr '\0' '\n' < "/proc/$p/cmdline" | head -1; break ;; esac
   done 2> /dev/null)"
   [ -x "$input_bin" ] || die "loft-input not found" || return 1
+  app_scopes
   load_keys || { echo "Loft's shortcuts did not load"; return 1; }
   echo "loft-kwin: $(for p in $(session_pids); do readlink "/proc/$p/exe"; done 2> /dev/null | grep loft-kwin | head -1)"
   sleep 3 # the held input devices settle (loft-dev's input-hold.txt)
+}
+
+# Spotlight starts an app with `systemd-run --user --scope CMD`; a session has no
+# systemd, so here that just runs CMD. Anything else goes to the real one.
+app_scopes() {
+  local f="$XDG_RUNTIME_DIR/loft-dev-$session/bin/systemd-run"
+  cat > "$f" << EOF
+#!$BASH
+if [ "\$1 \$2" = "--user --scope" ] && [ "\${3#-}" = "\$3" ]; then shift 2; exec "\$@"; fi
+exec "$(command -v systemd-run)" "\$@"
+EOF
+  chmod +x "$f"
 }
 
 # Loft's shortcuts, as loft-plasma-shell.service loads them (`loft keys kwin`,

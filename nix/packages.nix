@@ -171,6 +171,9 @@
             # the CLI's IPC hooks must target the same path.
             src="''${LOFT_SHELL_SRC:-${../src}}"
             export LOFT_SHELL_PATH="$src"
+            # An app folder that isn't there yet is never watched: on a new
+            # account, no app installed for the user would show until the next login.
+            mkdir -p "''${XDG_DATA_HOME:-$HOME/.local/share}/applications" || true
             exec quickshell --path "$src" "$@"
           '';
         };
