@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import qs.components
@@ -8,8 +7,7 @@ import qs.menubar
 
 // The dock's window preview (macOS / vorssaint "Dock Preview"): a Liquid
 // Glass popover beside a running app's icon with a card per window — a
-// live capture of the window (niri-loft: WindowThumb), else a snapshot
-// where one exists (Previews / WindowThumbs), else the app icon in the
+// still of the window (WindowThumb), else the app icon in the
 // window's shape — its title, and where it is (desktop, display, or
 // minimized). Click a card to focus that window
 // anywhere (a hidden one comes back first), × closes it, ⋯ or a right-click
@@ -229,11 +227,6 @@ PanelWindow {
         required property int modelData
         readonly property var win: Compositor.windowMap[modelData] ?? null
         readonly property bool hidden: win ? Previews.isHidden(win) : false
-        readonly property string thumb: Previews.thumb(modelData)
-        // A picture to show: the live capture, else the cached snapshot.
-        readonly property bool pictured: live.ready || thumb !== ""
-        readonly property real picW: live.ready ? live.paintedWidth : shot.paintedWidth
-        readonly property real picH: live.ready ? live.paintedHeight : shot.paintedHeight
         readonly property bool hot: cardMouse.containsMouse || closeMouse.containsMouse || moreMouse.containsMouse
         // The window's shape, fitted into the thumbnail box.
         readonly property var size: win?.layout?.window_size ?? [16, 10]
@@ -282,13 +275,13 @@ PanelWindow {
             Item {
                 id: frame
                 anchors.centerIn: parent
-                width: card.pictured ? root.thumbW : Math.max(72, card.size[0] * card.fit)
-                height: card.pictured ? root.thumbH : Math.max(48, card.size[1] * card.fit)
+                width: picture.ready ? root.thumbW : Math.max(72, card.size[0] * card.fit)
+                height: picture.ready ? root.thumbH : Math.max(48, card.size[1] * card.fit)
                 opacity: card.hidden ? 0.55 : 1
 
                 Rectangle {
                     anchors.fill: parent
-                    visible: !card.pictured
+                    visible: !picture.ready
                     radius: 10
                     color: GlassBackdrop.veil(0.08)
                     AppIcon {
@@ -299,48 +292,19 @@ PanelWindow {
                     }
                 }
 
-                Image {
-                    id: shot
-                    anchors.fill: parent
-                    visible: false
-                    source: card.thumb
-                    fillMode: Image.PreserveAspectFit
-                    asynchronous: false
-                    smooth: true
-                    mipmap: true
-                }
-                // Rounded corners for the snapshot.
-                Rectangle {
-                    id: shotMask
-                    width: shot.paintedWidth
-                    height: shot.paintedHeight
-                    anchors.centerIn: parent
-                    radius: 8
-                    visible: false
-                    layer.enabled: true
-                }
-                MultiEffect {
-                    visible: !live.ready && card.thumb !== "" && shot.status === Image.Ready
-                    source: shot
-                    anchors.fill: shot
-                    maskEnabled: true
-                    maskSource: shotMask
-                    maskThresholdMin: 0.5
-                    maskSpreadAtMin: 1
-                }
                 // The window itself, captured while the popover is open.
                 WindowThumb {
-                    id: live
+                    id: picture
                     anchors.fill: parent
                     windowId: card.modelData
-                    active: root.shown && Previews.windowThumbs
+                    active: root.shown && Previews.thumbnails
                 }
                 // Focused window: an accent ring.
                 Rectangle {
                     visible: card.win?.is_focused ?? false
                     anchors.centerIn: parent
-                    width: (card.pictured ? card.picW : parent.width) + 6
-                    height: (card.pictured ? card.picH : parent.height) + 6
+                    width: (picture.ready ? picture.paintedWidth : parent.width) + 6
+                    height: (picture.ready ? picture.paintedHeight : parent.height) + 6
                     radius: 11
                     color: "transparent"
                     border.width: 2
