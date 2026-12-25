@@ -7,8 +7,8 @@ import "guard.js" as Guard
 // unqualified names through this object, so `lock`, `sddm`, `userModel`,
 // `config`, … work in it as SDDM's context properties do in a greeter.
 //
-// It runs in the process that checks the password, and that process ending is
-// what unlocks: only a design the user allowed gets here (LoftLock.qml).
+// It runs in the process that takes the password: only a design the user
+// allowed gets here (LoftLock.qml).
 Item {
     id: surface
 
