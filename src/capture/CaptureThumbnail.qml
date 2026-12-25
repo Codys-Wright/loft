@@ -221,6 +221,7 @@ PanelWindow {
             Drag.dragType: Drag.Automatic
             Drag.supportedActions: Qt.CopyAction
             Drag.imageSource: shot.source
+            Drag.imageSourceSize: Qt.size(240, 0) // not the whole screen, full size
             Drag.mimeData: ({
                     "text/uri-list": root.item ? "file://" + encodeURI(root.item.path) + "\r\n" : "",
                     "text/plain": root.item?.path ?? ""
