@@ -55,7 +55,7 @@ SettingsCard {
     // Left Frosted, right Clear: the slider shows 1 − strength.
     SettingsRow {
         label: "Blur"
-        hint: Transparency.reduced ? "Off with Reduce transparency" : `Frosted … Clear (no blur; the glass stays see-through)${Transparency.blurSet ? "" : " · following the theme"}`
+        hint: Transparency.reduced ? "Off with Reduce transparency" : `Frosted … Clear (no blur; the glass stays see-through)${Transparency.blurSet ? "" : " · as set in KDE"}`
         enabled: !Transparency.reduced
         SettingsSlider {
             implicitWidth: 280
@@ -63,7 +63,7 @@ SettingsCard {
             to: 1
             step: 0.01
             value: 1 - Transparency.blur
-            format: v => v >= 0.99 ? "Clear" : v <= 0.01 ? "Frosted" : Math.abs((1 - v) - (Transparency.themeVals.blur ?? 0.5)) < 0.006 ? "Theme" : card.pct(1 - v)
+            format: v => v >= 0.99 ? "Clear" : v <= 0.01 ? "Frosted" : card.pct(1 - v)
             onMoved: v => Transparency.setBlur(1 - v)
             onCommitted: v => Transparency.setBlur(1 - v)
         }

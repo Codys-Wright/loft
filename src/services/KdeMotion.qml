@@ -9,6 +9,8 @@ import Quickshell.Io
 //
 //   speed     kdeglobals [KDE] AnimationDurationFactor (0 instant, 1 normal,
 //             4 slow); KWin follows it at once
+//   blur      KWin's blur strength, 0 faint … 1 its strongest (kwinrc
+//             [Effect-blur] BlurStrength), for the Blur dial (Transparency)
 //   choices   KWin's exclusive groups (open/close, minimize, desktop
 //             switching, …): [{id, label, hint, section, options: [{id,
 //             label, on}], current, default}], current "none" when off
@@ -21,6 +23,7 @@ Singleton {
 
     readonly property bool wanted: Compositor.kde
     property real speed: 1
+    property real blur: 1
     property var steps: [4, 2, 1.5, 1, 0.75, 0.5, 0]
     property var choices: []
     property var toggles: []
@@ -70,6 +73,14 @@ Singleton {
     function setSpeed(f) {
         speed = f;
         apply({ speed: f });
+    }
+
+    // null: KDE's own strength again. Only the last of a drag's values counts.
+    function setBlur(v) {
+        if (!wanted)
+            return;
+        queue = queue.filter(b => b.blur === undefined);
+        apply({ blur: v });
     }
 
     function choose(group, effect) {
@@ -123,6 +134,7 @@ Singleton {
         if (errorOnly)
             return;
         root.speed = r.speed ?? 1;
+        root.blur = r.blur ?? 1;
         root.steps = r.steps ?? root.steps;
         root.choices = r.choices ?? [];
         root.toggles = r.toggles ?? [];

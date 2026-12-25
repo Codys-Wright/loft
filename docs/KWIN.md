@@ -2062,6 +2062,12 @@ LayoutPage ──▶ KdeMotion.qml ──▶ loft-kwin motion [set JSON]   (crat
   pointer, Track mouse, Show mouse clicks. Only effects in `listOfEffects` that
   `areEffectsSupported` says KWin can run are shown. Effect settings (slide duration,
   wobbliness, dim strength) stay in System Settings.
+- **The Blur dial** (Settings → Appearance, `loft appearance blur`) is KWin's blur
+  strength: `Transparency.qml` sends it as `motion set {"blur": 0..1}`, written to kwinrc
+  `[Effect-blur] BlurStrength` (1 to 15) and applied with `reconfigureEffect`. The
+  strength KDE had stays beside it as `LoftBlurWas`, and `{"blur": null}` (the dial reset)
+  puts it back. The dial never set, Loft leaves KDE's strength alone. At Clear the shell
+  also stops asking for blur.
 - **`fadingpopups` is Loft's.** loft-kwin unloads it while Loft runs and loads it again
   on exit (`EFFECTS_OFF`, the note in `$XDG_RUNTIME_DIR/loft/kwin-effects-off`), so the
   page doesn't offer it, `motion set` refuses it, and a line under Effects says so.

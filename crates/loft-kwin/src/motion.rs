@@ -16,8 +16,12 @@
 //! - `fadingpopups` is Loft's: loft-kwin unloads it while it runs (main.rs
 //!   `EFFECTS_OFF`), so it's not offered here and `set` refuses it.
 //!
-//! `loft-kwin motion` prints `{ok, speed, choices, toggles}`; `loft-kwin
-//! motion set JSON` applies `{"speed": 0.5, "choices": {"minimize":
+//! - **Blur** (Settings → Appearance → Blur): kwinrc `[Effect-blur]
+//!   BlurStrength` (1 to 15), then `reconfigureEffect`. The strength KDE had
+//!   before is kept beside it (`LoftBlurWas`) and comes back with `null`.
+//!
+//! `loft-kwin motion` prints `{ok, speed, blur, choices, toggles}`; `loft-kwin
+//! motion set JSON` applies `{"speed": 0.5, "blur": 0.4, "choices": {"minimize":
 //! "magiclamp"}, "effects": {"wobblywindows": true}}` and prints the result.
 //! Only effects KWin has (`listOfEffects`) and supports (`areEffectsSupported`)
 //! are listed.
@@ -185,6 +189,59 @@ fn speed_text(f: f64) -> String {
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
+// ── Blur ────────────────────────────────────────────────────────────────────
+
+const BLUR_GROUP: &str = "Effect-blur";
+const BLUR_KEY: &str = "BlurStrength";
+/// What `BLUR_KEY` said before Loft's dial, `BLUR_UNSET` for no key.
+const BLUR_WAS: &str = "LoftBlurWas";
+const BLUR_UNSET: &str = "default";
+/// KWin's strongest, and its default (kwin 6.8 `blur.kcfg`).
+const BLUR_MAX: u8 = 15;
+
+/// KWin's strength (1 to 15) for the dial's 0..1.
+fn blur_strength(dial: f64) -> u8 {
+    1 + (dial.clamp(0.0, 1.0) * f64::from(BLUR_MAX - 1)).round() as u8
+}
+
+/// Where the dial stands for what kwinrc says.
+fn blur_dial(key: Option<&str>) -> f64 {
+    let n = key.and_then(|s| s.trim().parse::<u8>().ok()).unwrap_or(BLUR_MAX).clamp(1, BLUR_MAX);
+    f64::from(n - 1) / f64::from(BLUR_MAX - 1)
+}
+
+/// `blur` in a batch: 0..1, or null for KDE's own strength.
+fn check_blur(v: &Value) -> Result<Option<f64>> {
+    if v.is_null() {
+        return Ok(None);
+    }
+    let f = v.as_f64().context("blur: a number from 0 (faint) to 1 (KWin's strongest), or null")?;
+    if !(0.0..=1.0).contains(&f) {
+        bail!("blur: {f} is out of range (0 to 1)");
+    }
+    Ok(Some(f))
+}
+
+/// The kwinrc writes that take the dial to `to`; none when it is there already.
+/// The strength is written last: `now` and `was` are what the keys say.
+fn blur_writes(to: Option<f64>, now: Option<&str>, was: Option<&str>) -> Vec<(&'static str, Option<String>)> {
+    match (to, was) {
+        (Some(dial), was) => {
+            let n = blur_strength(dial).to_string();
+            let mut out = Vec::new();
+            if was.is_none() {
+                out.push((BLUR_WAS, Some(now.unwrap_or(BLUR_UNSET).to_string())));
+            }
+            if now != Some(n.as_str()) {
+                out.push((BLUR_KEY, Some(n)));
+            }
+            out
+        }
+        (None, None) => Vec::new(),
+        (None, Some(was)) => vec![(BLUR_KEY, (was != BLUR_UNSET).then(|| was.to_string())), (BLUR_WAS, None)],
+    }
+}
+
 // ── Effects: state and plans ────────────────────────────────────────────────
 
 /// What `[Plugins] <id>Enabled` says, or the default when there's no key.
@@ -253,7 +310,7 @@ pub fn plan(batch: &Map<String, Value>) -> Result<Vec<(&'static Fx, bool)>> {
 
 /// The page's state from what KWin has and the kwinrc keys.
 /// `keys`: `<id>Enabled` → value, for the effects that have one.
-pub fn report(speed: f64, available: &[String], keys: &HashMap<String, String>, loaded: &[String]) -> Value {
+pub fn report(speed: f64, blur: f64, available: &[String], keys: &HashMap<String, String>, loaded: &[String]) -> Value {
     let has = |id: &str| available.iter().any(|a| a == id);
     let fx_json = |f: &Fx| {
         let on = enabled(f, keys.get(f.id).map(String::as_str));
@@ -292,7 +349,7 @@ pub fn report(speed: f64, available: &[String], keys: &HashMap<String, String>, 
             v
         })
         .collect();
-    json!({ "ok": true, "speed": speed, "steps": SPEED_STEPS, "choices": choices, "toggles": toggles })
+    json!({ "ok": true, "speed": speed, "blur": blur, "steps": SPEED_STEPS, "choices": choices, "toggles": toggles })
 }
 
 // ── Config and D-Bus ────────────────────────────────────────────────────────
@@ -343,17 +400,29 @@ pub async fn state(conn: &Connection) -> Result<Value> {
         .iter()
         .filter_map(|id| read_key("kwinrc", "Plugins", &format!("{id}Enabled")).map(|v| (id.clone(), v)))
         .collect();
-    Ok(report(read_speed(), &available, &keys, &loaded))
+    let blur = blur_dial(read_key("kwinrc", BLUR_GROUP, BLUR_KEY).as_deref());
+    Ok(report(read_speed(), blur, &available, &keys, &loaded))
 }
 
 pub async fn apply(conn: &Connection, batch: &Map<String, Value>) -> Result<Value> {
     for k in batch.keys() {
-        if !matches!(k.as_str(), "speed" | "choices" | "effects") {
-            bail!("motion set: unknown key `{k}` (speed, choices, effects)");
+        if !matches!(k.as_str(), "speed" | "blur" | "choices" | "effects") {
+            bail!("motion set: unknown key `{k}` (speed, blur, choices, effects)");
         }
     }
     let speed = batch.get("speed").map(check_speed).transpose()?;
+    let blur = batch.get("blur").map(check_blur).transpose()?;
     let changes = plan(batch)?;
+    if let Some(to) = blur {
+        let [now, was] = [BLUR_KEY, BLUR_WAS].map(|k| read_key("kwinrc", BLUR_GROUP, k));
+        let writes = blur_writes(to, now.as_deref(), was.as_deref());
+        for (key, value) in &writes {
+            write_key("kwinrc", BLUR_GROUP, key, value.as_deref())?;
+        }
+        if !writes.is_empty() {
+            let _: () = effects_proxy(conn).await?.call("reconfigureEffect", &("blur",)).await.context("reconfiguring blur")?;
+        }
+    }
     if let Some(f) = speed {
         write_key("kdeglobals", "KDE", "AnimationDurationFactor", Some(&speed_text(f)))?;
         // What kcm_animations sends after saving: apps re-read their settings.
@@ -450,6 +519,40 @@ mod tests {
     }
 
     #[test]
+    fn the_blur_dial_spans_kwins_strengths() {
+        assert_eq!([0.0, 0.5, 1.0].map(blur_strength), [1, 8, 15]);
+        for n in 1..=BLUR_MAX {
+            assert_eq!(blur_strength(blur_dial(Some(&n.to_string()))), n);
+        }
+        // No key, or nonsense: KWin's default, its strongest.
+        assert_eq!(blur_dial(None), 1.0);
+        assert_eq!(blur_dial(Some("lots")), 1.0);
+        assert!(check_blur(&json!(1.2)).is_err());
+        assert!(check_blur(&json!("0.5")).is_err());
+        assert_eq!(check_blur(&Value::Null).unwrap(), None);
+    }
+
+    /// Applies the writes to (BlurStrength, LoftBlurWas).
+    fn dialed(to: Option<f64>, (mut now, mut was): (Option<String>, Option<String>)) -> (Option<String>, Option<String>) {
+        for (k, v) in blur_writes(to, now.clone().as_deref(), was.clone().as_deref()) {
+            *(if k == BLUR_KEY { &mut now } else { &mut was }) = v;
+        }
+        (now, was)
+    }
+
+    #[test]
+    fn the_blur_dial_gives_back_kdes_strength() {
+        for kde in [None, Some("4".to_string())] {
+            let set = dialed(Some(0.0), dialed(Some(0.5), (kde.clone(), None)));
+            assert_eq!(set.0.as_deref(), Some("1"));
+            // Already there: nothing to write, so KWin isn't reconfigured.
+            assert!(blur_writes(Some(0.0), set.0.as_deref(), set.1.as_deref()).is_empty());
+            assert_eq!(dialed(None, set), (kde, None));
+        }
+        assert!(blur_writes(None, Some("4"), None).is_empty());
+    }
+
+    #[test]
     fn bad_batches_are_refused() {
         assert!(plan(&batch(json!({"effects": {"fadingpopups": true}}))).is_err());
         assert!(plan(&batch(json!({"effects": {"nope": true}}))).is_err());
@@ -490,7 +593,7 @@ mod tests {
     fn report_lists_what_kwin_has() {
         let available: Vec<String> = ["scale", "glide", "squash", "magiclamp", "wobblywindows", "blur"].map(String::from).to_vec();
         let keys = HashMap::from([("scale".to_string(), "false".to_string()), ("glide".to_string(), "true".to_string())]);
-        let r = report(0.5, &available, &keys, &["glide".to_string()]);
+        let r = report(0.5, 1.0, &available, &keys, &["glide".to_string()]);
         assert_eq!(r["speed"], json!(0.5));
         let choices = r["choices"].as_array().unwrap();
         // fade, maximize, … aren't available: their groups are hidden or trimmed.
