@@ -926,12 +926,27 @@ hard-coded (KWin 6.8.2, `src/window.cpp`):
   (`MoveResizeFilter::keyboardKey` in `src/input.cpp`). Releasing the key mid-drag takes
   effect at the next pointer motion. The patch keeps all of that.
 
-**The patches.** `loft-kwin-patched` carries three, all applying to 6.7.5 and 6.8.2. Two
+**The patches.** `loft-kwin-patched` carries three of Loft's own, all applying to 6.7.5 and 6.8.2. Two
 are off until a kwinrc key is set: this one, and
 `nix/kwin/client-window-menu-service.patch` ([Windows] `ClientWindowMenuService`: the
 window menus apps with their own title bars ask for go to Loft, §4.4). The third,
 `nix/kwin/unique-script-ids.patch`, is always on: a KWin script id is never handed out
 twice, so a client churning throwaway scripts (kdotool) can't stop Loft's (§4.18).
+
+On KWin 6.8 it also carries `nix/kwin/blur-region-client-side-shadow.patch`, upstream's
+[66623b13](https://invent.kde.org/plasma/kwin/-/commit/66623b13a41c17e85cfef2246427b9cbb2bce571)
+unmodified, always on. KWin placed the blur region of a window that draws its own shadow
+(GTK 4.24 menus with `backdrop-filter`) relative to its frame, not its surface, so the blur
+was shifted right and down by the shadow's margin. It is on the Plasma/6.8 branch but in
+no release up to 6.8.4. **Drop it when the packaged KWin has it**: the build then stops with
+"Reversed (or previously applied) patch detected". 6.7 has other code there and doesn't
+get the patch.
+
+`programs.loft.gtkMenuBlur` (off by default) is the switch that uses it: GTK 4 menus become
+glass. It isn't automatic because CSS can't tell which KWin is running, and on an unpatched
+one the blur would sit beside the menu. Turn it on together with `plasma.kwinPackage`, and
+log in again so the new KWin runs. GTK before 4.24 ignores the blur and shows the menu 86%
+opaque, still readable.
 
 **The patch** (`nix/kwin/tile-while-moving-modifier.patch`, ~30 lines, upstreamable):
 a kcfg entry `[Windows] TileWhileMovingModifier` = `Shift` (default) | `Alt` | `Ctrl` |

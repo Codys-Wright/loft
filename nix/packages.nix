@@ -25,6 +25,8 @@
 #                          ClientWindowMenuService: apps' own window menus → Loft)
 #                          + nix/kwin/unique-script-ids.patch (a KWin script id is
 #                          never handed out twice, so kdotool can't stop Loft's)
+#                          + on 6.8, nix/kwin/blur-region-client-side-shadow.patch
+#                          (upstream's: blur behind GTK 4 menus where they are)
 #   loft-kwin-tile-modifier  sets that key while Loft runs in Plasma, reverts after
 #   loft-kwin-window-menu  the same for ClientWindowMenuService
 #
@@ -702,13 +704,18 @@
         # that loads and unloads throwaway scripts (kdotool, OpenDeck) can't
         # stop or rerun Loft's loft-bridge / loft-keys through a reused id.
         # Always on: no key (docs/KWIN.md §4.18).
+        # + nix/kwin/blur-region-client-side-shadow.patch, KWin 6.8 only: an
+        # upstream fix, so the blur an app with its own shadow asks for (GTK 4
+        # menus) isn't shifted by that shadow's margin. Always on. Drop it once
+        # the packaged KWin has it; the build fails here then (docs/KWIN.md §4.6).
         loft-kwin-patched = pkgs.kdePackages.kwin.overrideAttrs (old: {
           pname = "loft-kwin-patched";
           patches = (old.patches or [ ]) ++ [
             ./kwin/tile-while-moving-modifier.patch
             ./kwin/client-window-menu-service.patch
             ./kwin/unique-script-ids.patch
-          ];
+          ]
+          ++ lib.optional (lib.versionAtLeast old.version "6.8") ./kwin/blur-region-client-side-shadow.patch;
         });
 
         # Sets [Windows] TileWhileMovingModifier while Loft runs (Option-drag

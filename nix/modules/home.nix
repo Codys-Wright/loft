@@ -648,6 +648,19 @@
           '';
         };
 
+        gtkMenuBlur = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = ''
+            Glass menus in GTK 4 apps: slightly translucent, with the desktop
+            blurred behind them. Needs GTK 4.24 in the app and, under Plasma, a
+            KWin that places that blur correctly: Loft's `loft-kwin-patched` on
+            KWin 6.8 (`plasma.kwinPackage`). On another KWin the blur is
+            shifted, so this is off by default and menus stay opaque
+            (docs/KWIN.md §4.6). Doesn't follow Reduce Transparency.
+          '';
+        };
+
         qt = {
           enable = lib.mkEnableOption ''
             Qt / KDE apps (Dolphin) in the active theme's Golden Gate look:
@@ -968,7 +981,14 @@
               /* Loft: base stylesheet for the theme's polarity (programs.loft.gtkBase) */
               @import url("file://${stateDir}/gtk-base.css");
             ''
-            + css;
+            + css
+            + lib.optionalString cfg.gtkMenuBlur ''
+              /* Loft: glass menus (programs.loft.gtkMenuBlur) */
+              popover.menu.background > contents:not(.loft-a):not(.loft-b) {
+                background-color: alpha(@popover_bg_color, 0.86);
+                backdrop-filter: blur(20px);
+              }
+            '';
             layout.gtk-decoration-layout = lib.mkDefault "close,minimize,maximize:";
           in
           {
