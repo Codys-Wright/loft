@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
+import "names.js" as Names
 
 // Sound: the PipeWire graph as the shell sees it — outputs, inputs, app
 // streams grouped per app — plus the actions on it (Features: "mixer",
@@ -107,7 +108,7 @@ Singleton {
     }
 
     function byLabel(a, b) {
-        return root.label(a).localeCompare(root.label(b));
+        return Names.compare(root.label(a), root.label(b));
     }
 
     function byKind(a, b) {

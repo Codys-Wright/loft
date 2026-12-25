@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import "appicons.js" as AppIcons
+import "names.js" as Names
 
 // App identity: maps window app-ids to desktop entries (name, icon, launch).
 Singleton {
@@ -127,9 +128,6 @@ Singleton {
 
     // "org.gnome.Nautilus" → "Nautilus", "foot" → "Foot"
     function prettify(appId) {
-        if (!appId)
-            return "";
-        const last = appId.split(".").pop();
-        return last.charAt(0).toUpperCase() + last.slice(1);
+        return Names.prettify(appId);
     }
 }

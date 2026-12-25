@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.components
 import qs.services
+import "../services/names.js" as Names
 
 // Launchpad (macOS): every installed app in a grid over the blurred
 // desktop, A–Z, a dot under the running ones. Type to filter (name,
@@ -52,9 +53,9 @@ PanelWindow {
             if (!e || !e.id || e.noDisplay || seen[e.id])
                 continue;
             seen[e.id] = true;
-            out.push({ id: e.id, name: e.name || Apps.prettify(e.id), genericName: e.genericName ?? "", keywords: Array.from(e.keywords ?? []) });
+            out.push({ id: e.id, name: Names.ofEntry(e), genericName: e.genericName ?? "", keywords: Array.from(e.keywords ?? []) });
         }
-        out.sort((a, b) => a.name.localeCompare(b.name));
+        out.sort((a, b) => Names.compare(a.name, b.name));
         return out;
     }
     readonly property var shown: {

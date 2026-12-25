@@ -5,6 +5,7 @@ import Quickshell
 import qs.capture
 import qs.controls
 import qs.services
+import "../services/names.js" as Names
 
 // The action catalog behind the Quick Panel: every
 // control of the Control Center registry (Controls.qml — toggles, actions,
@@ -87,12 +88,12 @@ Singleton {
     // Every app with a desktop entry, by name (for pickers).
     readonly property var apps: Apps.entries.filter(e => !e.noDisplay).map(e => ({
                 id: "app:" + e.id,
-                label: e.name,
+                label: Names.ofEntry(e),
                 icon: "",
                 group: "Apps",
                 kind: "app",
                 appId: e.id
-            })).sort((a, b) => a.label.localeCompare(b.label))
+            })).sort((a, b) => Names.compare(a.label, b.label))
 
     readonly property var snippetEntries: Snippets.items.map(s => ({
                 id: "snippet:" + s.id,

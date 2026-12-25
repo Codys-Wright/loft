@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Bluetooth
 import Quickshell.Io
 import qs.services
+import "../services/names.js" as Names
 
 // Bluetooth (macOS's Bluetooth menu): the switch, paired devices (connected
 // first) with battery, click to connect / disconnect, and "Nearby Devices"
@@ -23,7 +24,7 @@ ColumnLayout {
     readonly property var adapter: Bluetooth.defaultAdapter
     readonly property bool on: adapter?.enabled ?? false
     readonly property var all: adapter ? adapter.devices.values : []
-    readonly property var paired: all.filter(d => d.paired || d.bonded).sort((a, b) => (b.connected - a.connected) || a.name.localeCompare(b.name))
+    readonly property var paired: all.filter(d => d.paired || d.bonded).sort((a, b) => (b.connected - a.connected) || Names.compare(a.name, b.name))
     readonly property var nearby: all.filter(d => !d.paired && !d.bonded && d.name && d.name.replace(/-/g, ":") !== d.address)
 
     // Discovery: only while "Nearby Devices" is open and the panel shown.

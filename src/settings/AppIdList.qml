@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.components
 import qs.services
+import "../services/names.js" as Names
 
 // An editable list of app ids (window app-id): a row per app (icon, name,
 // remove) and an "Add app" picker of running apps, or any id typed in.
@@ -18,7 +19,7 @@ ColumnLayout {
     // Apps to pick from: running ones first, then those already listed.
     function candidates(listed) {
         const ids = [...new Set(Compositor.windows.map(w => w.app_id).filter(a => a && Apps.own[a] === undefined))];
-        return ids.filter(a => !listed.includes(a)).sort((a, b) => Apps.name(a).localeCompare(Apps.name(b))).map(a => ({ value: a, label: Apps.name(a) }));
+        return ids.filter(a => !listed.includes(a)).sort((a, b) => Names.compare(Apps.name(a), Apps.name(b))).map(a => ({ value: a, label: Apps.name(a) }));
     }
 
     Repeater {
