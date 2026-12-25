@@ -5,6 +5,8 @@
 # Each scenario gets a fresh session. Exit 0: all passed. 1: one failed. 2: bad usage.
 # E2E_ROOT (test another checkout: its QML, loft-kwin and shortcuts), E2E_JOBS,
 # E2E_READY_TIMEOUT (s, default 90), E2E_OUT (artifacts), E2E_ALLOW (extra log regex).
+# E2E_DEV=/nix/store/…-loft-dev/bin/loft-dev: use this build instead of building the
+# checkout's (its QML still comes from the checkout: enough when only QML changed).
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(realpath "${E2E_ROOT:-$here/../..}")"
@@ -17,7 +19,7 @@ files=()
 while [ $# -gt 0 ]; do
   case "$1" in
     -l | --list) for f in "$here"/scenarios/*.sh; do basename "$f" .sh; done; exit 0 ;;
-    -h | --help) sed -n '2,8s/^# \?//p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,10s/^# \?//p' "$0"; exit 0 ;;
     -j) jobs="${2:-}"; shift ;;
     *)
       if [ -f "$1" ]; then files+=("$(realpath "$1")")
@@ -31,9 +33,12 @@ done
 mkdir -p "$out"
 
 # The checkout's own loft-dev, which brings its own loft-shell and loft-kwin.
-nix run "$root#dev" -- --list > /dev/null 2> "$out/build.log" ||
-  { echo "e2e: could not build loft-dev:" >&2; tail -20 "$out/build.log" >&2; exit 1; }
-dev="$(nix eval --raw "$root#apps.$(uname -m)-linux.dev.program" 2>> "$out/build.log")"
+dev="${E2E_DEV:-}"
+if [ -z "$dev" ]; then
+  nix run "$root#dev" -- --list > /dev/null 2> "$out/build.log" ||
+    { echo "e2e: could not build loft-dev:" >&2; tail -20 "$out/build.log" >&2; exit 1; }
+  dev="$(nix eval --raw "$root#apps.$(uname -m)-linux.dev.program" 2>> "$out/build.log")"
+fi
 [ -x "$dev" ] || { echo "e2e: no loft-dev (see $out/build.log)" >&2; exit 1; }
 # The scenarios' windows (app in lib.sh): a terminal from the checkout's nixpkgs.
 foot="$(nix build --no-link --print-out-paths --inputs-from "$root" 'nixpkgs#foot^out' 2>> "$out/build.log")/bin/foot"
@@ -50,6 +55,8 @@ one() {
   trap 'stop_session' EXIT
   trap 'exit 143' INT TERM
   known="$(sed -n 's/^# known-failing: *//p' "$f" | head -1)"
+  session_args="$(sed -n 's/^# session: *//p' "$f" | head -1)"
+  session_args="${session_args//@ART@/$art}"
   if ! start_session > "$art/start.log" 2>&1; then
     why="session not ready: $(tail -1 "$art/start.log")"
     known="" # that is never the known failure

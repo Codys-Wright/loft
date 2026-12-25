@@ -1,0 +1,28 @@
+# The camera dot: who has a video device open, found when it is opened and let
+# go when it is closed, for devices there at the start and plugged in later.
+# The devices are plain files in LOFT_VIDEO_DIR; no camera is touched.
+# session: --kwin-env LOFT_VIDEO_DIR=@ART@
+holder=""
+camera_users() { assert_eq "$1" "$(ipc privacy camera | jq length)"; }
+hold_open() { sleep 600 < "$1" & holder=$!; }
+let_go() { kill "$holder"; wait "$holder" 2> /dev/null || true; }
+trap 'kill "$holder" 2> /dev/null || true; release' EXIT
+
+camera_users 0
+: > "$art/video0"              # plugged in
+sleep 2
+hold_open "$art/video0"
+wait_until 10 camera_users 1
+assert_eq "$holder sleep" "$(ipc privacy camera | jq -r '.[0] | "\(.pid) \(.name)"')"
+let_go
+wait_until 10 camera_users 0
+
+: > "$art/video1"              # a second one, while the first is watched
+sleep 2
+hold_open "$art/video1"
+wait_until 10 camera_users 1
+rm "$art/video0"               # unplugging one keeps the other's user
+sleep 2
+camera_users 1
+let_go
+wait_until 10 camera_users 0
