@@ -86,11 +86,12 @@ Singleton {
     // or "Escape", pressed or repeating.
     signal menuKey(string key)
 
-    // The compositor reported a press of shortcut `id` in the last `ms`, or
-    // it is still held: a command that arrives now from that shortcut is the
-    // same keypress, already handled through shortcutKey.
+    // The compositor reported on shortcut `id` in the last `ms`, or it is
+    // still held: a command that arrives now from that shortcut is the same
+    // keypress, already handled through shortcutKey. The release counts too:
+    // a held key's last repeats arrive after it, however long the hold was.
     function shortcutRecent(id, ms) {
-        return KWin.shortcutDown[id] === true || Date.now() - (KWin.shortcutPressedAt[id] ?? 0) < ms;
+        return KWin.shortcutDown[id] === true || Date.now() - (KWin.shortcutHeardAt[id] ?? 0) < ms;
     }
 
     // KWin: loft-kwin's report on openSpace ({ space, apps, notes }).
