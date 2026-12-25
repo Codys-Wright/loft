@@ -58,8 +58,9 @@ Singleton {
     signal modifiersHeld(bool held)
     // menuKeys(true): a menu key was pressed or repeats ("Up", "Return", …).
     signal menuKey(string key)
-    // id → Date.now() of its last press, and whether it is still held.
-    property var shortcutPressedAt: ({})
+    // id → Date.now() of its last press, repeat or release, and whether it is
+    // still held.
+    property var shortcutHeardAt: ({})
     property var shortcutDown: ({})
     // openSpace's report: { space, activity, apps: [{ app, display, window,
     // spawn }], notes }.
@@ -183,8 +184,7 @@ Singleton {
         } else if (msg.Shortcut) {
             const id = String(msg.Shortcut.name ?? "").replace(/^loft-/, "").replace(/-\d+$/, "");
             const st = msg.Shortcut.state;
-            if (st === "pressed")
-                shortcutPressedAt[id] = Date.now();
+            shortcutHeardAt[id] = Date.now();
             if (st === "pressed" || st === "released")
                 shortcutDown[id] = st === "pressed";
             shortcutKey(id, st);
@@ -319,14 +319,13 @@ Singleton {
         send({ cmd: "toggleOverview" });
     }
 
-    // Writes `path`, copies it, then
-    // screenshotTaken(path).
-    function screenshotWindow(id, path, showPointer) {
+    // Writes `path`, copies it if `copy`, then screenshotTaken(path).
+    function screenshotWindow(id, path, showPointer, copy) {
         const w = windowMap[id];
         if (!w?.kwin_uuid || shot.running)
             return;
         shot.path = path;
-        shot.command = ["sh", "-c", '"$@" && wl-copy --type image/png < "$5"', "sh", bin, "shot", "window", w.kwin_uuid, path].concat(showPointer ? ["--pointer"] : []);
+        shot.command = ["sh", "-c", copy ? '"$@" && wl-copy --type image/png < "$5"' : '"$@"', "sh", bin, "shot", "window", w.kwin_uuid, path].concat(showPointer ? ["--pointer"] : []);
         shot.running = true;
     }
 

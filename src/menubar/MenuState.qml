@@ -348,6 +348,16 @@ Singleton {
         open = true;
     }
 
+    // Its display was unplugged: nobody sees the menu, or the countdown to a
+    // Restart, any more.
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            if (root.open && root.screen !== "" && !Quickshell.screens.some(s => s.name === root.screen))
+                root.close();
+        }
+    }
+
     // A countdown confirmation (Restart…) goes ahead at zero, like macOS.
     Timer {
         interval: 1000

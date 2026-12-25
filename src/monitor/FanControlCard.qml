@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.components
 import qs.services
 import qs.settings
@@ -57,8 +58,13 @@ SettingsCard {
         wrapMode: Text.Wrap
     }
 
+    // ScriptModel: the readings come every 3 s, and must not take away the
+    // curve or the slider that is being dragged.
     Repeater {
-        model: Fans.fans
+        model: ScriptModel {
+            values: Fans.fans
+            objectProp: "id"
+        }
 
         delegate: ColumnLayout {
             id: fan

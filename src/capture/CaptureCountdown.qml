@@ -10,9 +10,10 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
-    visible: Capture.countdown > 0 && Capture.screenFocused?.name === modelData.name
+    visible: Capture.countdown > 0 && Capture.screenFocused?.name === screenName
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "loft:capture-countdown"
     exclusionMode: ExclusionMode.Ignore

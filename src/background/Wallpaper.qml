@@ -14,6 +14,7 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
     WlrLayershell.layer: WlrLayer.Background
@@ -33,13 +34,13 @@ PanelWindow {
         anchors.fill: parent
         active: !PerformanceMode.ultra
         sourceComponent: WallpaperView {
-            path: Vibes.wallpaperFor(root.modelData.name)
-            screenName: root.modelData.name
+            path: Vibes.wallpaperFor(root.screenName)
+            screenName: root.screenName
         }
     }
 
     DesktopMouse {
         anchors.fill: parent
-        screenName: root.modelData.name
+        screenName: root.screenName
     }
 }

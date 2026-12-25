@@ -14,10 +14,12 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
     // Per display (Settings → Dock → Displays): position, auto-hide.
-    readonly property var prefs: DockData.profileFor(modelData)
+    // (A stand-in once the display is unplugged.)
+    readonly property var prefs: DockData.profileFor(modelData ?? { name: "", width: 1, height: 1 })
     readonly property string edge: prefs.position
     readonly property bool vertical: edge !== "bottom"
 
@@ -51,7 +53,7 @@ PanelWindow {
     readonly property bool fullscreen: Displays.fullscreenOn(modelData)
     // Windows on this display's active workspace (for "whenWindows").
     readonly property bool occupied: {
-        const ws = Compositor.workspaces.find(w => w.output === modelData.name && w.is_active);
+        const ws = Compositor.workspaces.find(w => w.output === screenName && w.is_active);
         return !!ws && Compositor.windows.some(w => w.workspace_id === ws.id);
     }
     readonly property bool hideable: fullscreen || prefs.hidden || prefs.autoHide === "always" || (prefs.autoHide === "whenWindows" && occupied)
@@ -215,7 +217,7 @@ PanelWindow {
         const len = vertical ? root.height : root.width;
         return along - len / 2 + baseLength / 2;
     }
-    readonly property bool menuOpen: MenuState.open && MenuState.context !== null && MenuState.screen === modelData.name
+    readonly property bool menuOpen: MenuState.open && MenuState.context !== null && MenuState.screen === screenName
 
     function magnifyAt(index) {
         if (pointer < 0 || mag <= 1.001 || tiles[index]?.startsWith("divider:"))
@@ -372,7 +374,7 @@ PanelWindow {
                     Component {
                         id: launchpadTile
                         DockLaunchpad {
-                            screenName: root.modelData.name
+                            screenName: root.screenName
                             showIndicator: root.prefs.indicators
                             edge: root.edge
                             iconSize: root.iconSize
@@ -448,14 +450,14 @@ PanelWindow {
         const p = tileAnchor(slot);
         const t = slot.tile;
         if (t.kind === "app")
-            DockMenu.openApp(modelData.name, p.x, p.y, edge, t.id, t.section, alt);
+            DockMenu.openApp(screenName, p.x, p.y, edge, t.id, t.section, alt);
         else if (t.kind === "folder")
-            DockMenu.openFolder(modelData.name, p.x, p.y, edge, Number(t.section));
+            DockMenu.openFolder(screenName, p.x, p.y, edge, Number(t.section));
         else if (t.kind === "trash")
-            DockMenu.openTrash(modelData.name, p.x, p.y, edge);
+            DockMenu.openTrash(screenName, p.x, p.y, edge);
     }
 
-    readonly property bool stackOpenHere: DockData.openStack !== null && DockData.openStack.screen === modelData.name
+    readonly property bool stackOpenHere: DockData.openStack !== null && DockData.openStack.screen === screenName
     function toggleStack(slot, index) {
         if (stackOpenHere && DockData.openStack.index === index) {
             DockData.openStack = null;
@@ -463,7 +465,7 @@ PanelWindow {
         }
         Previews.close();
         const p = tileAnchor(slot);
-        DockData.openStack = { screen: modelData.name, index: index, x: p.x, y: p.y, edge: edge };
+        DockData.openStack = { screen: screenName, index: index, x: p.x, y: p.y, edge: edge };
     }
 
     // ── Window preview (Previews, PreviewPopup) ──────────────────────────
@@ -473,7 +475,7 @@ PanelWindow {
     // way it stays while the pointer is on the icon or the popover, and
     // closes shortly after it leaves both. A click on the icon closes it
     // and mutes that icon until the pointer moves off.
-    readonly property bool previewHere: Previews.current !== null && Previews.current.screen === modelData.name
+    readonly property bool previewHere: Previews.current !== null && Previews.current.screen === screenName
     property var previewMuted: null
 
     function previewable(slot) {
@@ -485,7 +487,7 @@ PanelWindow {
     function openPreview(slot) {
         const p = tileAnchor(slot);
         previewClose.stop();
-        Previews.current = { screen: modelData.name, appId: slot.tile.id, x: p.x, y: p.y, edge: edge };
+        Previews.current = { screen: screenName, appId: slot.tile.id, x: p.x, y: p.y, edge: edge };
     }
 
     function togglePreview(slot) {

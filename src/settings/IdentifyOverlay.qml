@@ -11,9 +11,10 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
-    readonly property var info: Displays.outputByName(modelData.name)
+    readonly property var info: Displays.outputByName(screenName)
 
     visible: Displays.identifying
     WlrLayershell.layer: WlrLayer.Overlay
@@ -53,7 +54,7 @@ PanelWindow {
             spacing: 4
 
             Text {
-                text: root.modelData.name
+                text: root.screenName
                 color: Theme.text
                 font.family: Theme.fontUi
                 font.pixelSize: 44
@@ -66,7 +67,7 @@ PanelWindow {
                 font.pixelSize: 16
             }
             Text {
-                text: root.info ? `${root.info.mode ?? ""} · scale ${root.info.scale}` : `${root.modelData.width}×${root.modelData.height}`
+                text: root.info ? `${root.info.mode ?? ""} · scale ${root.info.scale}` : `${root.modelData?.width ?? 0}×${root.modelData?.height ?? 0}`
                 color: Theme.subtext
                 font.family: Theme.fontUi
                 font.pixelSize: 13

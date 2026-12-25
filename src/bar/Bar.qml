@@ -29,7 +29,7 @@ PanelWindow {
     screen: modelData
 
     // A space can hide the bar on its displays (Gaming: `bar.hidden`).
-    visible: !Spaces.barHiddenOn(modelData.name)
+    visible: !Spaces.barHiddenOn(screenName)
     // Over a fullscreen window only Overlay is drawn above it.
     WlrLayershell.layer: overApp ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.namespace: "loft:bar"
@@ -47,7 +47,7 @@ PanelWindow {
     readonly property int barHeight: 30
 
     // ── Full screen (FullscreenChrome) ──────────────────────────────────
-    readonly property string screenName: modelData.name
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     readonly property bool overApp: FullscreenChrome.fullscreenOn(screenName)
     readonly property bool hides: FullscreenChrome.barHidesOn(screenName)
     readonly property bool revealed: FullscreenChrome.revealedOn(screenName)
@@ -151,8 +151,8 @@ PanelWindow {
     }
 
     // This output's bar colors (per-output components use the same calls).
-    readonly property color textColor: Theme.barTextFor(modelData.name)
-    readonly property color shadowColor: Theme.barShadowFor(modelData.name)
+    readonly property color textColor: Theme.barTextFor(screenName)
+    readonly property color shadowColor: Theme.barShadowFor(screenName)
 
     BackgroundEffect.blurRegion: barRegion
     Region {
@@ -329,7 +329,7 @@ PanelWindow {
             // then the app's global menus: File Edit View … (src/menubar/).
             MenuBarTitles {
                 window: root
-                screenName: root.modelData.name
+                screenName: root.screenName
                 barHeight: root.barHeight
                 // Up to the island, past the workspaces when they follow it.
                 maxWidth: root.width / 2 - face.islandHalf - 14 - (face.wsPosition === "left" ? left.spacing + workspaces.implicitWidth : 0)
@@ -342,7 +342,7 @@ PanelWindow {
         Workspaces {
             id: workspaces
             visible: workspaces.implicitWidth > 0
-            output: root.modelData.name
+            output: root.screenName
             window: root
             width: implicitWidth
             anchors.verticalCenter: parent.verticalCenter
@@ -373,7 +373,7 @@ PanelWindow {
                 verticalCenter: parent.verticalCenter
             }
             window: root
-            screenName: root.modelData.name
+            screenName: root.screenName
             // Up to the island, or to the workspaces when they're on this side.
             maxWidth: root.width / 2 - face.islandHalf - 10 - (face.wsPosition === "left" ? 0 : face.wsRoom)
         }

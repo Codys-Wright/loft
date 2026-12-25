@@ -62,17 +62,7 @@ here="$(cd "$(dirname "$0")/../.." && pwd)"
 input="$(command -v loft-input || true)"
 [ -n "$input" ] || input="$(nix build "$here#loft-input" --no-link --print-out-paths)/bin/loft-input"
 
-# The session's unit and the unit --restart runs the launcher in (bound to
-# the session's, so `loft-dev --stop` stops it too). Asked before
-# XDG_RUNTIME_DIR is the session's.
-unit="$(sed -n 's/^LOFT_DEV_UNIT=//p' "$dir/session.env")"
-lunit="loft-dev-spotlight-$session.service"
-cgroups=()
-for u in "$lunit" "$unit"; do
-  cg="$(systemctl --user show -p ControlGroup --value "$u" 2>/dev/null || true)"
-  [ -z "$cg" ] || cgroups+=("/sys/fs/cgroup$cg")
-done
-user_systemctl() { XDG_RUNTIME_DIR="$host_runtime" systemctl --user "$@"; }
+dev_pid="$(sed -n 's/^LOFT_DEV_PID=//p' "$dir/session.env")"
 
 # The session's environment; never the real session's bus.
 set -a
@@ -87,13 +77,15 @@ esac
 export XDG_RUNTIME_DIR="$dir/run" HOME="$dir/home" XDG_CONFIG_HOME="$dir/home/.config" \
   XDG_DATA_HOME="$dir/home/.local/share" XDG_STATE_HOME="$dir/home/.local/state" XDG_CACHE_HOME="$dir/home/.cache"
 
-launcher_pid() { # the session's `loft-launcher service` (its bash), by cgroup
-  local cg pid
-  for cg in "${cgroups[@]}"; do
-    [ -r "$cg/cgroup.procs" ] || continue
-    while read -r pid; do
-      tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q 'loft-launcher service' && { echo "$pid"; return; }
-    done < "$cg/cgroup.procs"
+below() { # every process below PID
+  local c
+  # shellcheck disable=SC2013 # pids: words
+  for c in $(cat "/proc/$1/task/"*/children 2> /dev/null); do echo "$c"; below "$c"; done
+}
+launcher_pid() { # the session's `loft-launcher service` (its bash)
+  local pid
+  for pid in $(below "$dev_pid"); do
+    tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q 'loft-launcher service' && { echo "$pid"; return; }
   done
 }
 launcher_bin() {
@@ -157,33 +149,24 @@ fire() {
 
 if [ "$restart" = 1 ]; then
   echo "restarting the launcher ($launcher service)"
-  if user_systemctl is-active --quiet "$lunit"; then
-    user_systemctl stop "$lunit"
-  elif [ -n "$(launcher_pid)" ]; then
-    # The one kde-session.sh started: it and its children (walker, elephant),
-    # as systemd stops a unit (bash runs its EXIT trap only once walker ends).
+  if [ -n "$(launcher_pid)" ]; then
+    # It and its children (walker, elephant), as systemd stops a unit (bash
+    # runs its EXIT trap only once walker ends).
     pid="$(launcher_pid)"
     # shellcheck disable=SC2046
     kill $(ps -o pid= --ppid "$pid") "$pid" 2>/dev/null || true
     for _ in $(seq 100); do kill -0 "$pid" 2>/dev/null || break; sleep 0.05; done
   fi
   for _ in $(seq 100); do qdbus | grep -q dev.benz.walker || break; sleep 0.05; done
-  # As kde-session.sh starts it (loft-dev), in its own unit.
+  # As kde-session.sh starts it (loft-dev), among the session's processes.
   envs=()
-  for v in PATH HOME DBUS_SESSION_BUS_ADDRESS WAYLAND_DISPLAY DISPLAY XDG_RUNTIME_DIR XDG_CONFIG_HOME \
-    XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME XDG_CURRENT_DESKTOP; do
-    envs+=("--setenv=$v=${!v:-}")
-  done
   # Passed on when set, for experiments (GSK_RENDERER=gl …).
   for v in GSK_RENDERER GDK_DEBUG GSK_DEBUG WAYLAND_DEBUG; do
-    [ -z "${!v:-}" ] || envs+=("--setenv=$v=${!v}")
+    [ -z "${!v:-}" ] || envs+=("$v=${!v}")
   done
-  user_systemctl reset-failed "$lunit" 2> /dev/null || true
-  XDG_RUNTIME_DIR="$host_runtime" systemd-run --user --quiet --collect --unit="$lunit" \
-    -p BindsTo="$unit" -p After="$unit" "${envs[@]}" \
-    --setenv=LOFT_STATE_DIR="$dir" --setenv=LOFT_LAUNCHER_DIR="$LOFT_DATA_DIR/launcher" \
-    --setenv=LOFT_SHELL_SRC="$LOFT_DATA_DIR/src" --setenv=LOFT_SCRIPTS_DIR="$dir/scripts" \
-    --setenv=LOFT_LAUNCHER_DRYRUN="$dir/launcher-dryrun.log" \
+  XDG_RUNTIME_DIR="$host_runtime" "$input" -s "$session" spawn env "${envs[@]}" \
+    LOFT_LAUNCHER_DIR="$LOFT_DATA_DIR/launcher" LOFT_SHELL_SRC="$LOFT_DATA_DIR/src" \
+    LOFT_SCRIPTS_DIR="$dir/scripts" LOFT_LAUNCHER_DRYRUN="$dir/launcher-dryrun.log" \
     "$launcher" service
   restarted="$(date +%s%3N)"
   if [ "$early" = 1 ]; then
@@ -199,8 +182,6 @@ if [ "$restart" = 1 ]; then
     # isn't racing the start).
     sleep "${SPOTLIGHT_TIMING_SETTLE:-0}"
   fi
-  cg="$(user_systemctl show -p ControlGroup --value "$lunit")"
-  cgroups=("/sys/fs/cgroup$cg" "${cgroups[@]}")
 fi
 
 # Start from a closed Spotlight (`walker --close`, as the service gets it).

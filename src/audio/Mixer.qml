@@ -15,9 +15,10 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
-    readonly property bool shown: Sound.mixerOpen && Sound.mixerScreen === modelData.name
+    readonly property bool shown: Sound.mixerOpen && Sound.mixerScreen === screenName
 
     visible: shown || slide.running
     WlrLayershell.layer: WlrLayer.Overlay
@@ -292,8 +293,13 @@ PanelWindow {
                             font.pixelSize: 12
                         }
 
+                        // ScriptModel: another app starting to play leaves the rows,
+                        // and a slider being dragged in one, in place.
                         Repeater {
-                            model: Sound.apps
+                            model: ScriptModel {
+                                values: Sound.apps
+                                objectProp: "key"
+                            }
                             delegate: AppRow {
                                 required property var modelData
                                 Layout.fillWidth: true

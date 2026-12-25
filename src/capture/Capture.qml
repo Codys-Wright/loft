@@ -68,8 +68,17 @@ Singleton {
     // color) and the frozen frame of each output (name → png path).
     property string selecting: ""
     property var frozen: ({})
-    // Output the selection started on (keyboard focus / loupe).
-    property string selectScreen: ""
+    // The output with the keyboard focus: the one the selection started on, or
+    // another frozen one once that is unplugged ("": none is left).
+    property string selectStart: ""
+    readonly property string selectScreen: {
+        const left = Quickshell.screens.map(s => s.name).filter(n => frozen[n]);
+        return left.includes(selectStart) ? selectStart : left[0] ?? "";
+    }
+    onSelectScreenChanged: if (selecting !== "" && selectScreen === "")
+        cancel()
+    // Counts freeze() and cancel(): a grab that is no longer the latest is dropped.
+    property int freezeSerial: 0
 
     // The floating thumbnail: { path, kind: "image" | "video", poster }.
     property var thumbnail: null
@@ -79,6 +88,8 @@ Singleton {
     // A recording in the editor (trim + zooms): { path, duration, width,
     // height }.
     property var trimming: null
+    // Its display: where it was opened, another only once that is unplugged.
+    readonly property string trimScreen: Quickshell.screens.some(s => s.name === trimming?.screen) ? trimming.screen : Quickshell.screens[0]?.name ?? ""
 
     // Scrolling capture in progress: { screen, rect (screen-local logical),
     // out } — and what the helper reported: the stitched size, the kept
@@ -183,6 +194,7 @@ Singleton {
     }
 
     function cancel() {
+        freezeSerial++;
         tick.stop();
         settle.stop();
         countdown = 0;
@@ -219,7 +231,7 @@ Singleton {
     function run() {
         const p = pendingCapture;
         pendingCapture = null;
-        if (!p)
+        if (!p || selecting !== "") // the overlay is up since this was asked
             return;
         if (p.where === "area")
             freeze(p.kind);
@@ -271,8 +283,8 @@ Singleton {
         }
         const out = newShotPath();
         Compositor.shutter();
-        // The compositor writes the file and copies it; screenshotTaken(path) follows.
-        exec(["mkdir", "-p", screenshotDir], () => Compositor.screenshotWindow(w.id, out, cfg.showPointer));
+        // The compositor writes the file (and copies it); screenshotTaken(path) follows.
+        exec(["mkdir", "-p", screenshotDir], () => Compositor.screenshotWindow(w.id, out, cfg.showPointer, cfg.copyToClipboard));
     }
 
     // A finished image capture of ours (a window's comes via screenshotTaken).
@@ -302,6 +314,7 @@ Singleton {
 
     // ── Area selection on frozen frames ─────────────────────────────────
     function freeze(kind) {
+        const serial = ++freezeSerial;
         const shots = {};
         const cmds = [];
         for (const s of Quickshell.screens) {
@@ -311,12 +324,14 @@ Singleton {
             cmds.push(`'${KWin.bin}' shot screen '${name}' '${f}'`);
         }
         exec(["sh", "-c", `rm -f "$1"/frozen-*.png; mkdir -p "$1" && ${cmds.join(" && ")}`, "sh", tmp], (code, _out, err) => {
+            if (serial !== root.freezeSerial)
+                return;
             if (code !== 0) {
                 failed("Couldn't capture the screen", err);
                 return;
             }
             root.frozen = shots;
-            root.selectScreen = root.screenFocused?.name ?? "";
+            root.selectStart = root.screenFocused?.name ?? "";
             root.selecting = kind;
         });
     }
@@ -696,6 +711,7 @@ Singleton {
             }
             root.trimming = {
                 path: path,
+                screen: root.screenFocused?.name ?? "",
                 duration: d,
                 width: w,
                 height: h
@@ -711,6 +727,8 @@ Singleton {
         zoomAnalyzing = true;
         exec(["loft", "capture", "zoom", "auto", path], (code, out, err) => {
             root.zoomAnalyzing = false;
+            if (root.trimming?.path !== path)
+                return; // closed, or another recording by now
             let segs = null;
             try {
                 segs = code === 0 ? JSON.parse(out).segments : null;

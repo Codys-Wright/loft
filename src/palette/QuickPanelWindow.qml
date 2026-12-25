@@ -15,9 +15,10 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
-    readonly property bool shown: QuickPanel.open && (QuickPanel.screen || modelData.name) === modelData.name
+    readonly property bool shown: QuickPanel.open && (QuickPanel.screen || screenName) === screenName
     // Where the pointer is, once the overlay has seen it.
     readonly property bool placed: !atPointer || QuickPanel.pointerX >= 0 || placeTimeout.fired
     readonly property bool atPointer: QuickPanel.cfg.position !== "center"

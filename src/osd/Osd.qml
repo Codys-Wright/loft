@@ -16,6 +16,7 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
     readonly property real volume: Hud.value
@@ -26,7 +27,7 @@ PanelWindow {
     // Only the focused output shows it (Hud.output). With the island on, only
     // while that display's island is away in full screen (FullscreenChrome);
     // brightness then shows here too (the island's job otherwise).
-    readonly property bool shown: Hud.onScreen(modelData.name) && (Hud.inIsland ? FullscreenChrome.islandConcealedOn(modelData.name) : Hud.kind !== "brightness")
+    readonly property bool shown: Hud.onScreen(screenName) && (Hud.inIsland ? FullscreenChrome.islandConcealedOn(screenName) : Hud.kind !== "brightness")
 
     // Room for the glass's shadow.
     readonly property int room: 48
