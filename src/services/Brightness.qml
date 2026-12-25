@@ -9,7 +9,8 @@ import Quickshell.Io
 // monitors through DDC/CI (ddcutil, VCP 0x10). Both are optional: whatever
 // can't be read is skipped, and with nothing readable the slider hides.
 // ddcutil is slow (I²C), so displays are probed when a panel asks
-// (`refresh()`), at most once a minute, and writes are debounced.
+// (`refresh()`), at most once a minute, and writes are debounced and go out
+// in order.
 //
 // LOFT_FAKE_BRIGHTNESS=1 (dev/testing) replaces all of it with two
 // in-memory displays, so nothing touches real monitors.
@@ -41,6 +42,7 @@ Singleton {
         if (probing || Date.now() - probedAt < 60000)
             return;
         probing = true;
+        changed = {};
         probe.running = true;
     }
 
@@ -54,6 +56,7 @@ Singleton {
         displays = displays.map(d => d.key === key ? Object.assign({}, d, { value: v }) : d);
         if (!fake) {
             pending[key] = v;
+            changed[key] = v;
             writer.restart();
         }
     }
@@ -90,22 +93,50 @@ Singleton {
     }
 
     property var pending: ({})
+    // key → value set since the last probe began: newer than what it read.
+    property var changed: ({})
     Timer {
         id: writer
         interval: 250
-        onTriggered: {
-            for (const key in root.pending) {
-                const d = root.displays.find(x => x.key === key);
-                if (!d)
-                    continue;
-                const pct = Math.round(root.pending[key] * 100);
-                if (d.kind === "backlight")
-                    Quickshell.execDetached(["brightnessctl", "-q", "-d", d.key, "set", `${pct}%`]);
-                else if (d.kind === "ddc")
-                    Quickshell.execDetached(["ddcutil", "--noverify", "--bus", String(d.bus), "setvcp", "10", String(Math.round(pct * d.max / 100))]);
-            }
-            root.pending = {};
+        onTriggered: root.write()
+    }
+
+    // One round at a time, all displays at once: ddcutil can take longer than
+    // the pause between two steps of a drag, and the later value could be
+    // written first. What comes meanwhile goes out in the next round.
+    function write() {
+        if (setter.running)
+            return;
+        const args = [];
+        for (const key in pending) {
+            const d = displays.find(x => x.key === key);
+            if (!d)
+                continue;
+            const pct = Math.round(pending[key] * 100);
+            if (d.kind === "backlight")
+                args.push("B", d.key, `${pct}%`);
+            else if (d.kind === "ddc")
+                args.push("D", String(d.bus), String(Math.round(pct * d.max / 100)));
         }
+        pending = {};
+        if (args.length === 0)
+            return;
+        setter.command = ["sh", "-c", `
+while [ $# -ge 3 ]; do
+  case "$1" in
+    B) timeout 10 brightnessctl -q -d "$2" set "$3" & ;;
+    D) timeout 10 ddcutil --noverify --bus "$2" setvcp 10 "$3" & ;;
+  esac
+  shift 3
+done
+wait`, "loft-brightness", ...args];
+        setter.running = true;
+    }
+
+    Process {
+        id: setter
+        onExited: if (!writer.running)
+            root.write()
     }
 
     // One pass: backlights, then each DDC display's VCP 0x10.
@@ -133,7 +164,7 @@ done`]
                     else if (f[0] === "D" && f.length >= 4)
                         out.push({ key: `ddc-${f[1]}`, bus: parseInt(f[1]), name: f.slice(4).join(" ") || `Display ${f[1]}`, kind: "ddc", value: parseInt(f[2]) / Math.max(1, parseInt(f[3])), max: parseInt(f[3]) });
                 }
-                root.displays = out;
+                root.displays = out.map(d => root.changed[d.key] === undefined ? d : Object.assign(d, { value: root.changed[d.key] }));
             }
         }
         onExited: {

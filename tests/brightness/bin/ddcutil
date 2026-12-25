@@ -1,0 +1,10 @@
+#!/bin/sh
+# Two monitors on buses 4 and 5; reading them takes a second. A write to bus 4
+# is slower the brighter it gets, so a later one could overtake it.
+case "$*" in
+  *detect*) for b in 4 5; do printf 'Display %s\n   I2C bus:  /dev/i2c-%s\n   Monitor:  ACM:Monitor%s:1\n' "$b" "$b" "$b"; done ;;
+  *getvcp*) v="$(cat "$T/$2" 2> /dev/null || echo 50)"; sleep 0.5; echo "VCP 10 C $v 100" ;;
+  *setvcp*) # --noverify --bus N setvcp 10 VALUE
+    [ "$6" -lt 80 ] || sleep 1.5
+    echo "$6" > "$T/$3" ;;
+esac
