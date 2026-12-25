@@ -13,7 +13,8 @@ import Quickshell.Io
 //   glass      the Liquid Glass slider, 0 clear … 1 dense: the shell's glass
 //              (Settings.appearance.glass, live) and native windows, menus and
 //              title bars (forwarded from here); null = follow `level`
-//   blur       0 Clear (no blur; windows stay translucent) … 1 Frosted
+//   blur       0 Clear (nothing blurred; windows stay translucent) … 1 Frosted:
+//              KWin's blur strength (KdeMotion.setBlur); null = KDE's own
 //   terminals  / gtk: absolute overrides (Advanced); null = follow `level`
 //
 // Stored in appearance.json (the user layer); the theme's material facet is
@@ -34,7 +35,7 @@ Singleton {
 
     readonly property real level: Theme.transparencyLevel
     property real blurPreview: -1
-    readonly property real blur: blurPreview >= 0 ? blurPreview : (eff.blurOn === false ? 0 : (eff.blur ?? 0.5))
+    readonly property real blur: blurPreview >= 0 ? blurPreview : (eff.blurOn === false ? 0 : blurSet ? eff.blur : KdeMotion.blur)
     readonly property real terminals: eff.terminals ?? 0.85
     readonly property real gtk: eff.gtk ?? 0.63
 
@@ -44,6 +45,24 @@ Singleton {
     readonly property bool gtkSet: info.gtk !== null && info.gtk !== undefined
     readonly property bool windowsSet: WindowRules.userGlass.focused !== undefined || WindowRules.userGlass.unfocused !== undefined
     readonly property bool anySet: levelSet || blurSet || terminalsSet || gtkSet || windowsSet || Settings.appearance.glass >= 0
+
+    // KWin draws the blur, so the dial is its strength. Theme.transparency is
+    // {} until theme.json is read.
+    readonly property var blurDial: info.effective === undefined ? undefined : blurSet ? info.blur : null
+    onBlurDialChanged: if (blurDial !== undefined)
+        KdeMotion.setBlur(blurDial)
+
+    // Settings → Reduce transparency is the shell's; terminals, GTK apps and
+    // window opacity follow the theme's accessibility flag, so it goes there too.
+    // One set with `loft theme accessibility` alone stays.
+    readonly property bool reduceWanted: Settings.appearance.reduceTransparency === true
+    property bool reduceDirty: reduceWanted
+    property var reduceSent: undefined // theme.json follows a moment later
+    onReduceWantedChanged: {
+        reduceDirty = true;
+        if (!timer.running)
+            timer.start();
+    }
 
     property string error: ""
     property int throttle: 300
@@ -100,17 +119,32 @@ Singleton {
 
     function flush() {
         const keys = Object.keys(pending);
-        if (keys.length === 0)
+        if (keys.length === 0 && !reduceDirty)
             return;
         if (proc.running) {
             again = true;
             return;
         }
+        error = "";
+        // Before theme.json is read there's nothing to compare: onInfoChanged
+        // comes back here.
+        const reduced = reduceSent ?? info.reduced;
+        if (reduceDirty && reduced !== undefined) {
+            reduceDirty = false;
+            if (reduced !== reduceWanted) {
+                reduceSent = reduceWanted;
+                again = keys.length > 0;
+                proc.command = ["loft", "theme", "accessibility", "--reduce-transparency", reduceWanted ? "on" : "off"];
+                proc.running = true;
+                return;
+            }
+        }
+        if (keys.length === 0)
+            return;
         proc.command = ["loft", "appearance", "set"].concat(keys.map(k => `${k}=${pending[k] === null ? "theme" : pending[k]}`));
         if (pending.glass !== undefined)
             sent = pending.glass;
         pending = {};
-        error = "";
         proc.running = true;
     }
 
@@ -127,9 +161,12 @@ Singleton {
         onTriggered: {
             Theme.transparencyPreview = -1;
             root.blurPreview = -1;
+            root.reduceSent = undefined;
         }
     }
     onInfoChanged: {
+        if (reduceDirty && !timer.running)
+            timer.start();
         if (Object.keys(pending).length > 0 || proc.running)
             return;
         if (Theme.transparencyPreview >= 0 && Math.abs((info.level ?? 0.5) - Theme.transparencyPreview) < 0.005)
@@ -146,13 +183,13 @@ Singleton {
         }
         onExited: code => {
             if (code !== 0 && root.error === "")
-                root.error = `loft appearance exited with ${code}`;
-            if (root.again || Object.keys(root.pending).length > 0) {
+                root.error = `loft ${proc.command[1]} exited with ${code}`;
+            if (root.again || root.reduceDirty || Object.keys(root.pending).length > 0) {
                 root.again = false;
                 root.flush();
-            } else {
-                settle.restart();
             }
+            if (!proc.running)
+                settle.restart();
         }
     }
 
