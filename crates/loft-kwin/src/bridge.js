@@ -437,8 +437,9 @@ function giveFocusBack(except) {
     }
     // None known (the script just started): the topmost window here.
     const top = workspace.stackingOrder.filter(x => x !== except && tracked(x) && !x.minimized && visibleHere(x)).pop();
-    if (top)
-        workspace.activeWindow = top;
+    // Nothing here to give it to: nobody has it. Left alone, `except` keeps
+    // the keyboard on another Activity, and what's typed goes to it unseen.
+    workspace.activeWindow = top || null;
 }
 
 if (tracked(workspace.activeWindow))
