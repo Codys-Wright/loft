@@ -66,7 +66,7 @@ ColumnLayout {
 
         SettingsRow {
             label: "Enter pastes into the focused app"
-            hint: "Off: Enter only copies. Pasting sends Ctrl+V with wtype to whatever had focus"
+            hint: "Off: Enter only copies. Pasting sends Ctrl+V to whatever had focus"
             SettingsSwitch {
                 checked: ClipboardConfig.paste.onSelect
                 onToggled: on => ClipboardConfig.paste.onSelect = on

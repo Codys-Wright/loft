@@ -124,7 +124,7 @@ the bar on the display with the status area. Layout in `Settings.controlCenter.l
 ## Keyboard and mouse — mostly niri + fleet
 | Feature | Status | How |
 |---|---|---|
-| Text snippets | have | `<state>/snippets.json` (Settings → Keyboard & Mouse → Snippets) + a glass picker (Mod+Shift+Period, IPC `snippets toggle`) typing the expansion with wtype; variables {clipboard} {date} {time} {datetime} {weekday} {user}. No as-you-type expansion (needs an input hook, e.g. keyd/espanso) |
+| Text snippets | have | `<state>/snippets.json` (Settings → Keyboard & Mouse → Snippets) + a glass picker (Mod+Shift+Period, IPC `snippets toggle`) typing the expansion with `loft-kwin type`; variables {clipboard} {date} {time} {datetime} {weekday} {user}. No as-you-type expansion (needs an input hook, e.g. keyd/espanso) |
 | Smooth / linear scrolling | n/a | libinput has no wheel smoothing; apps handle it |
 | Pointer acceleration, scroll direction, focus follows mouse | niri and KWin | Keyboard & Mouse settings page (`src/settings/InputPage.qml`). niri: `input.keyboard` / `input.mouse` / `input.touchpad` overrides through `loft-niri apply`. KWin (`src/services/KdeInput.qml` → `loft-kwin input [set JSON]`, docs/KWIN.md §4.12): XKB layout / variant / options in kxkbrc (applied live through KWin's KConfigWatcher), key repeat in kcminputrc, and per-device pointer speed, acceleration, natural scrolling, scrolling speed, left-handed, middle-click emulation, tap to click, tap and drag, disable while typing through KWin's InputDevice D-Bus, sent to every mouse / trackpad that supports it; only what the devices support is shown. Focus follows mouse is niri-only |
 | Scroll sideways while holding a key | niri/apps | toolkits do it: Shift+wheel in GTK 3/4, Firefox, Chromium/Electron; Alt+wheel in Qt. Noted in Settings → Everyday → Mouse |
@@ -149,7 +149,7 @@ the bar on the display with the status area. Layout in `Settings.controlCenter.l
 ## Clipboard, files and links — wave 1 (clipboard)
 | Feature | Status | How |
 |---|---|---|
-| Clipboard history (text/images/files, pin, preview) | have | the shell runs `wl-paste --watch cliphist store` (dies with the shell); glass panel (Mod+Shift+V, IPC `clipboard toggle`): search, filters, image previews, pins kept apart from cliphist (`<state>/clipboard/`), Enter pastes into the focused app via wtype (Ctrl+Shift+V for terminals) |
+| Clipboard history (text/images/files, pin, preview) | have | the shell runs `wl-paste --watch cliphist store` (dies with the shell); glass panel (Mod+Shift+V, IPC `clipboard toggle`): search, filters, image previews, pins kept apart from cliphist (`<state>/clipboard/`), Enter pastes into the focused app via `loft-kwin key` (Ctrl+Shift+V for terminals) |
 | Auto-clear clipboard (delay / lock) | have | N minutes after the last copy and/or on lock (`LockState`), `wl-copy --clear`; history kept |
 | Paste as plain text | have | Mod+Shift+Alt+V / IPC `clipboard pastePlain`: wl-paste --type text → wl-copy text/plain → paste |
 | Shelf (park files/text/links while dragging) | have | edge drop target (a thin strip mid-edge notices drags and slides the shelf out), items persisted, dragged back out as text/uri-list / text/plain (Qt Drag.Automatic); IPC `shelf toggle\|addClipboard`. Verified client↔client in nested niri |

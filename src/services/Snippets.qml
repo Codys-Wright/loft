@@ -7,7 +7,7 @@ import Quickshell.Io
 // Text snippets: a store of { id, trigger, name, text } in
 // <state>/snippets.json (edited in Settings → Clipboard), a picker
 // (clipboard/SnippetPicker.qml) and expansion: the text, with variables
-// filled in, typed into the focused app with wtype.
+// filled in, typed into the focused app with `loft-kwin type`.
 //
 // Variables: {clipboard} {date} {time} {datetime} {weekday} {user}; {{ }}
 // for literal braces. The trigger is what you type in the picker to find a
@@ -127,7 +127,7 @@ Singleton {
         id: typeDelay
         interval: 180
         onTriggered: if (root.pendingText !== "")
-            Quickshell.execDetached(["wtype", "--", root.pendingText])
+            Quickshell.execDetached([KWin.bin, "type", root.pendingText])
     }
 
     IpcHandler {
