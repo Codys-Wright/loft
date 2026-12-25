@@ -3,15 +3,11 @@
 Loft ships three tools for testing the desktop by looking at it and using it,
 whether you're an agent or a person.
 
-> **Test in KDE sessions** (`--compositor kwin`, [below](#kde-sessions---compositor-kwin)): Loft
-> runs on KDE Plasma only since 2026-11-18. Without the flag `loft-dev` still starts the legacy niri
-> session; the niri-specific parts here (niri keybinds, `--window` / `--layer` shots) apply to it only.
-
 | Tool | What it does |
 |---|---|
-| `loft-dev --session NAME` (or `loft dev …`) | starts an isolated test session: the whole desktop (niri + the shell from a checkout) on an offscreen output |
-| `loft-shot --session NAME …` | screenshots it — whole session, an output, a region, a window — with zoom, a coordinate grid and crosshair marks |
-| `loft-input --session NAME …` | drives it with a virtual mouse and keyboard: move, click, drag, scroll, type, key combos, niri keybinds |
+| `loft-dev --session NAME` (or `loft dev …`) | starts an isolated test session: the whole desktop (KWin + the shell from a checkout) on an offscreen output |
+| `loft-shot --session NAME …` | screenshots it — whole session, an output, a region — with zoom, a coordinate grid and crosshair marks |
+| `loft-input --session NAME …` | drives it with a virtual mouse and keyboard: move, click, drag, scroll, type, key combos, global shortcuts by name |
 
 All three are in the dev shell's flake: `nix run .#dev -- …`, `nix run .#shot -- …`,
 `nix run .#input -- …`. Inside a session (its terminals, scripts it spawns) `loft-input`
@@ -27,13 +23,11 @@ and `loft-shot` are on PATH and pick that session by themselves.
 - **Kill only what you started.** Stop your session with `loft-dev --stop NAME`. Never
   `pkill`/`pkill -f` by pattern: it has killed the calling shell before, and it can hit
   other agents' sessions or the live desktop.
-- A test session shares `$HOME` with the real desktop. Apps you start in it see the real
-  config and files, and so do the shell's settings that live outside the session's state dir.
-  Prefer throwaway files in your scratch dir. For GTK apps that restore their last session,
-  pass flags that skip it (e.g. `gnome-text-editor --standalone FILE`). Don't open the user's
-  documents. The Utilities window's Cleaner and Media Tools recents list and delete in `$HOME`:
-  start the session with `LOFT_TEST_HOME=<scratch tree>` exported and they use that instead
-  (the Cleaner shows a "Test home" banner, and its schedule skips systemctl).
+- A session has a scratch `$HOME`, but your files are still reachable by path. Prefer throwaway
+  files in your scratch dir, and don't open the user's documents. The Utilities window's Cleaner
+  and Media Tools recents list and delete in the session's `$HOME`; to give them a tree of your
+  own, start the session with `--kwin-env LOFT_TEST_HOME=<scratch tree>` (the Cleaner shows a
+  "Test home" banner, and its schedule skips systemctl).
 - The **system** D-Bus is shared. Control Center tiles for Ethernet, Bluetooth and Power Mode
   act on the real machine, so don't toggle them. The session bus, the runtime dir and audio are
   private (see below).
@@ -44,111 +38,25 @@ and `loft-shot` are on PATH and pick that session by themselves.
 loft-dev --session NAME [--size 1600x1000] [CHECKOUT]     # start (blocks; run it in the background)
 loft-dev --list                                            # sessions, mode, size, display
 loft-dev --stop NAME                                       # stop yours
-```
 
-A named session is, by default:
-
-- **headless**: niri runs fullscreen inside a headless wlroots compositor (sway) whose single
-  output is exactly `--size` (default 1600x1000). **It renders on the GPU by default**: the
-  host uses gles2 on a render node (`LOFT_DEV_RENDER_NODE`, default the first
-  `/dev/dri/renderD*`) and niri and the shell use that GPU's EGL. It never appears on a
-  monitor, causes no modesets on the host, and works while the desktop is locked. Its
-  screenshots always have the same size.
-  - `--software` renders on the CPU instead (pixman host, Mesa llvmpipe), capped so an idle
-    session costs little: `LP_NUM_THREADS=4` (unless you set it) and 30 frames per second
-    (`LOFT_DEV_FPS`). Without the caps llvmpipe starts one thread per core and repaints at
-    60 Hz: about 4.5 cores per idle session on a 32-core machine, enough to freeze the
-    desktop of whoever owns the machine.
-  - With no usable render node (none in `/dev/dri`, not openable by you), or if the host or
-    niri fails to start on the GPU, `loft-dev` says so and starts the same session with
-    `--software` by itself. `--gpu` turns that off: the GPU or an error.
-  - Idle CPU of one session (1600x1000, default theme, 30–60 s after start, 40 s windows, RTX
-    4080 on a 32-core machine, cores busy summed over the session's processes):
-
-    | session | cores |
-    |---|---|
-    | niri, software, uncapped (the old default) | 4.4 – 4.7 (niri 3.3, shell 1.0) |
-    | niri, GPU (the default) | 0.3 |
-    | niri, `--software` (4 threads, 30 fps) | 2.2 |
-    | niri, `--software`, `LOFT_DEV_FPS=10` | 1.2 |
-    | niri, `--outputs` with two outputs (software; old / new) | 0.27 / 0.38 |
-    | `--compositor kwin --shell loft` (in the sway host) | 0.17 (1.4 while starting) |
-- **isolated**:
-  - its own D-Bus session bus, with service activation off, so the launcher (walker), the
-    notification server and the global-menu registrar never meet the live desktop's;
-  - its own `XDG_RUNTIME_DIR` (`$XDG_RUNTIME_DIR/loft-dev-NAME/run`), so the Wayland and
-    IPC sockets, elephant and the clipboard cache are separate;
-  - its own cliphist db and state dir (theme, niri overrides);
-  - its own launcher caches (`XDG_CACHE_HOME` for elephant/walker: files index, history,
-    favicons) and script-commands folder, and Spotlight's Lock / Log Out / Restart / Shut
-    Down / Sleep / Empty Trash are only logged to `<state>/launcher-dryrun.log`, never run.
-  - the shell's Eject (Drives.qml) only logs its `udisksctl unmount / lock / power-off` and
-    `eject` calls to `<state>/eject-dryrun.log`. To give it drives to list, put an `lsblk`
-    shim that prints a fixed `lsblk -J` tree in `<state>/bin` (it's first on the session's
-    PATH; create the dir before starting the session), then `quickshell ipc … call drives refresh`.
-- **silent**: no audio server, so dragging the volume slider can't change the real volume.
-  `--share-audio` links the host's PipeWire in, but only do that when the test is about audio.
-- **no screen capture with `--software` or `--outputs`**: niri runs on a software renderer
-  there, so it offers dmabuf only at v3, and Quickshell's ScreencopyView would end the shell
-  with a protocol error (it always asks for v4 feedback). The switcher and the dock preview
-  check first (`loft dock capture`) and show icons. Default (GPU) sessions have niri-loft's
-  toplevel export and dmabuf v5, so window thumbnails work. To test the stock-niri crop fallback without a GPU, start the shell
-  with `LOFT_DEV_PREVIEW_STILL=<a loft-shot PNG of the session>` in its environment: that
-  still stands in for the display capture.
-
-### Several monitors: `--outputs`
-
-```sh
-loft-dev --session spaces --outputs 1440x2560,5120x1440,2560x1440 "$PWD"   # left to right
-loft-dev --session walls --outputs 5120x1440+1440+0,1440x2560+0+0          # with positions
-```
-
-niri's nested (winit) backend only ever has one output, so `--outputs` runs niri on
-**virtual outputs** instead: its own headless backend (made usable at runtime by
-`nix/dev/niri-headless-outputs.patch`, the `loft-niri-headless` package), with no host
-compositor at all. Each entry becomes `headless-1`, `headless-2`, … in that order, placed left
-to right unless `+X+Y` gives a position. Their identities are `niri headless 1`, … (so roles
-and `open-on-output` by identity work). Frames are paced at `LOFT_DEV_FPS` (default 30; the
-backend's `NIRI_HEADLESS_FPS`), clients render with shm (Mesa llvmpipe, `LP_NUM_THREADS=4`),
-and screenshots work as usual (`loft-shot --output headless-2`).
-
-`--outputs` is always software-rendered: niri's virtual outputs have no GPU path (its
-headless backend has no render-node selection and no dmabuf). For several monitors on the
-GPU use `--compositor kwin --output-count N` (below). `--gpu --outputs` is refused.
-
-- Unplug and replug a monitor: `niri msg output headless-3 off` / `… on` (niri's real hotplug
-  path: its workspaces move to the first monitor and come back).
-- `RUST_LOG=niri=info,niri::ipc_action=debug,niri::headless_frame=debug` in loft-dev's
-  environment logs every IPC action and every rendered frame per output, with timestamps
-  (how SPACES.md §3.1's frame measurements were made).
-- There's no input device: drive it with `loft-input` as usual. Mod is `mod-key` (the
-  session isn't nested), `bind` knows that.
-
-### KDE sessions: `--compositor kwin`
-
-```sh
-loft-dev --session k1 --compositor kwin "$PWD"                  # Loft's shell on KWin
-loft-dev --session k2 --compositor kwin --shell plasma          # stock plasmashell, to compare
-loft-dev --session k3 --compositor kwin --size 1280x800 --output-count 2
-loft-dev --session k5 --compositor kwin --power                 # + KWin's locker and PowerDevil (stub system bus)
-loft-dev --stop k1
+loft-dev --session k2 --shell plasma                       # stock plasmashell, to compare
+loft-dev --session k3 --size 1280x800 --output-count 2     # two displays
+loft-dev --session k5 --power                              # + KWin's locker and PowerDevil (stub system bus)
 # another KWin, e.g. the patched one (docs/KWIN.md §4.6): a kwin_wayland or a package dir
-LOFT_DEV_KWIN=$(nix build .#loft-kwin-patched --print-out-paths) \
-  loft-dev --session k4 --compositor kwin --shell plasma
+LOFT_DEV_KWIN=$(nix build .#loft-kwin-patched --print-out-paths) loft-dev --session k4 --shell plasma
 ```
 
-A whole KDE session nested in the headless host: the system's KWin 6
-(`kwin_wayland --exit-with-session`), `kactivitymanagerd` and `kded6`, then the shell. `--shell
-loft` (default) is the checkout's shell (`loft-shell` with `LOFT_SHELL_SRC=<checkout>/src`,
-so QML hot-reloads, `LOFT_DEV=1`, state in the session dir) plus the checkout's launcher.
-`--shell plasma` is stock plasmashell in the same harness.
+A session is a whole KDE session nested in a headless host (sway, on a private socket): the
+system's KWin 6 (`kwin_wayland --exit-with-session`), `kactivitymanagerd` and `kded6`, then
+the shell. `--shell loft` (default) is the checkout's shell (`loft-shell` with
+`LOFT_SHELL_SRC=<checkout>/src`, so QML hot-reloads, `LOFT_DEV=1`, state in the session dir)
+plus the checkout's launcher. `--shell plasma` is stock plasmashell in the same harness.
 
-What differs from niri sessions:
-
-- **Always GPU-rendered**, no `--software` and no fallback: with the pixman host KWin quits
-  ("requires compositing"). Without a usable render node it stops with an error. Still
-  headless: no monitor, no modeset. This is the way to test several monitors on the GPU
-  (`--output-count N`).
+- **Headless and on the GPU.** It never appears on a monitor, causes no modesets, works while
+  the desktop is locked, and its screenshots always have the same size. KWin needs
+  compositing, so there is no software mode: the host renders on `LOFT_DEV_RENDER_NODE`
+  (default the first `/dev/dri/renderD*`) and without a usable one `loft-dev` stops with an
+  error.
 - **Scratch `$HOME`.** KDE writes config on start (`kwinrc`, `…-appletsrc`,
   `kglobalshortcutsrc`, an Akonadi DB), so `HOME` and `XDG_{CONFIG,DATA,CACHE,STATE}_HOME`
   point into `<session dir>/home`. It's fresh on every start (about 90 MB, on the runtime
@@ -156,19 +64,31 @@ What differs from niri sessions:
   machine's Plasma. Bluedevil's kded module is off (it would start obexd against the real
   bluez).
 - **A private bus with service activation** (KDE needs it), so portals, gvfs, at-spi,
-  ksecretd … start on demand. Everything runs in **one user unit, `loft-dev-kwin-NAME`**;
-  `loft-dev --stop NAME` stops it all, and the unit's `ExecStopPost` unmounts the document
-  portal's and gvfs's FUSE mounts under `<session dir>/run`. Only KWin talks to the host;
-  the bus has KWin's socket, so activated services land in KWin, not on the host.
-- `session.env` has `LOFT_DEV_COMPOSITOR=kwin`, `WAYLAND_DISPLAY` = KWin's socket (for
-  clients, `loft --dev`), `LOFT_DEV_HOST_DISPLAY` = the host (input and screenshots go
-  there), `DISPLAY` (KWin's Xwayland), the scratch `HOME`/XDG dirs, the bus, and
+  ksecretd … start on demand, and an `XDG_RUNTIME_DIR` of its own
+  (`$XDG_RUNTIME_DIR/loft-dev-NAME/run`). Everything runs in **one user unit,
+  `loft-dev-kwin-NAME`**; `loft-dev --stop NAME` stops it all, and the unit's `ExecStopPost`
+  unmounts the document portal's and gvfs's FUSE mounts under `<session dir>/run`. Only KWin
+  talks to the host; the bus has KWin's socket, so activated services land in KWin, not on
+  the host.
+- **Its own state dir** (the session dir: theme, `overrides/`), cliphist db, launcher caches and
+  script-commands folder. Spotlight's Lock / Log Out / Restart / Shut Down / Sleep / Empty
+  Trash are only logged to `<state>/launcher-dryrun.log`, never run.
+- **Eject is a dry run**: the shell (Drives.qml) only logs its `udisksctl unmount / lock /
+  power-off` and `eject` calls to `<state>/eject-dryrun.log`. To give it drives to list, put an
+  `lsblk` shim that prints a fixed `lsblk -J` tree in `<state>/bin` (it's early on the
+  session's PATH), then `quickshell ipc … call drives refresh`.
+- **A private PipeWire** with no devices (a null sink and a silent source) serves KWin's
+  screencasts (`loft-kwin record`) and the shell's audio; never the user's, so the volume
+  slider can't change the real volume. Log: `<session dir>/pipewire.log` (KWIN.md §6).
+- `session.env` has `WAYLAND_DISPLAY` = KWin's socket (for clients, `loft --dev`),
+  `LOFT_DEV_HOST_DISPLAY` = the host (input and screenshots go there), `DISPLAY` (KWin's
+  Xwayland), the scratch `HOME`/XDG dirs, the bus, and
   `LOFT_DEV_OUTPUT_RECTS` (`WL-0=0,0,1600x1000+WL-1=…`). It sources in a shell
   (`set -a; . session.env`) to run KDE tools against the session (`qdbus org.kde.KWin …`,
   `kscreen-doctor -o`).
-- **A private PipeWire** with no devices (a null sink and a silent source) runs in the
-  session, for KWin's screencasts (`loft-kwin record`) and the shell's audio; never the
-  user's. Log: `<session dir>/pipewire.log` (KWIN.md §6).
+
+Options:
+
 - `--output-count N`: N KWin outputs (`WL-0`, `WL-1`, …) of `--size`, side by side.
 - `--kwin-scale S`: fractional scaling (1.25, 1.5 …). The host output is scaled and KWin
   follows it (kscreen-doctor still reports 1); `--size` stays device pixels, so the
@@ -178,47 +98,22 @@ What differs from niri sessions:
   plugin build first on `QT_PLUGIN_PATH` (the first match wins), or `LOFT_STATE_DIR` for
   KWin's plugins to read the session's theme.
 
-Driving it:
-
-- `loft-shot --session NAME` works as usual, with `--output WL-0`, `--region`, `--crop`,
-  `--grid`. `--window` / `--layer` need niri and say so.
-- `loft-input` clicks, types, drags and scrolls into KWin (it's a window on the host).
-  `key` combos reach KWin itself, so **global shortcuts fire with `key`** (`key super+w` opens
-  Overview). `bind COMPONENT/NAME` runs a kglobalaccel shortcut by name on the session's bus
-  (`bind kwin/Overview`, `bind "kwin/Window Close"`); `bind --list` lists them. A combo given
-  to `bind` points you to `key`.
-- `spawn CMD` starts CMD with the session's environment as a transient unit bound to the
-  session's (so `--stop` takes it down too).
-- `info` lists the outputs only (KWin reports no windows here).
-- The host has no input devices of its own, and a virtual device appearing per loft-input
-  run made KWin lose `wl_pointer.enter` (it then drops clicks). loft-dev holds a pointer and
-  keyboard on the host for the session's lifetime (unit `loft-dev-kwin-NAME-input`), which
-  fixes it.
-
 Run it in the background and wait for `session.env`:
 
 ```sh
 nohup loft-dev --session dock "$PWD" > /tmp/dock-session.log 2>&1 &
 echo $! > /tmp/dock-session.pid           # yours to kill, if --stop isn't enough
 until [ -f "$XDG_RUNTIME_DIR/loft-dev-dock/session.env" ]; do sleep 0.2; done     # ~2-5 s
-loft-input --session dock info            # outputs, windows, layer surfaces
+loft-input --session dock info            # outputs
 ```
 
 The shell needs a second or two after that to draw its bar. Take a screenshot to check.
 
-Other modes:
+`loft-dev` without `--session` is the session `dev`. `loft --dev …` (theme apply, etc.) targets
+`$LOFT_SESSION`, so for a named session run
+`LOFT_SESSION=dock nix run .#loft -- --dev theme apply latte`.
 
-- `--on-host`: a window on the desktop you're running in, instead of headless. On niri a named
-  session floats at `--size`. Note that niri ignores window actions while the screen is locked,
-  and a window on a workspace nobody looks at only gets about one frame callback a second.
-  Use it only when a person wants to watch.
-- `loft-dev` without `--session` is the developer's own `dev` session: a window, fullscreen
-  on the rightmost monitor (niri or KDE), on the shared bus and runtime dir. Don't use it for
-  agent tests.
-- `loft --dev …` (theme apply, etc.) targets `$LOFT_SESSION`, so for a named session run
-  `LOFT_SESSION=dock nix run .#loft -- --dev theme apply latte`.
-
-Hot reload works as in the dev session: QML saves reload the shell, KDL saves reload niri.
+QML saves in the checkout reload the shell.
 
 ## Looking: loft-shot
 
@@ -230,10 +125,8 @@ stderr says how, for example
 loft-shot -s dock --max 1200 --grid --out shot.png         # overview with a coordinate grid
 loft-shot -s dock --zoom 1300,0,300,32 --grid               # crop + upscale (bar's right end)
 loft-shot -s dock --mark 1497,15 --zoom 1350,0,250,30       # check a click target before clicking
-loft-shot -s dock --window "Loft Settings"                  # a window, by id / app id / title
 loft-shot -s dock --region 600,250,630,80                   # any rectangle X,Y,W,H
-loft-shot -s dock --output winit                            # one output
-loft-shot -s dock --layer loft:bar                          # the output a layer surface is on
+loft-shot -s dock --output WL-1                             # one output
 ```
 
 - `--grid [N]` draws lines every N logical px (auto when N is omitted), with the coordinates
@@ -244,17 +137,13 @@ loft-shot -s dock --layer loft:bar                          # the output a layer
 - `--max N` caps the longer side (use about 1200–1600 for image input), `--scale F` resizes,
   `--crop X,Y,W,H` crops relative to the target, `--delay MS` waits first, `--cursor` includes
   the pointer, `--json` prints `{path, region, width, height, px_per_unit, origin_px, grid}`.
-- Window geometry: niri 26.04 reports positions only for **floating** windows. For a tiled
-  window, `--window` has niri render the window alone (`--window-render`, automatic in test
-  sessions), so coordinates in that image are window-local. To click into a tiled window, read
-  its position off a `--grid` screenshot of the whole session.
-- niri reports no geometry for layer surfaces (bar, dock, panels), so `--layer` captures their
-  output. Zoom into the part you need with `--zoom`.
+- There is no single-window or single-surface capture. For a window's own picture, ask KWin:
+  `loft-kwin shot` with the session's environment (KWIN.md §4.7).
 
 ## Driving: loft-input
 
 ```sh
-loft-input -s dock info                            # what's where (windows with global rects)
+loft-input -s dock info                            # the outputs, in global logical px
 loft-input -s dock click 1497 15                   # left click at X Y   (click [left|right|middle|back|forward] [X Y] [--double])
 loft-input -s dock click right 120 171             # context menu
 loft-input -s dock move 800 500                    # --output NAME: relative to that output
@@ -262,9 +151,9 @@ loft-input -s dock down left 1245 387              # press and hold … (up [BUT
 loft-input -s dock drag 330 72 1100 400 --duration 600     # real press–move–release (--steps, --hold, --button)
 loft-input -s dock scroll down 5 --at 800 550      # wheel notches; --smooth: touchpad pixels
 loft-input -s dock type "hello, wörld → ok"        # any unicode; \n = Return in scripts
-loft-input -s dock key ctrl+a Escape super+space # combos: ctrl shift alt super mod, plus key names
+loft-input -s dock key ctrl+a Escape super+space # combos: ctrl shift alt super, plus key names
 loft-input -s dock keydown shift … keyup shift     # held keys (within one script)
-loft-input -s dock bind mod+space                  # run a niri keybind (see below)
+loft-input -s dock bind kwin/Overview              # run a global shortcut by name (see below)
 loft-input -s dock spawn foot                      # start a program inside the session
 loft-input -s dock wait 500
 ```
@@ -274,7 +163,7 @@ between:
 
 ```sh
 loft-input -s dock script <<'EOF'
-bind mod+space             # Spotlight
+key super+space            # Spotlight
 wait 700
 type kitty
 key Return
@@ -286,37 +175,17 @@ EOF
 A script has one command per line, the same syntax as the command line, with `#` comments and
 shell-style quotes. `shot ARGS…` runs `loft-shot` on the same session.
 
-### Virtual keys change the app's keymap
+### Global shortcuts
 
-The virtual keyboard uploads its own keymap, and niri hands the focused app the keymap of the
-keyboard it last used. After one `key` / `type` into foot, foot no longer turns wheel notches
-into arrow keys in full-screen programs (less, vim): the wheel does nothing there until you
-open a new foot. To test scrolling (e.g. scrolling capture's Auto) in `foot less FILE`, don't
-send keys to that foot. Go back to the top with `scroll up N` instead of `key g`.
+`key` combos reach KWin itself, as a real keyboard's would, so **global shortcuts fire with
+`key`** (`key super+w` opens Overview, `key super+space` Spotlight). `bind COMPONENT/NAME` runs
+a kglobalaccel shortcut by name on the session's bus (`bind kwin/Overview`,
+`bind "kwin/Window Close"`); `bind --list` lists them. A combo given to `bind` points you to
+`key`. The virtual pointer goes through KWin's normal input path too: clicks, drags (a window
+by its title bar), the wheel.
 
-### niri keybinds: use `bind`, not `key`
-
-niri never sees virtual-keyboard keys. smithay hands them straight to the focused app's
-`wl_keyboard`, bypassing the compositor's input handling (`smithay
-src/wayland/virtual_keyboard/virtual_keyboard_handle.rs`). So `key mod+space` reaches the
-focused app, and no niri bind fires: not Spotlight, not the overview, not focus/move actions.
-`wtype` has the same limitation.
-
-`loft-input bind COMBO` works around this. It looks the combo up in the session's own niri
-config (all includes, the last definition wins, Mod resolved through `mod-key` /
-`mod-key-nested`) and runs the bound action through niri IPC (`niri msg action …`). Spawned
-commands run inside that niri, with the session's environment.
-
-```sh
-loft-input -s dock bind --list              # Mod = ISO_Level3_Shift, then every bind
-loft-input -s dock bind --dry-run mod+a     # Mod+A → niri msg action spawn -- quickshell ipc … controlcenter toggle
-```
-
-`key` prints a hint when you send a combo that is really a niri bind. The **virtual pointer**
-does go through niri's normal input path: clicks, drags (including dragging a window by its
-header bar, which starts niri's interactive move), wheel and pointer binds all behave like a
-real mouse. Mod+drag needs Mod held on a *real* keyboard, so it can't be done virtually. Drag
-by the header bar instead.
+`spawn CMD` starts CMD with the session's environment as a transient unit bound to the
+session's, so `--stop` takes it down too.
 
 ### The live desktop (only when asked)
 
@@ -327,51 +196,39 @@ open the person's Control Center after they asked you to:
 `loft-input --live click X Y`.
 
 As a last resort, `--uinput --live --yes-live` creates kernel input devices (needs the
-`uinput` group). niri binds fire, but every event goes to the whole seat, so whatever has
+`uinput` group). Shortcuts fire, but every event goes to the whole seat, so whatever has
 focus on the real desktop gets it. Nested and headless sessions can't receive uinput at all.
 This mode is untested by design.
 
 ### A checkout as your real desktop: `loft dev live`
 
-To use a branch for real (your niri, windows, state, settings and theme), let the checkout
+To use a branch for real (your KWin, windows, state, settings and theme), let the checkout
 take over from the installed Loft instead of running it in a window:
 
 ```sh
 loft dev live            # from the checkout (= nix run .#live): installed shell + launcher stop,
-                         #   the checkout's run with hot reload (QML, niri fragments, themes)
+                         #   the checkout's run with hot reload (QML, themes)
 loft dev live status
 loft dev live stop       # hand back to the installed Loft
 ```
 
-While it runs, `$XDG_RUNTIME_DIR/loft-live/active` exists and the installed `loft-shell` /
-`loft-launcher` units refuse to start, so a home-manager switch or a crash restart can't
+While it runs, `$XDG_RUNTIME_DIR/loft-live/active` exists and the installed `loft-plasma-shell` /
+`loft-plasma-launcher` units refuse to start, so a home-manager switch or a crash restart can't
 bring them back underneath (`programs.loft`). The live shell's unit removes it when it stops,
 including when the session ends, so a reboot or a new login is always the installed Loft. Logs: `journalctl --user -fu loft-live-shell`.
 
-The compositor can't be swapped under a running session. `loft dev live --niri` builds the
-checkout's `niri-loft` into `~/.local/state/loft/dev/niri`. If the session's niri is the
-`niri-loft-live` package (`programs.niri.package`), the next login runs that build, as long
-as it accepts the config. `loft dev live stop --niri` (or removing the link from a TTY) goes
-back to the installed niri at the next login.
+The compositor stays the installed one. `stop` starts the installed units again (their
+`ExecCondition` still decides, so a session handed to plasmashell stays with it).
 
-**In Plasma** (a session from the "Loft" login entry), `loft dev live` is the same idea:
-it detects KDE (`XDG_CURRENT_DESKTOP` has `KDE`, or `loft-plasma check loft`), stops
-`loft-plasma-shell` / `loft-plasma-launcher` instead (they carry the same
-`ConditionPathExists=!%t/loft-live/active`), runs the checkout's shell and launcher as
-`loft-live-shell` / `loft-live-launcher`, and skips everything niri (no fragments, no
-`--niri`). `stop` starts the installed Plasma units again (their `ExecCondition` still
-decides). The marker records the desktop, so `stop` from a TTY does the right thing.
-
-**Trying its Plasma path in isolation:** run it inside a `--compositor kwin` session:
+**Trying it in isolation:** run it inside a test session:
 
 ```sh
-loft-dev --session lv --compositor kwin --shell plasma &
+loft-dev --session lv --shell plasma &
 until [ -f "$XDG_RUNTIME_DIR/loft-dev-lv/session.env" ]; do sleep 0.2; done
-env -u NIRI_SOCKET bash -c 'set -a; . "$XDG_RUNTIME_DIR/loft-dev-lv/session.env"; set +a; loft-live start'
+bash -c 'set -a; . "$XDG_RUNTIME_DIR/loft-dev-lv/session.env"; set +a; loft-live start'
 ```
 
-Inside a loft-dev KDE session loft-live takes the Plasma path against that session: its
-units are `loft-live-shell-lv` / `loft-live-launcher-lv`, bound to the session's unit, the
+Inside a loft-dev session loft-live works against that session: its units are `loft-live-shell-lv` / `loft-live-launcher-lv`, bound to the session's unit, the
 marker lives in the session's runtime dir, and no installed unit is touched.
 
 Agents: this changes the person's desktop. Only start it when asked.
@@ -386,7 +243,7 @@ E2E_DEV=/nix/store/…-loft-dev/bin/loft-dev tests/e2e/run # skip the build: onl
 tests/e2e/selftest                       # the private-bus guard, against a dummy bus
 ```
 
-Each scenario gets its own headless KWin session (`loft-dev --compositor kwin`), waited for
+Each scenario gets its own headless KWin session (`loft-dev`), waited for
 with a timeout (`E2E_READY_TIMEOUT`, 90 s) and always torn down. It fails when a command
 fails or when the session's log has QML errors (`E2E_ALLOW=REGEX` skips known ones). The logs,
 and a `failure.png` when it failed, land in `~/.cache/loft-e2e/` (`E2E_OUT`). Commands run in
@@ -435,7 +292,7 @@ nohup loft-dev --session demo "$PWD" > $S/session.log 2>&1 &
 until [ -f "$XDG_RUNTIME_DIR/loft-dev-demo/session.env" ]; do sleep 0.2; done; sleep 2
 
 # 1. Spotlight: open, type, launch
-loft-input -s demo bind mod+space
+loft-input -s demo key super+space
 loft-input -s demo type kitty
 loft-shot    -s demo --region 300,100,1000,700 --out $S/spotlight.png
 loft-input -s demo key Return
@@ -446,20 +303,18 @@ loft-shot    -s demo --zoom 1350,0,250,30 --mark 1497,15 --out $S/check.png
 loft-input -s demo click 1497 15
 loft-shot    -s demo --region 1000,0,600,750 --grid 50 --out $S/cc.png
 
-# 3. Drag a slider (Settings → Spaces & Windows → Layout & Motion → Gaps; writes only this session's overrides)
+# 3. Settings: open it, read the coordinates off the grid, then drag a slider
 loft-input -s demo click 1497 15                         # close the Control Center
-loft-input -s demo bind mod+comma                        # Settings (a floating window: see `info`)
-loft-input -s demo info                                  # "Loft Settings" 370,175 860x600
-loft-shot    -s demo --window "Loft Settings" --grid 50 --out $S/settings.png
-loft-input -s demo click 464 525                         # Layout & Motion
-loft-input -s demo drag 1010 292 1110 292 --duration 500
+loft-input -s demo key super+comma                       # Settings
+loft-shot    -s demo --max 1600 --grid 50 --out $S/settings.png
+loft-input -s demo drag X1 Y X2 Y --duration 500        # numbers from the shot
 
 # 4. Scroll, right-click, drag a window
 loft-input -s demo spawn gnome-text-editor --standalone $S/note.txt
 loft-input -s demo scroll down 3 --at 400 500
 loft-input -s demo click right 120 171                   # GTK context menu
 loft-input -s demo key Escape
-loft-input -s demo drag 330 72 1100 400 --duration 600 # by the header bar: niri moves the window
+loft-input -s demo drag 330 72 1100 400 --duration 600 # by the header bar: KWin moves the window
 
 loft-dev --stop demo
 ```
@@ -496,20 +351,16 @@ the shell's children by name (duplicate long-running helpers, zombies) and the j
 `quickshell ipc … call videowallpapers stats` lists every player (screen, display copy or
 original, size, playing, why it is held).
 
-**Measuring video on the real GPU**: named sessions render on the GPU (`--software` and
-`--outputs` sessions use llvmpipe; the shell then decodes video in software too,
-`QT_FFMPEG_DECODING_HW_DEVICE_TYPES=,`), so
-`loft-dev --session NAME --size 2560x1440 CHECKOUT` (add `--gpu` to make a missing GPU an
-error instead of a software fallback) is the offscreen, isolated session
-with the host sway rendering through gles2 on the first GPU render node (`LOFT_DEV_RENDER_NODE`
-picks another) and niri + the shell on its EGL, decoding with VAAPI as the packaged shell does.
-One output only (`--outputs` is software). Give it a live wallpaper by writing a same-stem
+**Measuring video on the real GPU**: a session renders on the GPU and decodes with VAAPI as
+the packaged shell does, so `loft-dev --session NAME --size 2560x1440 CHECKOUT` is an
+offscreen, isolated place to measure. (Tables and figures below from October 2026 were taken in
+the same harness with niri as the compositor.) Give it a live wallpaper by writing a same-stem
 `.png` + `.mp4` pair from a scratch dir into `<state>/overrides/shell.json`
-(`perTheme.<theme>.wallpaper`, or `.displays["niri headless N"]` with `--outputs`); the shell
-picks it up. Copies go to `<state>/cache/wallpaper-video` (`LOFT_VIDEO_CACHE`). Sample the
+(`perTheme.<theme>.wallpaper`); the shell picks it up. Copies go to
+`<state>/cache/wallpaper-video` (`LOFT_VIDEO_CACHE`). Sample the
 shell's main thread (`/proc/PID/task/PID/stat` utime+stime) and the process
-(`/proc/PID/stat`) over 20–30 s; `QT_LOGGING_RULES=qt.scenegraph.time.renderloop=true` in
-loft-dev's environment logs every frame per window (how the island's every-frame breathing was
+(`/proc/PID/stat`) over 20–30 s; `--kwin-env
+QT_LOGGING_RULES=qt.scenegraph.time.renderloop=true` logs every frame per window (how the island's every-frame breathing was
 found).
 
 Measured on THEBATTLESHIP (RTX 4080, NVIDIA 615.71, nvidia-vaapi-driver 0.0.18, Qt 6.11.2,
@@ -541,17 +392,17 @@ played 100–290 ms, paused or stopped 1–33 ms, unloaded and reloaded 85–130
 WallpaperView: neighbours open but never decoding, a played video paused for 10 s and then
 reopened (decoder dropped).
 
-Whole shell, one live wallpaper (a 5120x2560 still + video), `--gpu`, fresh session per row,
+Whole shell, one live wallpaper (a 5120x2560 still + video), fresh session per row,
 2026-10-30 (#12): stills only (`wallpaper.video` "still", or Performance mode) 93 MB at
 2560x1440 / 185 MB at 5120x1440, Ultra 102 MB; playing the display copy 683 / 1102 MB, the
 original 1304 MB. nvidia-vaapi-driver's detached backing-image cache (exported frames kept for reuse, up to VRAM/64 = 256 MB)
 was part of that: `NVD_MAX_DETACHED_BACKING_IMAGES=0` (set in `qtMultimediaEnv`, loft-dev,
 loft-live) gives 602 / 952 MB, and 952 instead of 1285 MB at the start, with the same CPU (6 %)
 and frame lag. What stays per 5120x1440 copy: the shared device (~264 MB, once), the decoder's
-surfaces and 9 active backing images (106 MB). `NVD_LOG=<file> NVD_STATS=1` in loft-dev's
-environment logs decoders and backing-image counts.
+surfaces and 9 active backing images (106 MB). `--kwin-env NVD_LOG=<file> --kwin-env NVD_STATS=1`
+logs decoders and backing-image counts.
 
-Copy resolution (`wallpaper.videoScale`, #12), whole shell, one 2560x1440 `--gpu` output, the
+Copy resolution (`wallpaper.videoScale`, #12), whole shell, one 2560x1440 output, the
 display copy playing, fresh shell per row, 2026-10-31: Ultra (no wallpaper) 65 MB; Full 674 MB,
 75 % 579 MB, Half 487 MB. The VAAPI device (~264 MB) is paid once whatever plays; the rest goes
 with the copy's pixels (~320 / 220 / 130 MB per playing screen). `wallpaper.videoPlayOn:
@@ -588,7 +439,7 @@ desktop (3 outputs, Ultra) the shell held 312 MB.
   (notifications, banners, process and port rows, stacks, sound) share `Apps.themed`'s cache.
 - *Threaded rendering* (not the default): `QT_OPENGL_NO_SANITY_CHECK=1` in the shell's
   environment lets Qt use the threaded render loop on NVIDIA (a render thread per window). Same
-  `--gpu` session, 60 s: Ultra lag p99 13 → 4 ms, GUI thread 1.9 → 0.5 %; a video playing p99
+  test session, 60 s: Ultra lag p99 13 → 4 ms, GUI thread 1.9 → 0.5 %; a video playing p99
   13 → 9 ms, GUI thread 3.7 → 1.6 %; resizing Settings and the island showed no freeze in a
   short test, but Qt turned it off for freezes on resize (QTBUG-95817), so it stays opt-in.
 
@@ -605,13 +456,13 @@ logs `vaExportSurfaceHandle failed` / `failed to get textures for frame`, and co
 back instead (`vaGetImage`). Stock 0.0.18 then segfaults in `nvGetImage` (a NULL backing image),
 which is how the live shell died on THEBATTLESHIP on 2026-11-28, with a game holding 8.6 of 16 GB.
 `nix/qt/nvidia-vaapi-driver-get-image.patch` makes that read fail instead. `tests/vaapi/repro-vram-full.sh CLIP`
-runs it with ffmpeg; in a `--gpu` session the same shim with `VRAMFULL_FILE` (toggled mid-run)
+runs it with ffmpeg; in a test session the same shim with `VRAMFULL_FILE` (toggled mid-run)
 under a Quickshell `MediaPlayer` reproduced the live stack exactly before the patch, and with it
 played on: while "full" the video draws green (no texture) and Qt warns per frame; once the file
 is gone it recovers by itself. Neither looping nor reopening the decoder every 6 s grew the
 player's memory (2 players, 10 min each, RssAnon flat at ~150 MB).
 
-The whole Loft shell in a `--gpu` session (2560x1440, one video): no video 0.3 % GUI thread;
+The whole Loft shell in a test session (2560x1440, one video): no video 0.3 % GUI thread;
 still frame held 0.6 %; the display copy playing 3.0 % (RSS 775 MB); the 5K 10-bit original
 4.2 % (968 MB). Before the island's pulse was stepped (`components/SlowPulse.qml`), the island
 alone redrew every frame while an AI agent was busy: 60 frames/s here (~3 % of the GUI thread),
@@ -624,26 +475,23 @@ the refresh rate of each display live (240 + 180 + 180 Hz).
   or horizontal with `--axis horizontal` — on the `--display` it is given, never anything else;
   its pacing and stop logic, and that only motion and the chosen wheel reach the compositor,
   are unit-tested).
-  - `zwlr_virtual_pointer_v1` without an output: niri maps absolute motion onto the bounding
-    box of all outputs, so coordinates are global logical px (quarter-pixel precision).
+  - Input and screenshots go to the headless host (sway), where KWin is a window: KWin offers
+    neither the virtual-input nor the screencopy protocols. `zwlr_virtual_pointer_v1` without an
+    output maps absolute motion onto the host's whole output, so coordinates are global logical
+    px (quarter-pixel precision).
   - `zwp_virtual_keyboard_v1`: a US keymap on real evdev codes, plus spare keycodes for
     characters a US keyboard can't type.
-  - Key combos, scripts and bind lookup are unit-tested (`nix flake check`).
-- `--outputs`: `nix/dev/niri-headless-outputs.patch` selects niri's test-only headless backend
-  when `NIRI_HEADLESS_OUTPUTS=WxH,…` is set, adds a renderer (EGL surfaceless, for
-  screencopy), paces frames with a 16.7 ms timer like a vblank, and turns `output … off|on`
-  into removing / re-adding the output.
-- `nix/dev/loft-dev.sh`: session dirs `$XDG_RUNTIME_DIR/loft-dev[-NAME]`, with
-  `session.env` (NIRI_SOCKET, WAYLAND_DISPLAY, NIRI_PID, XDG_RUNTIME_DIR,
-  DBUS_SESSION_BUS_ADDRESS, …). The headless host is `sway` with `WLR_BACKENDS=headless
-  WLR_RENDERER=gles2 WLR_RENDER_DRM_DEVICE=<render node>` (the default; picked by
-  `pick_render_node`), or with `--software` (and on fallback) `WLR_RENDERER=pixman` and the
-  session renders through Mesa's EGL vendor with `LIBGL_ALWAYS_SOFTWARE=1`,
-  `LP_NUM_THREADS=4` and the host output at `LOFT_DEV_FPS`.
-- `--compositor kwin` (`run_kwin` in loft-dev.sh): writes `kwin-run.sh` (the unit's main:
+  - Key combos and scripts are unit-tested (`nix flake check`).
+- `nix/dev/loft-dev.sh`: session dirs `$XDG_RUNTIME_DIR/loft-dev[-NAME]`, with `session.env`.
+  The headless host is `sway` with `WLR_BACKENDS=headless WLR_RENDERER=gles2
+  WLR_RENDER_DRM_DEVICE=<render node>` (picked by `pick_render_node`). `run_kwin` writes `kwin-run.sh` (the unit's main:
   host sway on `gles2`, then `dbus-run-session -- env WAYLAND_DISPLAY=<host> kwin_wayland
   --exit-with-session kde-session.sh`) and `kde-session.sh` (runs inside KWin: updates the
   bus's activation environment, writes `kde.env`, starts kactivitymanagerd, kded6 and the
   shell), runs them as `loft-dev-kwin-NAME`, then waits for `kde.env` and writes
   session.env. One host output `N×W` wide holds the N KWin windows. `KWIN_PID` is found by
   `comm` (KWin has capabilities, so `/proc/PID/exe` isn't readable).
+- The host has no input devices of its own, and a virtual device appearing per loft-input
+  run made KWin lose `wl_pointer.enter` (it then drops clicks). loft-dev holds a pointer and
+  keyboard on the host for the session's lifetime (unit `loft-dev-kwin-NAME-input`), which
+  fixes it.

@@ -9,10 +9,10 @@ design language that is fully themeable at runtime. KWin is the compositor and K
 Control Center and Settings, and hands the session back to plasmashell cleanly
 ([docs/KWIN.md](docs/KWIN.md)).
 
-> **Platform: KDE Plasma (KWin) is the only target.** Loft started on [niri](https://github.com/niri-wm/niri);
-> niri is dropped entirely ([#76](https://github.com/Codys-Wright/loft/issues/76)). Removing its code, patches and
-> tooling is in progress ([#91](https://github.com/Codys-Wright/loft/issues/91)), so some of it is still in the tree.
-> Build and test for KDE (`--compositor kwin`). Sections below marked "legacy" go away with that code.
+> **Platform: KDE Plasma (KWin) is the only target.** Loft started on
+> [niri](https://github.com/niri-wm/niri) and left it in December 2026
+> ([#76](https://github.com/Codys-Wright/loft/issues/76)). Settings saved back then are carried over on the first
+> start (`cli/loft/migrate.py`).
 
 To use it: Loft's NixOS module (`nixosModules.default`) adds a **"Loft"** login session to SDDM next to
 plain "Plasma"; `loft-plasma use loft|plasma` switches a running Plasma session between the two shells.
@@ -22,13 +22,13 @@ plain "Plasma"; `loft-plasma use loft|plasma` switches a running Plasma session 
 ```sh
 loft dev live                       # in a "Loft" Plasma session: run this checkout's shell + launcher in place
                                     #   of the installed ones, QML hot reload on save (`loft dev live stop` hands back)
-nix run .#dev -- --session NAME --compositor kwin   # a headless, nested KDE session for tests (docs/TESTING.md)
+nix run .#dev -- --session NAME     # a headless, nested KDE session for tests (docs/TESTING.md)
                                     #   (`loft dev …` is the same as `loft-dev …`)
 LOFT_SESSION=NAME nix run .#loft -- --dev theme apply latte   # recolor that session live (checkout templates/themes)
 nix run .#shot -- --session NAME --grid out.png                # screenshot it (--zoom, --output, --mark …)
 ```
 
-Testing (agents included): `nix run .#dev -- --session NAME --compositor kwin` starts an isolated, headless test
+Testing (agents included): `nix run .#dev -- --session NAME` starts an isolated, headless test
 session (own bus, runtime dir and state; offscreen, rendered on the GPU, exact size);
 `nix run .#shot -- --session NAME --grid` screenshots it with a coordinate grid, and
 `nix run .#input -- --session NAME click X Y` / `type` / `drag` / `key super+space` drives it.
@@ -49,23 +49,18 @@ reads `STUDIO_*` when the `LOFT_*` variable is unset, lock format `studio` is re
 
 ## Designing live
 
-> Legacy (niri): this section describes the niri dev window. On KDE, use `loft dev live` or a
-> `--compositor kwin` test session (above).
-
-`nix run .#dev` runs the whole desktop from this checkout in a nested niri window — inside
-KDE it goes fullscreen and borderless on the rightmost monitor (`--output NAME` picks one,
-`--windowed` keeps a normal window). Re-running it replaces the running session.
+`loft dev live` runs this checkout's shell and launcher on your own Plasma session;
+`nix run .#dev -- --session NAME` runs them in a test session nobody sees. In both:
 
 | You edit | What happens |
 |---|---|
 | QML (`src/**`) | hot reload on save — a "Reloaded" pill; open panels and the Settings page stay where they were |
 | QML with an error | the error (file:line) is pinned on screen, the last good version keeps running; saving the fix reloads |
-| niri KDL (`niri/*.kdl`) | niri reloads on save |
 | a theme (`themes/*`, `loft theme apply`) | recolors everything live |
 | launcher theme (`launcher/walker/themes/loft/*`) | next time the launcher opens |
 | the CLI (`cli/loft/*`) | live — `loft` runs the checkout |
-| Rust (`crates/*`) | `cargo build`; `target/debug` binaries shadow the packaged ones (restart the dev session once) |
-| Nix (`nix/*`, runtime deps) | re-run `nix run .#dev` |
+| Rust (`crates/*`) | `cargo build`; a test session's `target/debug` binaries shadow the packaged ones (restart it once) |
+| Nix (`nix/*`, runtime deps) | start it again |
 
 `Mod+Shift+R` (or `qs ipc call shell reload`) forces a reload.
 
@@ -76,7 +71,7 @@ per-app fragments under `~/.local/state/loft/current/`. Format: [docs/THEME-FORM
 
 ```sh
 loft theme list | current
-loft theme apply latte                        # render (cached) → swap `current` → reload shell, niri, kitty, Ghostty, GTK
+loft theme apply latte                        # render (cached) → swap `current` → reload shell, kitty, Ghostty, GTK, Qt
 loft theme render tokyonight ./out            # just render a pack's files
 loft theme new mytheme --from latte           # scaffold in the library's Packs/ (else ~/.local/share/loft/themes)
 loft theme browse [words…] | search WORDS | info NAME   # the themes index (loft-themes)
@@ -98,7 +93,7 @@ loose images) ranked by color closeness (CIEDE2000 between palettes and between 
 Settings → Appearance → Wallpaper / Lock Screen and the wallpaper picker (`wallpaper toggle`) show the same
 set; choices, rotation and per-workspace wallpapers are remembered per theme.
 
-**Wallpaper sets.** A wallpaper per display and per niri workspace, with **Auto** filling the
+**Wallpaper sets.** A wallpaper per display and per desktop, with **Auto** filling the
 rest from the theme's vibe set in the same tone and colors (cropped around each image's subject),
 and **sets** that assign images by display role (main, left, right, portrait, …) so they fit any
 desk; theme packs ship them as `wallpaperSets` ([THEME-FORMAT.md](docs/THEME-FORMAT.md#wallpaper-sets)).
@@ -109,7 +104,7 @@ loft wallpaper plan                           # every display + workspace: what 
 loft wallpaper sets | set apply|save|delete NAME | shuffle | auto on|off
 ```
 
-**Library.** `~/Documents/Themes` (`$LOFT_LIBRARY`; home-manager: `programs.loft.library`)
+**Library.** `~/Documents/Loft` (`$LOFT_LIBRARY`; home-manager: `programs.loft.library`)
 is one folder for everything: installed packs in `Packs/` (searched first; `install` and `new`
 put packs there when the library exists) and your wallpapers in `Wallpapers/Topics/<Topic>/`.
 `loft library sort` generates symlink views beside them, regenerated idempotently and never
@@ -135,18 +130,17 @@ Point your apps at the rendered fragments once; `apply` keeps them current:
 
 | App | Add to its config |
 |---|---|
-| niri | `include optional=true "~/.local/state/loft/current/niri.kdl"` (after Loft's `base.kdl`; the Loft sessions do this) |
 | kitty | `include ~/.local/state/loft/current/kitty.conf` |
 | Ghostty | `config-file = ?~/.local/state/loft/current/ghostty.conf` |
 | GTK 3/4 | `@import url("file:///home/you/.local/state/loft/current/gtk.css");` in `~/.config/gtk-{3,4}.0/gtk.css` |
 | Spotify | `programs.loft.spotify.enable = true;` (below) |
 
-`LOFT_HOOKS=none|all|shell,niri,wallpapers,kitty,ghostty,gtk,spotify` picks the reload hooks
+`LOFT_HOOKS=none|all|shell,wallpapers,kitty,ghostty,gtk,qt,spotify` picks the reload hooks
 (each runs only when its files changed; `loft theme apply --reload` runs them all). From a checkout,
 `python3 cli/loft …` runs the same CLI (the dev shell has `jsonschema`), and
-`nix flake check` runs the schema, unit, golden-render and `niri validate` checks, plus the
-Rust crates' tests and clippy (all of `nix/checks.nix`). CI runs it on every push to `main` and
-every PR ([.github/workflows/checks.yml](.github/workflows/checks.yml); the badge above).
+`nix flake check` runs the schema, unit and golden-render checks, plus the
+Rust crates' tests and clippy (all of `nix/checks.nix`). CI runs it on every push to `main`, and
+the fast checks and clippy on every PR ([.github/workflows/checks.yml](.github/workflows/checks.yml); the badge above).
 
 ### Spotify
 
@@ -197,8 +191,9 @@ nix run .#greeter-preview           # the login screen in SDDM's test mode (open
 qs ipc --path <shell> call lock lock
 ```
 
-When it locks (idle, sleep, lid) is Settings → Lock & Sleep. A theme's own design is code in the
-process that takes your password, so it locks only once Settings → Lock Screen → **Use themes'
+When to dim, lock, turn the displays off and sleep is in Settings → Lock & Sleep (`loft idle`); KDE's
+locker and PowerDevil carry it out ([docs/KWIN.md](docs/KWIN.md) §4.20). A theme's own design is code
+in the process that takes your password, so it locks only once Settings → Lock Screen → **Use themes'
 own designs** is on; **Preview** shows it without locking.
 
 Using the login screen on NixOS (the module installs the theme, makes it SDDM's, and lets
@@ -234,7 +229,7 @@ commands, your script commands, answers and the web. Prefixes narrow it; `?` lis
 | `dnd`, `caffeine`, `turn off displays` | Do Not Disturb, Keep Awake, displays off |
 | `settings wifi`, `wallpaper settings`, `keybinds` | every Settings page and Control Center module |
 | `themes`, `quick panel`, `port manager`, `flake updates`, `cleaner`, `system monitor` | Loft's panels and Utilities |
-| `maximize`, `float`, `center`, `overview`, `close window` | a curated set of niri window actions (all ~130 are under `;` → Niri Actions) |
+| `maximize`, `fullscreen`, `center`, `overview`, `close window` | window commands, on the active window |
 | `5 km to mi`, `72f to c`, `1 GiB in MB`, `15% of 80`, `2^10` | the calculator: Enter copies the answer, Ctrl+Enter just the number |
 | `100 usd in eur`, `$20 to ¥` | currencies (rates: below) |
 | `3pm PT in Berlin`, `9:30 tokyo to london`, `time in Sydney` | time zones |
@@ -368,9 +363,8 @@ strip there is the sensor) or with `qs ipc … call shelf toggle`. IPC targets: 
 ## Menu bar: app menu and global menu
 
 Click the focused app's bold name (or Mod+F10) for its app menu: About, New Window and
-the `.desktop` file's actions, Move to Workspace / Display, Float, Full Screen, Center,
-Hide (niri has no minimize: windows park on a `hidden-<output>` workspace until Show All),
-Close and Quit. The app's own menus (File, Edit, View …) follow it in the bar; menus
+the `.desktop` file's actions, Move to Workspace / Display, Full Screen, Center,
+Hide (minimizes the app's windows until Show All), Close and Quit. The app's own menus (File, Edit, View …) follow it in the bar; menus
 take the keyboard (arrows, Enter, Esc, type to select) and hovering across titles
 switches between them. Settings → Menu Bar.
 
@@ -386,35 +380,27 @@ no exported menubar.
 printf '{"cmd":"focus","pid":%s}\n' "$(pidof kate)" | loft-appmenu     # → {"menu":{…}}
 ```
 
-To try it from inside another desktop (KDE has its own registrar on your session bus),
-run the nested session on a private bus: `dbus-run-session -- nix run .#dev`.
+## Settings KDE carries out
 
-## niri settings (legacy)
+Loft's Settings own these choices; KDE does the work ([docs/KWIN.md](docs/KWIN.md)):
 
-> niri is dropped (see the top); this section goes away with its code (#91). Under KDE, displays, input and shortcuts are in
-> Settings → Displays / Keyboard & Mouse, backed by KScreen, kxkbrc and kglobalaccel (docs/KWIN.md §4.5, §4.11, §4.12).
+| Settings | Carried out by |
+|---|---|
+| Displays | KScreen (§4.11) |
+| Keyboard & Mouse | `kxkbrc` and KWin's input devices (§4.12) |
+| Keyboard & Mouse → Keyboard Shortcuts | kglobalaccel, through a KWin script Loft writes (§4.5) |
+| Spaces & Windows → Layout & Motion | KWin's animation speed and effects (§4.21) |
+| Spaces & Windows → Window Rules, `loft windows rule` | Loft's KWin bridge, as windows open (§4.17) |
+| Lock & Sleep | kscreenlocker and PowerDevil (§4.20) |
 
-Loft Settings has Displays, Keyboard & Mouse, Layout & Motion and Keyboard Shortcuts
-pages, backed by `loft-niri` (`crates/loft-niri`). Your own niri KDL is never edited:
-changes are stored in `<state>/overrides/niri.json` and rendered (validated with
-`niri validate`) into `<state>/overrides/niri.kdl`, which the Loft sessions include
-**first** (niri uses the first `output` block matching a monitor) and **last** (every
-other section merges, later wins). Displays are recorded by make/model/serial, never
-by connector. With the home-manager module, `~/.config/loft/niri.kdl` includes
-it last; add `include optional=true "~/.config/loft/niri-early.kdl"` at the top
-of your niri config for display overrides to win over your own `output` blocks.
-
-**Keyboard Shortcuts** lists every bind — Loft's and your own config's — and edits them
-like macOS: click to record, replace on conflict, turn off, add custom shortcuts (a Loft
-action, a command or a niri action), restore one or all. A changed bind is written to
-the same fragment, which niri lets override a key bound in an earlier file; a shortcut
-turned off is rebound to a no-op (niri can't unbind). Its **Apps to Leave Alone** tab
-pauses Loft's window shortcuts in games / VMs / remote desktops, and turns the keyboard
-layer off in them.
+**Keyboard Shortcuts** lists Loft's shortcuts and edits them like macOS: click to record, replace on
+conflict, turn off, add custom ones (a Loft action or a command), restore one or all. Its **Apps to
+Leave Alone** tab pauses Loft's window shortcuts in games / VMs / remote desktops, and turns the
+keyboard layer off in them. `loft-config` (`crates/loft-config`) stores them and the window rules
+under `<state>/overrides/`; Spaces are documents in the library (`Spaces/`).
 
 **Keyboard layer** (`programs.loft.keyboard.enable`): the macOS-style remaps — Super = ⌘,
-Esc / Caps Lock hold = the window-manager key (niri's Mod; Meta + the next key in a Plasma
-session), ⌥ word navigation, per-app extras for
+Esc / Caps Lock hold = the window-manager key (Meta + the next key), ⌥ word navigation, per-app extras for
 terminals, browsers, file managers and editors — are Loft's (`cli/loft/keymap/mac.json`),
 run by xremap (`loft-keys.service`). Nix seeds them; `loft keys` changes them at runtime,
 and xremap reloads. **Settings → Keyboard & Mouse → Keyboard Remaps** does the same by hand (groups, per-app
@@ -429,13 +415,10 @@ loft keys group symbols on                       # a whole group, every app
 ```
 
 ```sh
-loft-niri outputs                         # live outputs, modes, identities
-loft-niri output set DP-1 --scale 1.25 --render     # live + recorded (by identity)
-loft-niri set layout.gaps 8 --render      # see `loft-niri keys`
-loft-niri show                            # value + source (override / file:line / default)
-loft-niri binds --conflicts               # keys bound more than once, and which wins
-loft-niri apply '{"bind_ops":[{"op":"set","id":"d:Mod+Shift+T","combo":"Mod+Alt+T"}]}'
-loft-niri reset [input|layout.gaps|…]     # drop overrides and re-render
+loft-kwin displays                        # displays, modes, identities, as KWin has them
+loft-config binds                         # Loft's shortcuts, with your changes
+loft windows rule org.kde.kate open-on-output=right open-maximized=on
+loft windows list                         # glass, apps kept opaque, per-app rules
 ```
 
-Status: Phase 0 (dev loop), Phase 1 (theme engine + selector + Cozytile/qylock importers), the shell port (bar, dock, Control Center, Dynamic Island, OSD, switcher, notifications, wallpaper picker, Settings incl. niri Displays/Input/Layout/Keyboard Shortcuts), the Spotlight launcher, the System module (monitor, bar readouts, network, alerts; `qs ipc call monitor toggle`) and Phase 5 (lock + login screen). See [docs/PLAN.md](docs/PLAN.md). Themes: [loft-themes](https://github.com/Codys-Wright/loft-themes). Credits: [CREDITS.md](CREDITS.md).
+What works and what's next: [docs/FEATURES.md](docs/FEATURES.md) and [docs/PLAN.md](docs/PLAN.md). Themes: [loft-themes](https://github.com/Codys-Wright/loft-themes). Credits: [CREDITS.md](CREDITS.md).
