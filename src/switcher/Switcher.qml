@@ -7,20 +7,19 @@ import qs.components
 import qs.services
 import "switching.js" as Switching
 
-// ⌘Tab app switcher (javiiervm's AltTabOverlay, on niri). niri binds
-// ⌘Tab / ⌘⇧Tab to `switcher next|prev` (niri/shell-binds.kdl.in); the first
+// ⌘Tab app switcher (javiiervm's AltTabOverlay). ⌘Tab / ⌘⇧Tab are
+// `switcher next|prev` (shortcuts/shell-binds.kdl.in); the first
 // call takes the keyboard, so letting go of ⌘ commits (focuses the selected
-// app's most recent window) and Escape cancels. Like niri's own switcher the
+// app's most recent window) and Escape cancels. The
 // panel shows only after `showDelay`: a quick tap goes back to the previous
-// app without flashing it. ⌥Tab and ⌘` are niri's window switcher.
+// app without flashing it.
 //
 // `switcher windows` (⌃↓, macOS App Exposé) opens it on the focused app's
 // windows instead, one entry per window, and leaves it open (no modifier to
 // let go of): ←→ / hover pick, Return / click focuses, Escape closes.
 //
-// Where niri can capture single windows (niri-loft, WindowCapture), each
-// app shows its latest window, refreshed every second while the switcher is
-// open, with the app icon on it; elsewhere, just the icon.
+// Each app shows a still of its latest window (WindowThumb) with the app
+// icon on it, refreshed while the switcher is open; without one, the icon.
 PanelWindow {
     id: root
 
@@ -30,7 +29,7 @@ PanelWindow {
     // switching.js decides when it opens, commits and closes.
     property var st: Switching.closed()
     readonly property bool open: st.open
-    // The panel appears once ⌘ has been held this long (niri's open-delay-ms).
+    // The panel appears once ⌘ has been held this long.
     readonly property int showDelay: 120
     readonly property int selected: st.index
     // One entry per app, most recently focused first: { appId, windows[] }.
@@ -42,7 +41,7 @@ PanelWindow {
     readonly property bool onThisScreen: (Compositor.focusedWorkspace?.output ?? modelData.name) === modelData.name
 
     // Window thumbnails, sized so every app fits on the display.
-    readonly property bool thumbs: WindowCapture.canWindows
+    readonly property bool thumbs: KWinThumbs.enabled
     readonly property int cellW: thumbs ? Math.max(120, Math.min(220, Math.floor((modelData.width - 100) / Math.max(1, apps.length)) - 14)) : 96
     readonly property int cellH: thumbs ? Math.round(cellW * 0.72) : 96
 

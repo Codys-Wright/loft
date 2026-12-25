@@ -495,7 +495,6 @@ PanelWindow {
             return;
         }
         // Snapshot first; the popover follows a moment later.
-        thumbs.capture(slot.tile.id);
         previewOpen.slot = slot;
         previewOpen.interval = 90;
         previewOpen.restart();
@@ -522,7 +521,6 @@ PanelWindow {
                 return;
             }
             if (Previews.mode === "hover") {
-                thumbs.capture(s.tile.id);
                 if (previewHere) {
                     openPreview(s);
                     return;
@@ -566,10 +564,6 @@ PanelWindow {
                 return;
             Previews.close();
         }
-    }
-
-    WindowThumbs {
-        id: thumbs
     }
 
     PreviewPopup {

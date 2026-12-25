@@ -3,17 +3,10 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// The dock's window preview (feature dockPreview): which one is open, and
-// the window thumbnails it shows.
-//
-// Thumbnails, best first:
-// - KWin's stills of single windows, wherever they are (components/
-//   WindowThumb.qml, WindowCapture, KWinThumbs).
-// - Where those are missing, a window that is showing is cropped out of a
-//   still of its display (dock/WindowThumbs.qml), kept per window (in
-//   memory) until it closes; else the app icon.
-// Capture is only attempted where `loft dock capture` says it's safe
-// (WindowCapture); elsewhere every card shows its app icon.
+// The dock's window preview (feature dockPreview): which one is open. Its
+// cards show KWin's stills of single windows, wherever they are
+// (components/WindowThumb.qml, KWinThumbs), or the app icon while there is
+// none.
 Singleton {
     id: root
 
@@ -21,16 +14,7 @@ Singleton {
     // "hover" (after `delay` ms) or "click" (an app with several windows).
     readonly property string mode: Settings.dock.preview === "click" ? "click" : "hover"
     readonly property int delay: Math.max(0, Settings.dock.previewDelay)
-    readonly property bool thumbnails: Settings.dock.previewThumbnails && (WindowCapture.canWindows || canCapture || stillPath !== "")
-    // Cards capture their own windows .
-    readonly property bool windowThumbs: Settings.dock.previewThumbnails && WindowCapture.canWindows
-
-    readonly property var support: WindowCapture.support
-    readonly property bool canCapture: WindowCapture.canScreens
-    // Test sessions only (LOFT_DEV): a PNG of the whole session standing in
-    // for the display capture, so cropping and the cards can be checked
-    // where ScreencopyView can't run (see above).
-    readonly property string stillPath: Quickshell.env("LOFT_DEV") === "1" ? (Quickshell.env("LOFT_DEV_PREVIEW_STILL") ?? "") : ""
+    readonly property bool thumbnails: Settings.dock.previewThumbnails && KWinThumbs.enabled
 
     // The open preview: { screen, appId, x, y, edge } (x, y: the icon's
     // outward edge in screen coordinates), or null.
@@ -43,78 +27,7 @@ Singleton {
         hovered = false;
     }
 
-    // ── Thumbnails: window id → { url, at, result } ─────────────────────
-    property var thumbs: ({})
-
-    function thumb(id) {
-        return thumbs[id]?.url ?? "";
-    }
-
-    // `result`: an ItemGrabResult (kept, or its url stops resolving).
-    function setThumb(id, result) {
-        const m = Object.assign({}, thumbs);
-        m[id] = { url: String(result.url), at: Date.now(), result: result };
-        thumbs = m;
-    }
-
-    // Drop the snapshots of closed windows.
-    Connections {
-        target: Compositor
-        function onWindowMapChanged() {
-            const gone = Object.keys(root.thumbs).filter(id => !Compositor.windowMap[id]);
-            if (gone.length === 0)
-                return;
-            const m = Object.assign({}, root.thumbs);
-            for (const id of gone)
-                delete m[id];
-            root.thumbs = m;
-        }
-    }
-
-    // ── Where a window is ────────────────────────────────────────────────
     function isHidden(w) {
         return w.is_minimized === true;
-    }
-
-    // The window's rectangle on its display right now, in that display's
-    // logical px — { output, x, y, width, height } — or null when KWin
-    // doesn't say or something may cover it.
-    function screenRect(w) {
-        const ws = Compositor.workspaceMap[w.workspace_id];
-        if (!ws || !ws.is_active || !ws.output || isHidden(w) || Compositor.overviewOpen)
-            return null;
-        const scr = Quickshell.screens.find(s => s.name === ws.output);
-        const l = w.layout;
-        if (!scr || !l)
-            return null;
-        const others = Compositor.windows.filter(x => x.id !== w.id && x.workspace_id === ws.id);
-        let r = null;
-        if (l.tile_pos_in_workspace_view) {
-            const off = l.window_offset_in_tile ?? [0, 0];
-            r = {
-                x: l.tile_pos_in_workspace_view[0] + off[0],
-                y: l.tile_pos_in_workspace_view[1] + off[1],
-                width: l.window_size[0],
-                height: l.window_size[1]
-            };
-            // Another window over it? Only the focused one is surely on top.
-            const overlaps = others.some(x => {
-                const o = x.layout;
-                if (!o?.tile_pos_in_workspace_view)
-                    return false;
-                const ox = o.tile_pos_in_workspace_view[0], oy = o.tile_pos_in_workspace_view[1];
-                return ox < r.x + r.width && ox + o.tile_size[0] > r.x && oy < r.y + r.height && oy + o.tile_size[1] > r.y;
-            });
-            if (overlaps && !w.is_focused)
-                return null;
-        } else {
-            return null;
-        }
-        // Mostly on screen, or nothing.
-        const x0 = Math.max(0, r.x), y0 = Math.max(0, r.y);
-        const x1 = Math.min(scr.width, r.x + r.width), y1 = Math.min(scr.height, r.y + r.height);
-        if (x1 - x0 < r.width * 0.8 || y1 - y0 < r.height * 0.8 || x1 - x0 < 16 || y1 - y0 < 16)
-            return null;
-        return { output: ws.output, x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
     }
 }
