@@ -41,6 +41,65 @@ ColumnLayout {
         }
     }
 
+    SettingsCard {
+        visible: Compositor.backend === "kwin"
+        Component.onCompleted: if (visible) KeyRemaps.refresh()
+        PageHeader { title: "Hermes" }
+        SettingsRow {
+            label: "Show voice pill"
+            hint: Hermes.enabled && !Hermes.online ? "Desktop offline. Enable local voice sharing in a compatible Hermes Desktop build." : "Mirrors the Desktop call. Click Mic to mute Hermes only, or the reply to open its thread."
+            SettingsSwitch {
+                checked: Hermes.enabled
+                onToggled: on => AppMenu.setPref("hermesEnabled", on)
+            }
+        }
+        SettingsRow {
+            visible: Hermes.online
+            label: "Microphone"
+            hint: "Ready: hold Right Ctrl or use a wake phrase enabled in Hermes. Double-tap for Talk, tap again to hang up without stopping work."
+            SettingsSegmented {
+                options: Hermes.modes
+                current: Hermes.mode
+                onActivated: v => Hermes.setMode(v)
+            }
+        }
+        SettingsRow {
+            visible: Hermes.enabled
+            id: ctrlRow
+            label: "Use Right Ctrl"
+            readonly property bool available: KeyRemaps.groups.some(g => g.id === "hermes-voice" && g.remap?.Ctrl_R === "F19")
+            readonly property bool conflict: KeyRemaps.groups.some(g => g.id !== "hermes-voice" && g.on && g.remap?.Ctrl_R !== undefined)
+            hint: !available ? "Requires the updated Loft keyboard package (hermes-voice → F19) and the loft-hermes KWin shortcut."
+                : conflict ? "Turn off the other Right Ctrl remap in Keyboard Remaps first."
+                : !KeyRemaps.following ? "Loft’s Plasma keyboard service is not reading the remaps."
+                : "Reserves Right Ctrl for Hermes via F19, even when muted. Requires the loft-hermes KWin shortcut."
+            SettingsSwitch {
+                checked: KeyRemaps.groups.some(g => g.id === "hermes-voice" && g.on)
+                enabled: !KeyRemaps.busy && (checked || (ctrlRow.available && !ctrlRow.conflict))
+                onToggled: on => KeyRemaps.setGroup("hermes-voice", on ? "on" : "off")
+            }
+        }
+        SettingsRow {
+            visible: Hermes.online
+            label: "Speak replies"
+            hint: "Controlled and saved by Hermes Desktop."
+            SettingsSwitch {
+                checked: Hermes.voice
+                onToggled: on => Hermes.send("voice", on)
+            }
+        }
+        SettingsRow {
+            visible: Hermes.enabled
+            label: "Display"
+            hint: "Falls back to the rightmost display when disconnected."
+            SettingsSegmented {
+                options: [{ value: "auto", label: "Rightmost" }].concat(Displays.screens.map(s => ({ value: s.name, label: s.name })))
+                current: Displays.resolve(Hermes.output)?.name ?? "auto"
+                onActivated: v => AppMenu.setPref("hermesOutput", v === "auto" ? "" : (Displays.identity(v) || v))
+            }
+        }
+    }
+
     // ── Workspace icons ─────────────────────────────────────────────────
     SettingsCard {
         id: wsCard

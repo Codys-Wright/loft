@@ -100,6 +100,7 @@
           ../schemas
           ../spicetify
           ../tests
+          ../launcher/loft-launcher.sh # test_kwinkeys reads the launcher modes
           ../schemas
           ../spaces
           # tests/test_parity.py, tests/test_kwinkeys.py: the default shortcuts.
@@ -198,6 +199,11 @@
 
         spicetify-live = check "spicetify-live" [ pkgs.nodejs-slim ] ''
           node ${../tests/spicetify-live.test.js} ${../spicetify/loft-live.js}
+          touch $out
+        '';
+
+        hermes-protocol = check "hermes-protocol" [ pkgs.nodejs-slim ] ''
+          node ${../tests/hermes.test.js} ${../src/services/hermes.js}
           touch $out
         '';
 
