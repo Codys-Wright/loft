@@ -23,6 +23,9 @@ function plan(outs, pending) {
         if (p.off !== undefined) {
             c.off = p.off;
             prev.off = !o.enabled;
+            // While it is off another one is primary.
+            if (p.off && o.primary)
+                prev.primary = true;
             needsConfirm = true;
         }
         for (const k of ["mode", "scale", "transform"])
