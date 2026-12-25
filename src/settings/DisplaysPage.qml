@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.components
 import qs.services
+import "displaychanges.js" as Changes
 
 // Settings → Displays: arrange outputs by dragging them, and set each one's
 // resolution, refresh rate, scale, rotation, VRR and whether it's used.
@@ -19,7 +20,7 @@ ColumnLayout {
     property string selected: ""
     // connector → { position: {x, y}, mode, scale, transform, vrr, off }
     property var pending: ({})
-    // While a change awaits confirmation: { changes, previous } by identity.
+    // While a change awaits confirmation: { changes, previous } by connector.
     property var confirm: null
     property int countdown: 0
 
@@ -110,65 +111,7 @@ ColumnLayout {
 
     // ── Apply / confirm ─────────────────────────────────────────────────
     function applyPending() {
-        const changes = {};
-        const previous = {};
-        let needsConfirm = false;
-        for (const name in pending) {
-            const o = outs.find(o => o.name === name);
-            if (!o)
-                continue;
-            const p = pending[name];
-            const c = {};
-            const prev = {};
-            if (p.off !== undefined) {
-                c.off = p.off;
-                prev.off = !o.enabled;
-                needsConfirm = true;
-            }
-            if (p.mode !== undefined) {
-                c.mode = p.mode;
-                prev.mode = o.mode;
-                needsConfirm = true;
-            }
-            if (p.scale !== undefined) {
-                c.scale = p.scale;
-                prev.scale = o.scale;
-                needsConfirm = true;
-            }
-            if (p.transform !== undefined) {
-                c.transform = p.transform;
-                prev.transform = o.transform;
-                needsConfirm = true;
-            }
-            if (p.position !== undefined) {
-                c.position = p.position;
-                if (o.logical)
-                    prev.position = { x: o.logical.x, y: o.logical.y };
-            }
-            if (p.vrr !== undefined) {
-                c.vrr = p.vrr;
-                // KScreen: the policy it had (never / automatic / always).
-                prev.vrr = o.vrr_policy ?? o.vrr_enabled;
-            }
-            if (p.hdr !== undefined) {
-                c.hdr = p.hdr;
-                prev.hdr = o.hdr_enabled;
-                needsConfirm = true;
-            }
-            if (p.primary === true && !o.primary) {
-                c.primary = true;
-                // Reverting makes the old primary display primary again.
-                const was = outs.find(x => x.primary);
-                if (was)
-                    previous[was.identity] = Object.assign({}, previous[was.identity] ?? {}, { primary: true });
-            }
-            // Turning it back off needs nothing else restored.
-            if (prev.off === true)
-                previous[o.identity] = { off: true };
-            else
-                previous[o.identity] = Object.assign({}, previous[o.identity] ?? {}, prev);
-            changes[o.identity] = c;
-        }
+        const { changes, previous, needsConfirm } = Changes.plan(outs, pending);
         pending = {};
         if (!needsConfirm) {
             Displays.setOutputs(changes);

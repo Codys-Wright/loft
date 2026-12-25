@@ -66,6 +66,7 @@
 #   appmenu-focus   what loft-appmenu is told about the focused window (src/services/appmenu.js)
 #   lint-compositor  nothing asks which compositor runs (tests/lint_compositor.sh)
 #   quit            which windows quitting an app closes (src/services/quit.js)
+#   display-changes  what Settings → Displays applies and puts back (src/settings/displaychanges.js)
 #   keepawake       which logind locks Keep Awake takes (src/services/keepawake.js)
 #   names           names in lists: apps without one show and sort by their app ID
 #                   (src/services/names.js), and no name sort in src/ goes around it
@@ -190,6 +191,11 @@
 
         appmenu-focus = check "appmenu-focus" [ pkgs.nodejs-slim ] ''
           node ${../tests/appmenu.test.js} ${../src/services/appmenu.js}
+          touch $out
+        '';
+
+        display-changes = check "display-changes" [ pkgs.nodejs-slim ] ''
+          node ${../tests/displaychanges.test.js} ${../src/settings/displaychanges.js}
           touch $out
         '';
 
