@@ -308,7 +308,9 @@ PW
     "LOFT_SHELL_PATH=$root/src"
   )
   if [ ! -e "$dir/current/theme.json" ]; then
-    env "${loft_env[@]}" LOFT_HOOKS=none @LOFT@ theme apply default >/dev/null || true
+    env HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_DATA_HOME="$home/.local/share" \
+      XDG_CACHE_HOME="$home/.cache" XDG_STATE_HOME="$home/.local/state" \
+      "${loft_env[@]}" LOFT_HOOKS=none @LOFT@ theme apply default >/dev/null || true
   fi
   mkdir -p "$dir/bin"
   printf '#!/bin/sh\nexec %s -B "%s" "$@"\n' "@PYTHON@" "$root/cli/loft" > "$dir/bin/loft"
@@ -450,14 +452,12 @@ EOF
   # QT_FORCE_STDERR_LOGGING: Qt would log to the system's journal, not session.log.
   # Its Xwayland's sockets are its own: another session's guard must not take
   # them for a live display.
-  local inner own_x=() clean=() v home_args
+  local inner own_x=() home_args
   [ ! -d /tmp/.X11-unix ] || own_x=(--perms 1777 --tmpfs /tmp/.X11-unix)
-  # Your files: the session doesn't get your LOFT_* settings (--kwin-env passes
-  # one on purpose), and your home is read-only in it, whatever names it.
-  while read -r v; do clean+=(-u "$v"); done < <(owner_vars)
+  # Your home is read-only in the session, whatever names it.
   keep_home_safe "$HOME" "$dir" "${writable[@]}"
   : > "$dir/session.log"
-  env "${clean[@]}" PATH="$path" \
+  env PATH="$path" \
     LOFT_DEV_DIR="$dir" LOFT_DEV_ROOT="$root" LOFT_DEV_SHELL="$kshell" \
     LOFT_DEV_NODE="$node" LOFT_DEV_SWAY=@SWAY@ LOFT_DEV_KWIN="$kwin_bin" \
     LOFT_DEV_KAMD="$kamd" LOFT_DEV_W="$w" LOFT_DEV_H="$h" \
@@ -530,5 +530,6 @@ EOF
 
 valid_name "$session" || { echo "loft-dev: bad session name $session (letters, digits, - _ ., up to 32)" >&2; exit 2; }
 refuse_live loft-dev
+drop_owner_vars
 [ "$compositor" = kwin ] || { echo "loft-dev: niri sessions are gone; --compositor takes kwin (the default)" >&2; exit 2; }
 run_kwin

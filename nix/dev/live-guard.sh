@@ -27,13 +27,13 @@ live_sockets() {
   [ -z "${DISPLAY:-}" ] || echo "DISPLAY=$DISPLAY"
 }
 
-# owner_vars: the owner's LOFT_* settings in this environment, one a line. They
-# name real files (LOFT_LIBRARY, LOFT_SPOTIFY_DIR), which a session would then
-# write. LOFT_DEV_* are loft-dev's own.
-owner_vars() {
+# drop_owner_vars: forget the LOFT_* settings of whoever runs this. They name
+# real files (LOFT_LIBRARY, LOFT_SPOTIFY_DIR), which a test would then write.
+# LOFT_DEV_* are the test tools' own.
+drop_owner_vars() {
   local v
   while read -r v; do
-    case "$v" in LOFT_DEV_*) ;; LOFT_*) echo "$v" ;; esac
+    case "$v" in LOFT_DEV_*) ;; LOFT_*) unset "$v" ;; esac
   done < <(compgen -e)
 }
 

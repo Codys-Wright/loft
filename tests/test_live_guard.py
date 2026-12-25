@@ -95,9 +95,11 @@ class LiveGuard(unittest.TestCase):
         self.assertIn("not a Loft checkout", r.stderr)
 
     def test_the_owners_settings_stay_out(self):
-        r = self.run_("-c", '. "$0"; owner_vars', GUARD, LOFT_LIBRARY="/x", LOFT_SPOTIFY_DIR="/y", LOFT_DEV_KWIN="/z", XLOFT_A="1")
-        self.assertEqual(r.stdout.split(), ["LOFT_LIBRARY", "LOFT_SPOTIFY_DIR"], r.stderr)
-        self.assertIn("owner_vars", (ROOT / "nix/dev/loft-dev.sh").read_text())
+        r = self.run_("-c", '. "$0"; drop_owner_vars; compgen -e | grep LOFT_', GUARD,
+                      LOFT_LIBRARY="/x", LOFT_SPOTIFY_DIR="/y", LOFT_DEV_KWIN="/z", XLOFT_A="1")
+        self.assertEqual(r.stdout.split(), ["LOFT_DEV_KWIN", "XLOFT_A"], r.stderr)
+        for f in ("nix/dev/loft-dev.sh", "tests/e2e/run"):
+            self.assertRegex((ROOT / f).read_text(), r"(?m)^refuse_live .*\ndrop_owner_vars$", f)
 
     def test_the_home_is_read_only(self):
         bwrap = next((p for d in os.environ["PATH"].split(":") if (p := Path(d) / "bwrap").exists()), None)

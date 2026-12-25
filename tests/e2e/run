@@ -35,6 +35,7 @@ done
 [[ "$jobs" =~ ^[1-9]$ ]] || { echo "e2e: -j wants 1-9" >&2; exit 2; }
 [ ${#files[@]} -gt 0 ] || files=("$here"/scenarios/*.sh)
 refuse_live tests/e2e/run
+drop_owner_vars
 mkdir -p "$out"
 
 # The checkout's own loft-dev, which brings its own loft-shell and loft-kwin.
