@@ -13,10 +13,11 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
     readonly property var item: Capture.thumbnail
-    readonly property bool onThisScreen: Capture.screenFocused?.name === modelData.name
+    readonly property bool onThisScreen: Capture.screenFocused?.name === screenName
     readonly property bool shown: item !== null && onThisScreen
     readonly property bool isVideo: item?.kind === "video"
 
@@ -51,7 +52,9 @@ PanelWindow {
         if (item) {
             card.slide = 1;
             slideIn.restart();
-            dismiss.restart();
+            // Only here: the other displays' windows don't see the hover.
+            if (onThisScreen)
+                dismiss.restart();
         }
     }
 

@@ -13,11 +13,12 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
     readonly property string purpose: Capture.selecting
-    readonly property string frame: Capture.frozen[modelData.name] ?? ""
-    readonly property bool primary: Capture.selectScreen === modelData.name
+    readonly property string frame: Capture.frozen[screenName] ?? ""
+    readonly property bool primary: Capture.selectScreen === screenName
 
     visible: purpose !== "" && frame !== ""
     WlrLayershell.layer: WlrLayer.Overlay

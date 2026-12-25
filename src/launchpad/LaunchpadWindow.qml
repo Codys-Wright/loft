@@ -15,9 +15,10 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
-    readonly property bool open: Launchpad.output === modelData.name
+    readonly property bool open: Launchpad.output === screenName
 
     visible: open || fade.running
     WlrLayershell.layer: WlrLayer.Overlay

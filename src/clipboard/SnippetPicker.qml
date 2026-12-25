@@ -13,9 +13,10 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
-    readonly property bool onThisScreen: (Compositor.focusedWorkspace?.output ?? modelData.name) === modelData.name
+    readonly property bool onThisScreen: (Compositor.focusedWorkspace?.output ?? screenName) === screenName
     readonly property bool open: Snippets.pickerOpen && onThisScreen
 
     visible: open

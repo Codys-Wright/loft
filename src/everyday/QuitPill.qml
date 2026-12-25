@@ -11,10 +11,11 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
     readonly property string output: QuitGuard.window ? (Compositor.workspaceMap[QuitGuard.window.workspace_id]?.output ?? "") : ""
-    readonly property bool shown: QuitGuard.phase !== "" && (output === "" ? (Compositor.focusedWorkspace?.output ?? "") === modelData.name : output === modelData.name)
+    readonly property bool shown: QuitGuard.phase !== "" && (output === "" ? (Compositor.focusedWorkspace?.output ?? "") === screenName : output === screenName)
     readonly property string appName: Apps.name(QuitGuard.appId)
 
     visible: shown || fadeAnim.running

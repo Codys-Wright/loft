@@ -13,13 +13,14 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
-    readonly property bool shown: DesktopMenu.open && DesktopMenu.screen === modelData.name
+    readonly property bool shown: DesktopMenu.open && DesktopMenu.screen === screenName
 
     // Fading out: still drawn, but clicks and keys go past it.
-    readonly property bool fading: DesktopMenu.fading && DesktopMenu.screen === modelData.name && !shown
-    visible: DesktopMenu.screen === modelData.name && (DesktopMenu.open || DesktopMenu.fading)
+    readonly property bool fading: DesktopMenu.fading && DesktopMenu.screen === screenName && !shown
+    visible: DesktopMenu.screen === screenName && (DesktopMenu.open || DesktopMenu.fading)
     mask: Region {
         item: root.shown ? everything : null
     }
@@ -70,7 +71,7 @@ PanelWindow {
         onPressed: mouse => {
             DesktopMenu.close();
             if (mouse.button === Qt.RightButton)
-                DesktopMenu.openAt(root.modelData.name, mouse.x, mouse.y);
+                DesktopMenu.openAt(root.screenName, mouse.x, mouse.y);
         }
     }
 

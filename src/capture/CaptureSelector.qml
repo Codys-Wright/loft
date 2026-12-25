@@ -16,9 +16,10 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
-    readonly property bool shown: Capture.selectorOpen && Capture.screenFocused?.name === modelData.name
+    readonly property bool shown: Capture.selectorOpen && Capture.screenFocused?.name === screenName
     property bool optionsOpen: false
 
     visible: shown

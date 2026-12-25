@@ -21,9 +21,10 @@ PanelWindow {
     id: root
 
     required property ShellScreen modelData
+    readonly property string screenName: modelData?.name ?? "" // null while it is unplugged
     screen: modelData
 
-    readonly property bool onThisScreen: (Compositor.focusedWorkspace?.output ?? modelData.name) === modelData.name
+    readonly property bool onThisScreen: (Compositor.focusedWorkspace?.output ?? screenName) === screenName
     readonly property bool onLeft: ClipboardConfig.shelf.edge === "left"
     readonly property bool hasItems: Shelf.items.length > 0
     readonly property bool reveal: ClipboardConfig.shelf.revealOnDrag
@@ -34,7 +35,7 @@ PanelWindow {
     readonly property bool expanded: (Shelf.open && onThisScreen) || dragHover || collapse.running
 
     readonly property int panelWidth: 300
-    readonly property int panelHeight: Math.min(560, Math.round(modelData.height * 0.7))
+    readonly property int panelHeight: Math.min(560, Math.round((modelData?.height ?? 0) * 0.7))
 
     visible: expanded || hasItems || reveal
     WlrLayershell.layer: WlrLayer.Top
@@ -46,7 +47,7 @@ PanelWindow {
         right: !root.onLeft
     }
     implicitWidth: expanded ? panelWidth + 16 : hasItems ? 14 : 3
-    implicitHeight: expanded ? panelHeight : hasItems ? 96 : Math.round(modelData.height * 0.4)
+    implicitHeight: expanded ? panelHeight : hasItems ? 96 : Math.round((modelData?.height ?? 0) * 0.4)
     color: "transparent"
 
     BackgroundEffect.blurRegion: blur

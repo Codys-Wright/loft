@@ -19,7 +19,7 @@ PanelWindow {
     screen: dock.modelData
 
     readonly property var pop: DockData.openStack
-    readonly property bool shown: pop !== null && pop.screen === dock.modelData.name
+    readonly property bool shown: pop !== null && pop.screen === dock.screenName
     readonly property var folder: shown ? (folders[pop.index] ?? null) : null
     readonly property var source: folder ? DockData.folder(folder.path) : null
     readonly property var items: source?.items ?? []
