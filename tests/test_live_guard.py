@@ -120,6 +120,15 @@ class LiveGuard(unittest.TestCase):
             for word in ("systemctl", "systemd-run", "journalctl"):
                 self.assertNotIn(word, text, f)
 
+    def test_the_stand_in_reaches_no_systemd(self):
+        stand_in = ROOT / "tests/e2e/stand-ins/systemd-run"
+        r = self.run_(stand_in, "--user", "--scope", "echo", "hi")
+        self.assertEqual((r.returncode, r.stdout), (0, "hi\n"), r.stderr)
+        for args in (["--user", "--scope"], ["--user", "--scope", "--collect", "true"], ["--user", "true"], ["true"]):
+            r = self.run_(stand_in, *args)
+            self.assertEqual(r.returncode, 1, args)
+            self.assertIn("not in a test session", r.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

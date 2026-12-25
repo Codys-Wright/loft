@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Spotlight starts an app with `systemd-run --user --scope CMD`. A test session
+# has no systemd, so here that just runs CMD. Anything else is refused: the real
+# one could reach the live desktop's systemd.
+if [ "$1 $2" = "--user --scope" ] && [ -n "$3" ] && [ "${3#-}" = "$3" ]; then shift 2; exec "$@"; fi
+echo "systemd-run: not in a test session: $*" >&2
+exit 1
