@@ -112,9 +112,14 @@ Item {
             const ctx = getContext("2d");
             ctx.clearRect(0, 0, n, n);
             ctx.drawImage(loaded, 0, 0, n, n);
-            if (loaded !== root.source)
-                return;
             const d = ctx.getImageData(0, 0, n, n).data;
+            // Read, so let go of it: a canvas keeps every picture it loaded,
+            // and a tray icon can change all day.
+            const read = loaded;
+            loaded = "";
+            unloadImage(read);
+            if (read !== root.source)
+                return;
             let opaque = 0;
             for (let i = 3; i < d.length; i += 4)
                 if (d[i] > 200)
