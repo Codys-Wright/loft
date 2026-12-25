@@ -1279,9 +1279,12 @@ toggling the wheel: it never stayed open. The signals on `/component/kwin`
    second instead of 25.
 3. The shortcut's own command still runs (it is the fallback when the shell is gone: the
    quit bind then closes the window through KWin), arriving 50+ ms later through systemd and
-   `quickshell ipc`. `Compositor.shortcutRecent(id, 1500)` (pressed in the last 1.5 s, or
+   `quickshell ipc`. `Compositor.shortcutRecent(id, 10000)` (heard in the last 10 s, or
    still down) tells the shell it is the same keypress, and `quit key`/`keyAt` drop
    it.
+   On a busy machine the ⌘Q command takes longer than the 0.6 s it gives the shell. The
+   shell notes each ⌘Q it hears in `$XDG_RUNTIME_DIR/loft/quit-heard`, and the command
+   then leaves the window alone (scenario `quit-busy`).
    ⌘Tab takes the same path (`SwitcherIpc.twin`), and its release comes from the kernel:
    `Released` fires for Tab, not ⌘, and the surface misses a ⌘ let go before KWin gives it
    the keyboard. `crates/loft-kwin/src/held.rs` polls the modifiers (`EVIOCGKEY`, needs the

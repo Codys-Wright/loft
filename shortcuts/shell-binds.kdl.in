@@ -43,9 +43,11 @@ binds {
     // answer — or with one that doesn't answer within 0.6 s (hung) — KWin's
     // own Window Close; the shell ignores a `keyAt` that arrives later than
     // that (Everyday.qml), so a late answer can't close a second window.
+    // On a busy machine it is this command that is late, not the shell, which
+    // hears the key from KWin and says so in quit-heard: then nothing is left to do.
     // cooldown-ms throttles the held key's repeats.
-    Mod+Q cooldown-ms=100 hotkey-overlay-title="Close Window (hold to quit protected apps)" { spawn "sh" "-c" "timeout -k 0.2 0.6 \"$@\" quit keyAt \"$(date +%s%3N)\" || qdbus org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut 'Window Close'" "loft-quit" @IPC@; }
-    Alt+F4 cooldown-ms=100 hotkey-overlay-title=null { spawn "sh" "-c" "timeout -k 0.2 0.6 \"$@\" quit keyAt \"$(date +%s%3N)\" || qdbus org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut 'Window Close'" "loft-quit" @IPC@; }
+    Mod+Q cooldown-ms=100 hotkey-overlay-title="Close Window (hold to quit protected apps)" { spawn "sh" "-c" "timeout -k 0.2 0.6 \"$@\" quit keyAt \"$(date +%s%3N)\" || [ $(($(date +%s) - $(date -r \"$XDG_RUNTIME_DIR/loft/quit-heard\" +%s 2>/dev/null || echo 0))) -lt 10 ] || qdbus org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut 'Window Close'" "loft-quit" @IPC@; }
+    Alt+F4 cooldown-ms=100 hotkey-overlay-title=null { spawn "sh" "-c" "timeout -k 0.2 0.6 \"$@\" quit keyAt \"$(date +%s%3N)\" || [ $(($(date +%s) - $(date -r \"$XDG_RUNTIME_DIR/loft/quit-heard\" +%s 2>/dev/null || echo 0))) -lt 10 ] || qdbus org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut 'Window Close'" "loft-quit" @IPC@; }
     // Launchpad (src/launchpad/LaunchpadWindow.qml); XF86LaunchA is the Launchpad
     // key on Apple keyboards (F4).
     Mod+Shift+A hotkey-overlay-title="Launchpad" { spawn "timeout" "-k" "1" "5" @IPC@ "launchpad" "toggle"; }
