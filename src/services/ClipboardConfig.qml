@@ -26,16 +26,8 @@ Singleton {
         return path.startsWith("~/") ? Quickshell.env("HOME") + path.slice(1) : path;
     }
 
-    FileView {
-        id: view
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onAdapterUpdated: writeAdapter()
-        onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound)
-                mkdir.running = true;
-        }
+    ConfigFile {
+        file: root.file
 
         JsonAdapter {
             id: cfg
@@ -75,18 +67,6 @@ Singleton {
             property JsonObject scratchpad: JsonObject {
                 property string exportDir: "~/Documents/Scratchpad"
             }
-        }
-    }
-
-    Component.onCompleted: view.path = file
-
-    Process {
-        id: mkdir
-        command: ["mkdir", "-p", `${root.stateDir}/overrides`]
-        onExited: {
-            view.writeAdapter();
-            view.path = "";
-            view.path = root.file;
         }
     }
 }

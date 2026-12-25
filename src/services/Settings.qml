@@ -53,24 +53,15 @@ Singleton {
     // instead of morphing and sliding.
     property alias reduceMotion: settings.reduceMotion
 
-    FileView {
-        id: view
-        watchChanges: true
-        // A missing overrides file just means "all defaults".
-        printErrors: false
-        onFileChanged: reload()
+    ConfigFile {
+        file: root.file
         onLoaded: {
             root.migrate();
             root.ready = true;
         }
-        // Writes from the shell persist immediately.
-        onAdapterUpdated: writeAdapter()
-        // First run: create the file (and its directory) with the defaults.
         onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound) {
+            if (error === FileViewError.FileNotFound)
                 root.fresh = true;
-                mkdir.running = true;
-            }
         }
 
         JsonAdapter {
@@ -297,17 +288,4 @@ Singleton {
     }
 
     // Set imperatively so it can be re-pointed after first-run creation.
-    Component.onCompleted: view.path = file
-
-    Process {
-        id: mkdir
-        command: ["mkdir", "-p", `${root.stateDir}/overrides`]
-        onExited: {
-            view.writeAdapter();
-            // The watch can't attach to a file that didn't exist; re-point
-            // the view now that it does, so later edits are picked up.
-            view.path = "";
-            view.path = root.file;
-        }
-    }
 }

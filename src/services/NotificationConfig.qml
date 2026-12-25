@@ -134,16 +134,8 @@ Singleton {
         setDnd(!dndActive);
     }
 
-    FileView {
-        id: view
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onAdapterUpdated: writeAdapter()
-        onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound)
-                mkdir.running = true;
-        }
+    ConfigFile {
+        file: root.file
 
         JsonAdapter {
             id: cfg
@@ -163,18 +155,6 @@ Singleton {
             property var apps: ({})
             // App → { icon, last (ms) }.
             property var seen: ({})
-        }
-    }
-
-    Component.onCompleted: view.path = file
-
-    Process {
-        id: mkdir
-        command: ["mkdir", "-p", `${root.stateDir}/overrides`]
-        onExited: {
-            view.writeAdapter();
-            view.path = "";
-            view.path = root.file;
         }
     }
 }

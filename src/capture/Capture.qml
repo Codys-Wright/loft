@@ -817,16 +817,8 @@ Singleton {
         value: root.cfg.audio
     }
 
-    FileView {
-        id: view
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onAdapterUpdated: writeAdapter()
-        onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound)
-                mkdir.running = true;
-        }
+    ConfigFile {
+        file: `${Settings.stateDir}/overrides/capture.json`
 
         JsonAdapter {
             id: cfg
@@ -857,18 +849,6 @@ Singleton {
             property int cameraSize: 220
             property bool cameraMirror: true
             property string cameraDevice: "" // id; "" = system default
-        }
-    }
-
-    Component.onCompleted: view.path = `${Settings.stateDir}/overrides/capture.json`
-
-    Process {
-        id: mkdir
-        command: ["mkdir", "-p", `${Settings.stateDir}/overrides`]
-        onExited: {
-            view.writeAdapter();
-            view.path = "";
-            view.path = `${Settings.stateDir}/overrides/capture.json`;
         }
     }
 

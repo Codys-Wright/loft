@@ -53,15 +53,12 @@ Singleton {
         cfg.idle[step] = next;
     }
 
-    FileView {
+    ConfigFile {
         id: view
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
+        file: root.file
+        saving: root.ready
         onLoaded: root.loaded()
         onLoadFailed: root.importOnce()
-        onAdapterUpdated: if (root.ready)
-            writeAdapter()
 
         JsonAdapter {
             id: cfg
@@ -123,8 +120,6 @@ Singleton {
             }
         }
     }
-
-    Component.onCompleted: view.path = file
 
     // ── First run ────────────────────────────────────────────────────────
     property bool needsImport: false

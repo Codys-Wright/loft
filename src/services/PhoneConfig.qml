@@ -27,16 +27,8 @@ Singleton {
     // tetherd's socket; "" = $XDG_RUNTIME_DIR/tether/tetherd.sock. LOFT_TETHER_SOCKET wins.
     property alias socketPath: cfg.socketPath
 
-    FileView {
-        id: view
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onAdapterUpdated: writeAdapter()
-        onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound)
-                mkdir.running = true;
-        }
+    ConfigFile {
+        file: root.file
 
         JsonAdapter {
             id: cfg
@@ -45,18 +37,6 @@ Singleton {
             property bool previews: true
             property bool calls: true
             property string socketPath: ""
-        }
-    }
-
-    Component.onCompleted: view.path = file
-
-    Process {
-        id: mkdir
-        command: ["mkdir", "-p", `${root.stateDir}/overrides`]
-        onExited: {
-            view.writeAdapter();
-            view.path = "";
-            view.path = root.file;
         }
     }
 }

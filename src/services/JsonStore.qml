@@ -1,34 +1,34 @@
 import QtQuick
-import Quickshell
 import Quickshell.Io
 
 // A JSON document kept in a file: `value` is its parsed content (`fallback`
-// while the file is missing or broken), save(v) writes it (creating the
-// directory). Edits made outside the shell are picked up (watched).
+// while the file is missing or was broken from the start), save(v) writes it
+// (creating the directory). Edits made outside the shell are picked up.
 // Used for data the user builds up — clipboard pins, snippets, the shelf,
 // scratchpad notes — as opposed to settings (ClipboardConfig, Settings).
-FileView {
+StateFile {
     id: store
 
     property var fallback: null
     property var value: fallback
     property bool ready: false
 
-    printErrors: false
-    watchChanges: true
     atomicWrites: true
-    onFileChanged: reload()
     onLoaded: {
+        // Older than what is about to be written.
+        if (preparing.running)
+            return;
         try {
             value = JSON.parse(text());
         } catch (e) {
+            // Read half-written, or broken: keep what was there before.
             console.warn(`JsonStore: ${path} is not valid JSON: ${e}`);
-            value = fallback;
         }
         ready = true;
     }
     onLoadFailed: error => {
-        value = fallback;
+        if (!preparing.running && error === FileViewError.FileNotFound)
+            value = fallback;
         ready = true;
     }
 
@@ -37,11 +37,8 @@ FileView {
     function save(v) {
         value = v;
         pending = JSON.stringify(v, null, 2) + "\n";
-        mkdir.command = ["mkdir", "-p", path.substring(0, path.lastIndexOf("/"))];
-        mkdir.running = true;
+        prepare();
     }
 
-    property Process mkdir: Process {
-        onExited: store.setText(store.pending)
-    }
+    onWritable: setText(pending)
 }
