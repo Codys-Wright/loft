@@ -63,6 +63,11 @@ Singleton {
         return cache[appId];
     }
 
+    // The desktop entry id (the shell's own windows: their app id), "" without one (quit.js).
+    function idOf(appId) {
+        return own[appId] ? appId : entry(appId)?.id ?? "";
+    }
+
     function name(appId) {
         if (own[appId])
             return own[appId].name;

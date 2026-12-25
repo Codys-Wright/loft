@@ -64,6 +64,7 @@
 #   wallpaper-sets  display roles + set resolution (src/services/wallsets.js), against the
 #                   fixture tests/test_wallsets.py checks cli/loft/wallsets.py with
 #   lint-compositor  no page compares Compositor.backend (tests/lint_compositor.sh)
+#   quit            which windows quitting an app closes (src/services/quit.js)
 #   keepawake       which logind locks Keep Awake takes (src/services/keepawake.js)
 #   names           names in lists: apps without one show and sort by their app ID
 #                   (src/services/names.js), and no name sort in src/ goes around it
@@ -183,6 +184,11 @@
 
         names = check "names" [ pkgs.nodejs-slim ] ''
           node ${../tests/names.test.js} ${../src/services/names.js} ${../src}
+          touch $out
+        '';
+
+        quit = check "quit" [ pkgs.nodejs-slim ] ''
+          node ${../tests/quit.test.js} ${../src/services/quit.js}
           touch $out
         '';
 

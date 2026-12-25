@@ -5,6 +5,7 @@ import Quickshell
 import qs.services
 import qs.menubar
 import qs.everyday
+import "../services/quit.js" as Quit
 
 // The dock's right-click menus, shown by the menu bar's own cascade
 // (MenuState.openContext → MenuOverlay/MenuPanel), so they look and behave
@@ -123,10 +124,13 @@ Singleton {
     }
 
     function forceQuit(appId) {
-        const pids = [...new Set(DockData.windowsOf(appId).map(w => w.pid).filter(p => p))];
-        if (Apps.own[appId] !== undefined || pids.length === 0)
+        if (Apps.own[appId] !== undefined)
             return;
-        Quickshell.execDetached(["kill", "-KILL"].concat(pids.map(String)));
+        const q = Quit.forceQuit(Compositor.windows, DockData.windowsOf(appId), Apps.idOf);
+        for (const w of q.close)
+            Compositor.closeWindow(w.id);
+        if (q.pids.length > 0)
+            Quickshell.execDetached(["kill", "-KILL"].concat(q.pids.map(String)));
     }
 
     function moveAll(appId, wsId) {

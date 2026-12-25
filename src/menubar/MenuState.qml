@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.services
+import "../services/quit.js" as Quit
 
 // Which bar menu is open, the app menu's contents, and the window commands
 // behind it.
@@ -889,10 +890,12 @@ Singleton {
         hidden = [];
     }
 
-    // ── Quit: close every window of the process; if it outlives them,
-    // SIGTERM after forceQuitDelay (only when the pid is this app's alone).
+    // ── Quit: close every window the app has in the process (quit.js); if
+    // the process outlives them, SIGTERM after forceQuitDelay (only when the
+    // pid is this app's alone, and no window is left: one that asks to save
+    // is waited for).
     function quit(w) {
-        const count = Compositor.windows.filter(x => x.pid && x.pid === w.pid).length;
+        const count = Quit.windowsOf(Compositor.windows, w, Apps.idOf).length;
         if (count > 1 && AppMenu.pref("confirmQuit")) {
             settle();
             target = w;
@@ -951,16 +954,13 @@ Singleton {
     }
 
     function doQuit(w) {
-        const own = Apps.own[w.app_id] !== undefined;
-        const windows = w.pid ? Compositor.windows.filter(x => x.pid === w.pid) : [w];
-        for (const x of windows)
+        const all = Compositor.windows;
+        const shared = Quit.isShared(all, w, Apps.idOf);
+        for (const x of Quit.windowsOf(all, w, Apps.idOf))
             Compositor.closeWindow(x.id);
-        const shared = windows.some(x => x.app_id !== w.app_id);
         const delay = AppMenu.pref("forceQuitDelay");
-        if (own || shared || !w.pid || delay <= 0)
-            return;
-        // Same process (comm unchanged) still alive after the delay → TERM.
-        Quickshell.execDetached(["sh", "-c", 'c=$(cat /proc/$1/comm 2>/dev/null) || exit 0; sleep "$2"; [ "$(cat /proc/$1/comm 2>/dev/null)" = "$c" ] && kill -TERM "$1"', "loft-quit", String(w.pid), String(delay)]);
+        if (Apps.own[w.app_id] === undefined && !shared && w.pid > 1 && delay > 0)
+            QuitOnClose.endAfter(w.pid, w.app_id, delay);
     }
 
     // ── About ────────────────────────────────────────────────────────────

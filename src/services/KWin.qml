@@ -150,8 +150,11 @@ Singleton {
             for (const w of s.workspaces ?? [])
                 ws[w.id] = w;
             const wins = {};
-            for (const w of s.windows ?? [])
+            for (const w of s.windows ?? []) {
+                // Unknown is 0, never -1: `kill -1` is every process.
+                w.pid = Math.max(0, w.pid ?? 0);
                 wins[w.id] = w;
+            }
             workspaceMap = ws;
             windowMap = wins;
             activities = s.activities ?? [];
