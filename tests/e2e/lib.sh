@@ -117,10 +117,11 @@ stop_session() {
 
 save_log() { unit_log > "$art/session.log"; }
 
-# QML failures in the log; succeeds when there are any. Add known noise to
+# QML failures and lines the shell and its daemons refused from each other, in
+# the log; succeeds when there are any. Add known noise to
 # E2E_ALLOW rather than widening the pattern.
 qml_errors() {
-  grep -E '\.qml(:|\[)[0-9]+.*(Error|not defined|not installed|Cannot|Unable to assign|not a type|Binding loop)|Failed to load configuration' "$art/session.log" |
+  grep -E '\.qml(:|\[)[0-9]+.*(Error|not defined|not installed|Cannot|Unable to assign|not a type|Binding loop)|Failed to load configuration|bad (command|line|snapshot)' "$art/session.log" |
     { if [ -n "${E2E_ALLOW:-}" ]; then grep -vE "$E2E_ALLOW"; else cat; fi; } | grep .
 }
 
