@@ -293,8 +293,13 @@ PanelWindow {
                             font.pixelSize: 12
                         }
 
+                        // ScriptModel: another app starting to play leaves the rows,
+                        // and a slider being dragged in one, in place.
                         Repeater {
-                            model: Sound.apps
+                            model: ScriptModel {
+                                values: Sound.apps
+                                objectProp: "key"
+                            }
                             delegate: AppRow {
                                 required property var modelData
                                 Layout.fillWidth: true

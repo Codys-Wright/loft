@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Networking
 import qs.components
 import qs.services
@@ -180,8 +181,12 @@ ColumnLayout {
         text: "Known Networks"
     }
 
+    // ScriptModel: a scan re-sorts the rows without making them anew, which
+    // would drop the password being typed in one.
     Repeater {
-        model: root.wifiOn ? root.known : []
+        model: ScriptModel {
+            values: root.wifiOn ? root.known : []
+        }
         delegate: NetworkRow {}
     }
 
@@ -195,7 +200,9 @@ ColumnLayout {
     }
 
     Repeater {
-        model: root.wifiOn && otherSection.expanded ? root.others : []
+        model: ScriptModel {
+            values: root.wifiOn && otherSection.expanded ? root.others : []
+        }
         delegate: NetworkRow {}
     }
 

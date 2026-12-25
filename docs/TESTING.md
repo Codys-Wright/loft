@@ -268,6 +268,11 @@ A line `# session: OPTIONS` passes `loft-dev` options to that scenario's session
 runs (KWin's virtual output; it needs `# session: --kwin-env
 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1`). The virtual pointer can't reach it. See `unplug-menu.sh`.
 
+A line `# system: networkmanager` (or `upower`, `bluez5`, `logind`, …: python-dbusmock's
+templates, several words for several) gives the session a system bus with these services on it.
+`mock NAME PATH METHOD …` adds devices, changes them and takes them away; what the shell asked
+of a service is in `$art/TEMPLATE.log`. See `wifi-password.sh`.
+
 A line `# known-failing: REASON` keeps a scenario that fails today: it runs and is reported,
 but doesn't fail the run. Remove it when the run says it passes. A session that doesn't start
 or a QML error still fails.
