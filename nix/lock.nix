@@ -37,7 +37,8 @@
         # qs.<dir> → "../<dir>": every file lands one level below the root.
         share() { sed -E 's|^import qs\.([a-z]+)$|import "../\1"|' "$1" > "$2"; }
         for f in ${../src/lock/design}/*.qml; do share "$f" ${dir}/design/"$(basename "$f")"; done
-        for c in GlassSurface Icon; do share ${../src/components}/$c.qml ${dir}/components/$c.qml; done
+        for c in GlassSurface GlassMaterial Icon; do share ${../src/components}/$c.qml ${dir}/components/$c.qml; done
+        cp ${../src/components/glass.js} ${dir}/components/glass.js
 
         # The design must stay host-agnostic: no Quickshell, and only the
         # modules provided above.
@@ -50,11 +51,21 @@
         done
       '';
 
+      # The greps above can't see a component the design's own components use
+      # (GlassMaterial went missing that way, and every lock showed the plain
+      # fallback field), so load the files for real.
+      loads = files: ''
+        export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QML_DISABLE_DISK_CACHE=1
+        export QML_IMPORT_PATH=${pkgs.qt6.qtdeclarative}/${pkgs.qt6.qtbase.qtQmlPrefix}
+        timeout 60 ${pkgs.qt6.qtdeclarative}/bin/qml ${../tests/lock-design.qml} -- ${files}
+      '';
+
       loft-sddm-theme = pkgs.runCommand "loft-sddm-theme" { } ''
         dir=$out/share/sddm/themes/loft
         mkdir -p $dir
         cp ${../lock/sddm}/{Main.qml,metadata.desktop,theme.conf} $dir/
         ${shareDesign "loft-sddm-theme" "$dir"}
+        ${loads "$dir/design/MacLock.qml"}
       '';
 
       # Plasma's locker with Loft's design (docs/KWIN.md §4.3): the shell
@@ -69,6 +80,7 @@
         cp ${../lock/plasma/metadata.json} $pkg/metadata.json
         cp ${../lock/plasma/contents/lockscreen}/*.qml $dir/
         ${shareDesign "loft-plasma-lockscreen" "$dir"}
+        ${loads "$dir/design/MacLock.qml $dir/LoftLock.qml"}
       '';
 
       # QML modules pack designs (qylock / SDDM themes) import beyond what
