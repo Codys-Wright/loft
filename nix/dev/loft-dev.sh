@@ -6,7 +6,7 @@
 #                                            KWin nested in a headless host
 #                                            rendered on the GPU: its own bus,
 #                                            runtime dir and $HOME, all in one
-#                                            systemd user unit (default name: dev)
+#                                            PID namespace (default name: dev)
 #   loft-dev --list | --stop NAME
 #   loft-dev live [stop|status]              the checkout on the real desktop
 #                                            instead (loft-live, nix/dev/loft-live.sh)
@@ -14,7 +14,13 @@
 # Each session lives in $XDG_RUNTIME_DIR/loft-dev (dev) or
 # $XDG_RUNTIME_DIR/loft-dev-NAME, with a session.env saying how to reach it
 # (loft-input, loft-shot and `loft --dev` read it). Starting a session
-# replaces only that session's previous run.
+# replaces only that session's previous run. Its log is session.log there.
+#
+# It never starts where the live desktop can be reached: run it through
+# loft-safe (live-guard.sh).
+
+# shellcheck source=nix/dev/live-guard.sh disable=SC1091
+. "@LIVE_GUARD@"
 
 usage() {
   cat >&2 <<'EOF'
@@ -28,8 +34,11 @@ screen, works while the desktop is locked; always on the GPU, since KWin needs
 compositing), a private D-Bus with service activation, a private
 XDG_RUNTIME_DIR and a scratch HOME + XDG dirs in the session dir, so KDE's
 config writes never reach the real ~/.config. The whole session (KWin, kded,
-Akonadi, portals, FUSE mounts) runs in the user unit loft-dev-kwin-NAME;
-`loft-dev --stop NAME` stops all of it.
+Akonadi, portals) runs in a PID namespace of its own; `loft-dev --stop NAME`,
+or the end of this command, stops all of it.
+
+It refuses to start where a live bus or display can be reached. Run it as
+`loft-safe loft-dev …` (loft-safe hides them).
 
   --session NAME           a named session (default `dev`); a session only ever
                            replaces itself, so parallel agents use distinct names
@@ -92,7 +101,7 @@ while [ $# -gt 0 ]; do
     --kwin-env)
       [ $# -ge 2 ] || usage
       [[ "$2" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] || { echo "loft-dev: --kwin-env wants NAME=VALUE" >&2; exit 2; }
-      kwin_env+=("--setenv=$2"); shift 2 ;;
+      kwin_env+=("$2"); shift 2 ;;
     --list) action=list; shift ;;
     --stop) [ $# -ge 2 ] || usage; action=stop; stop_name="$2"; shift 2 ;;
     -h|--help) usage ;;
@@ -121,17 +130,38 @@ pick_render_node() {
   if [ -c "$n" ] && [ -r "$n" ] && [ -w "$n" ]; then echo "$n"; fi
 }
 
-# FUSE mounts a KDE session's D-Bus-activated helpers left in its runtime
-# dir (the document portal, gvfs): their auto-unmount helper dies with the
-# unit's cgroup, so they can outlive it, stale. Lazily unmount what is
-# still there.
-unmount_session_fuse() {
-  local fm m
-  fm="$(command -v fusermount3 || command -v fusermount || true)"
-  [ -n "$fm" ] || return 0
-  while read -r m; do
-    case "$m" in "$1"/run/*) "$fm" -uz "$m" 2>/dev/null || true ;; esac
-  done < <(findmnt -rn -o TARGET 2>/dev/null || true)
+# loft-dev holds a lock on its session's `lock` until the last process is gone,
+# and `pid` there names the loft-dev that runs it.
+running() { [ -e "$1/lock" ] && ! flock -n "$1/lock" true; }
+stop_running() {
+  local pid
+  running "$1" || return 0
+  pid="$(cat "$1/pid" 2>/dev/null || true)"
+  [ -z "$pid" ] || kill "$pid" 2>/dev/null || true
+  if ! flock -w 15 "$1/lock" true; then
+    # KILL ends the namespace with it (--die-with-parent).
+    [ -z "$pid" ] || kill -KILL "$pid" 2>/dev/null || true
+    flock -w 5 "$1/lock" true || { echo "loft-dev: $1 does not stop (pid $pid)" >&2; return 1; }
+  fi
+}
+# End the session under bwrap PID: killing the first process of its namespace
+# makes the kernel end all of them, and bwrap returns when they are gone.
+input_hold=""
+# shellcheck disable=SC2329 # called by the EXIT trap
+end_session() {
+  local init
+  init="$(cat "/proc/$1/task/"*/children 2>/dev/null || true)"
+  # shellcheck disable=SC2086 # pids: words
+  kill -KILL ${init:-$1} 2>/dev/null || true
+  [ -z "$input_hold" ] || kill "$input_hold" 2>/dev/null || true
+  wait 2>/dev/null || true
+  rm -f "$2/session.env" "$2/pid"
+}
+# Every process below PID, as seen from here.
+below() {
+  local c
+  # shellcheck disable=SC2013 # pids: words
+  for c in $(cat "/proc/$1/task/"*/children 2>/dev/null); do echo "$c"; below "$c"; done
 }
 
 case "$action" in
@@ -140,8 +170,7 @@ case "$action" in
     for d in "$rt/loft-dev" "$rt"/loft-dev-*; do
       [ -f "$d/session.env" ] || continue
       name="$(basename "$d")"; name="${name#loft-dev-}"; [ "$name" = loft-dev ] && name=dev
-      unit="$(env_get "$d" LOFT_DEV_UNIT)"
-      if [ -n "$unit" ] && systemctl --user is-active --quiet "$unit"; then
+      if running "$d"; then
         printf '%-14s %-8s %-9s %-8s %-10s %s\n' "$name" running "$(env_get "$d" LOFT_DEV_MODE)" "$(env_get "$d" KWIN_PID)" \
           "$(env_get "$d" LOFT_DEV_SIZE)x$(env_get "$d" LOFT_DEV_OUTPUT_COUNT)" "$(env_get "$d" WAYLAND_DISPLAY)"
       else
@@ -153,13 +182,10 @@ case "$action" in
   stop)
     valid_name "$stop_name" || { echo "loft-dev: bad session name $stop_name" >&2; exit 2; }
     d="$(session_dir "$stop_name")"
-    unit="loft-dev-kwin-$stop_name.service"
-    if systemctl --user is-active --quiet "$unit" || systemctl --user is-failed --quiet "$unit"; then
-      systemctl --user stop "$unit" 2>/dev/null || true
-      systemctl --user reset-failed "$unit" 2>/dev/null || true
-      unmount_session_fuse "$d"
+    if running "$d"; then
+      stop_running "$d"
       rm -f "$d/session.env"
-      echo "loft-dev: stopped $stop_name (unit $unit)"
+      echo "loft-dev: stopped $stop_name"
       exit 0
     fi
     rm -f "$d/session.env"
@@ -175,8 +201,8 @@ esac
 # kglobalshortcutsrc, an Akonadi DB): HOME and the XDG dirs are a scratch
 # tree in the session dir. Its private bus keeps service activation (KDE
 # needs it), so portals, gvfs, at-spi, Akonadi … start on demand: the whole
-# session runs in one transient user unit, and stopping it stops them all
-# (and unmounts their FUSE mounts under the session's runtime dir).
+# session runs in one PID namespace (bubblewrap), whose end ends them all. No
+# systemd: the user's is part of the live desktop.
 run_kwin() {
   case "$kshell" in loft | plasma) ;; *) echo "loft-dev: --shell wants loft or plasma" >&2; exit 2 ;; esac
   if ! [[ "$output_count" =~ ^[1-8]$ ]]; then echo "loft-dev: --output-count wants 1-8" >&2; exit 2; fi
@@ -188,6 +214,9 @@ run_kwin() {
   # LOFT_DEV_KWIN: another KWin for this session (a kwin_wayland binary, or
   # a package such as `nix build .#loft-kwin-patched`'s result).
   kwin_bin="${LOFT_DEV_KWIN:-$(command -v kwin_wayland || true)}"
+  # NixOS's wrapper gives KWin CAP_SYS_NICE, which loft-safe can't pass on: the
+  # wrapper then gives up. The KWin it wraps runs without.
+  case "$kwin_bin" in /run/wrappers/*) kwin_bin=/run/current-system/sw/bin/kwin_wayland ;; esac
   [ ! -d "$kwin_bin" ] || kwin_bin="$kwin_bin/bin/kwin_wayland"
   [ -n "$kwin_bin" ] || { echo "loft-dev: kwin_wayland not found (needs KDE Plasma 6 installed)" >&2; exit 1; }
   [ -x "$kwin_bin" ] || { echo "loft-dev: LOFT_DEV_KWIN=$kwin_bin is not an executable kwin_wayland" >&2; exit 1; }
@@ -211,19 +240,20 @@ run_kwin() {
     echo "loft-dev: $root is not a Loft checkout (pass its path, or run from inside it)" >&2
     exit 1
   fi
-  local dir unit
+  local dir
   dir="$(session_dir "$session")"
-  unit="loft-dev-kwin-$session.service"
   mkdir -p "$dir"
   chmod 700 "$dir"
 
   # Relaunching replaces this session (and only this one).
-  if systemctl --user is-active --quiet "$unit"; then
-    echo "loft-dev: replacing the running $session session ($unit)"
-    systemctl --user stop "$unit" 2>/dev/null || true
+  if running "$dir"; then
+    echo "loft-dev: replacing the running $session session"
+    stop_running "$dir"
   fi
-  systemctl --user reset-failed "$unit" 2>/dev/null || true
-  unmount_session_fuse "$dir"
+  # Held (fd 9) until all of the session is gone.
+  exec 9> "$dir/lock"
+  flock -w 5 9 || { echo "loft-dev: $session is starting elsewhere" >&2; exit 1; }
+  echo "$$" > "$dir/pid"
   rm -f "$dir/session.env" "$dir/kde.env"
 
   # Scratch HOME (fresh unless --keep-home).
@@ -320,6 +350,13 @@ env | grep -E '^(DBUS_SESSION_BUS_ADDRESS|WAYLAND_DISPLAY|DISPLAY)=' > "$LOFT_DE
 mv "$LOFT_DEV_DIR/kde.env.tmp" "$LOFT_DEV_DIR/kde.env"
 [ -z "$LOFT_DEV_KAMD" ] || "$LOFT_DEV_KAMD" &
 kded6 &
+# `loft-input spawn`: one shell command a line, run with session.env.
+rm -f "$LOFT_DEV_DIR/spawn"; mkfifo -m 600 "$LOFT_DEV_DIR/spawn"
+while :; do
+  while IFS= read -r line; do
+    (set -a; . "$LOFT_DEV_DIR/session.env"; set +a; eval "$line") < /dev/null &
+  done < "$LOFT_DEV_DIR/spawn"
+done &
 # --power: PowerDevil (its system bus is the stub; no ddcutil on real monitors).
 [ -z "$LOFT_DEV_POWERDEVIL" ] || POWERDEVIL_NO_DDCUTIL=1 "$LOFT_DEV_POWERDEVIL" > "$LOFT_DEV_DIR/powerdevil.log" 2>&1 &
 if [ "$LOFT_DEV_SHELL" = plasma ]; then
@@ -337,10 +374,10 @@ wait
 EOF
   chmod +x "$dir/kde-session.sh"
 
-  # The unit's main process: the host, then KWin on a private bus.
+  # The session's main process: the host, then KWin on a private bus.
   cat > "$dir/kwin-run.sh" <<'EOF'
 #!/usr/bin/env bash
-# loft-dev: a nested KDE session (written by loft-dev; runs as its unit).
+# loft-dev: a nested KDE session (written by loft-dev; the first process of its PID namespace).
 # Only KWin talks to the host; the private bus (and everything it
 # activates: portals, ksecretd, at-spi …) gets KWin's socket, or those
 # would map their surfaces on the host, over KWin, and take its input.
@@ -350,7 +387,6 @@ env -u DBUS_SESSION_BUS_ADDRESS -u WAYLAND_DISPLAY -u DISPLAY XDG_RUNTIME_DIR="$
   WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_RENDER_DRM_DEVICE="$LOFT_DEV_NODE" WLR_LIBINPUT_NO_DEVICES=1 \
   WLR_HEADLESS_OUTPUTS=1 \
   "$LOFT_DEV_SWAY" --unsupported-gpu -c "$d/host-sway.conf" > "$d/host.log" 2>&1 &
-echo "$!" > "$d/host.pid"
 for _ in $(seq 100); do [ -S "$d/host/wayland-1" ] && break; sleep 0.1; done
 [ -S "$d/host/wayland-1" ] || { echo "loft-dev: the headless host did not start (see $d/host.log)" >&2; exit 1; }
 # A private PipeWire with no devices (WirePlumber's ALSA/bluez/camera
@@ -401,58 +437,59 @@ exec env -u DBUS_SESSION_BUS_ADDRESS -u DISPLAY -u WAYLAND_SOCKET -u SWAYSOCK "$
 EOF
   chmod +x "$dir/kwin-run.sh"
 
-  # After the cgroup is gone: unmount the helpers' FUSE mounts (see
-  # unmount_session_fuse; this runs even when the unit just ends).
-  local fuse_post=() fm
-  fm="$(command -v fusermount3 || command -v fusermount || true)"
-  # (The single quotes are systemd's command-line quoting.)
-  [ -z "$fm" ] || fuse_post=(-p "ExecStopPost=-$(command -v bash) -c '$fm -uz $dir/run/doc; $fm -uz $dir/run/gvfs; true'")
   local mode="kwin-$kshell"
   [ "$power" = 0 ] || mode="$mode-power"
-  echo "loft-dev: session $session ($mode, ${size} x$output_count on $node), unit $unit, shell from $root/src"
-  systemd-run --user --quiet --collect --unit="$unit" \
-    --description="loft-dev KDE session $session ($kshell shell)" \
-    -p KillMode=control-group -p TimeoutStopSec=15 \
-    "${fuse_post[@]}" \
-    --setenv=PATH="$path" \
-    --setenv=LOFT_DEV_DIR="$dir" --setenv=LOFT_DEV_ROOT="$root" --setenv=LOFT_DEV_SHELL="$kshell" \
-    --setenv=LOFT_DEV_NODE="$node" --setenv=LOFT_DEV_SWAY=@SWAY@ --setenv=LOFT_DEV_KWIN="$kwin_bin" \
-    --setenv=LOFT_DEV_KAMD="$kamd" --setenv=LOFT_DEV_W="$w" --setenv=LOFT_DEV_H="$h" \
-    --setenv=LOFT_DEV_POWER="$power" --setenv=LOFT_DEV_POWERDEVIL="$powerdevil" \
-    --setenv=LOFT_DEV_OUTPUT_COUNT="$output_count" --setenv=LOFT_SESSION="$session" \
-    --setenv=LOFT_DEV_HOST_RUNTIME="$rt" \
-    --setenv=LOFT_THEME_PATH="${XDG_DATA_HOME:-$HOME/.local/share}/loft/themes:$root/themes" \
-    --setenv=LOFT_UI_FONT=@UI_FONT@ --setenv=LOFT_ICON_FONT=@ICON_FONT@ \
-    --setenv=QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi \
+  echo "loft-dev: session $session ($mode, ${size} x$output_count on $node), shell from $root/src"
+  # QT_FORCE_STDERR_LOGGING: Qt would log to the system's journal, not session.log.
+  # Its Xwayland's sockets are its own: another session's guard must not take
+  # them for a live display.
+  local inner own_x=()
+  [ ! -d /tmp/.X11-unix ] || own_x=(--perms 1777 --tmpfs /tmp/.X11-unix)
+  : > "$dir/session.log"
+  env PATH="$path" \
+    LOFT_DEV_DIR="$dir" LOFT_DEV_ROOT="$root" LOFT_DEV_SHELL="$kshell" \
+    LOFT_DEV_NODE="$node" LOFT_DEV_SWAY=@SWAY@ LOFT_DEV_KWIN="$kwin_bin" \
+    LOFT_DEV_KAMD="$kamd" LOFT_DEV_W="$w" LOFT_DEV_H="$h" \
+    LOFT_DEV_POWER="$power" LOFT_DEV_POWERDEVIL="$powerdevil" \
+    LOFT_DEV_OUTPUT_COUNT="$output_count" LOFT_SESSION="$session" \
+    LOFT_DEV_HOST_RUNTIME="$rt" \
+    LOFT_THEME_PATH="${XDG_DATA_HOME:-$HOME/.local/share}/loft/themes:$root/themes" \
+    LOFT_UI_FONT=@UI_FONT@ LOFT_ICON_FONT=@ICON_FONT@ \
+    QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi \
+    QT_FORCE_STDERR_LOGGING=1 \
     "${kwin_env[@]}" \
-    bash "$dir/kwin-run.sh"
-  trap 'systemctl --user stop "$unit" 2>/dev/null || true; exit 130' INT TERM
+    bwrap --dev-bind / / "${own_x[@]}" --unshare-pid --proc /proc --die-with-parent -- \
+    bash "$dir/kwin-run.sh" < /dev/null >> "$dir/session.log" 2>&1 9>&- &
+  inner=$!
+  # However this ends, the session ends with it.
+  # shellcheck disable=SC2064 # its pid and dir, now
+  trap "end_session $inner '$dir'" EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
 
   # Ready when the session script has run (KWin is up, its bus known).
   for _ in $(seq 1 150); do
     [ -f "$dir/kde.env" ] && break
-    systemctl --user is-active --quiet "$unit" || break
+    kill -0 "$inner" 2>/dev/null || break
     sleep 0.2
   done
   if [ ! -f "$dir/kde.env" ]; then
-    echo "loft-dev: KWin did not start; journalctl --user -u $unit" >&2
-    systemctl --user stop "$unit" 2>/dev/null || true
+    echo "loft-dev: KWin did not start; see $dir/session.log" >&2
     exit 1
   fi
-  local kwin_pid host_pid bus xdisplay
-  kwin_pid="$(systemctl --user show -p MainPID --value "$unit")"
-  # MainPID is dbus-run-session; KWin is its kwin_wayland child (by comm:
-  # KWin has capabilities, so /proc/PID/exe isn't readable).
-  local kids p
-  read -r -a kids < <(cat "/proc/$kwin_pid/task/"*/children 2>/dev/null) || true
-  for p in "${kids[@]}"; do
-    case "$(cat "/proc/$p/comm" 2>/dev/null)" in *kwin_wayland*) kwin_pid="$p" ;; esac
+  local kwin_pid="" host_pid="" bus xdisplay p
+  # Their pids out here (by comm: KWin has capabilities on some systems, so
+  # /proc/PID/exe isn't readable).
+  for p in $(below "$inner"); do
+    case "$(cat "/proc/$p/comm" 2>/dev/null)" in
+      *kwin_wayland*) kwin_pid="${kwin_pid:-$p}" ;;
+      sway) host_pid="${host_pid:-$p}" ;;
+    esac
   done
-  host_pid="$(cat "$dir/host.pid" 2>/dev/null || true)"
   bus="$(sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' "$dir/kde.env")"
   xdisplay="$(sed -n 's/^DISPLAY=//p' "$dir/kde.env")"
   {
-    printf 'LOFT_DEV_COMPOSITOR=kwin\nLOFT_DEV_UNIT=%s\nLOFT_DEV_SHELL=%s\n' "$unit" "$kshell"
+    printf 'LOFT_DEV_COMPOSITOR=kwin\nLOFT_DEV_SHELL=%s\n' "$kshell"
     printf 'WAYLAND_DISPLAY=%s\nLOFT_DEV_HOST_DISPLAY=%s\n' "$dir/run/wayland-loft" "$hrt/wayland-1"
     printf 'KWIN_PID=%s\nLOFT_DEV_HOST_PID=%s\n' "$kwin_pid" "$host_pid"
     printf 'LOFT_SESSION=%s\nLOFT_DEV_PID=%s\nLOFT_DEV_MODE=%s\n' "$session" "$$" "$mode"
@@ -469,20 +506,18 @@ EOF
   # wl_pointer, and the pointer enter is lost in that race: KWin then gets
   # buttons without enter/motion and ignores them (seen with WAYLAND_DEBUG).
   # Devices held for the session's lifetime keep the capabilities, and
-  # KWin's pointer, in place. (30 days; the unit is bound to the session's.)
+  # KWin's pointer, in place. (30 days; it ends with the session.)
   printf 'move 1 1\nwait 300\nmove 2 2\nkey Shift_L\nwait 3000\nmove 3 3\nwait 2592000000\n' > "$dir/input-hold.txt"
-  systemd-run --user --quiet --collect --unit="loft-dev-kwin-$session-input" \
-    -p "BindsTo=$unit" -p "After=$unit" \
-    --description="loft-dev KDE session $session: held host input devices" \
-    "$(command -v loft-input)" --session "$session" script "$dir/input-hold.txt" || true
+  "$(command -v loft-input)" --session "$session" script "$dir/input-hold.txt" >> "$dir/session.log" 2>&1 9>&- &
+  input_hold=$!
   echo "loft-dev: WAYLAND_DISPLAY=$dir/run/wayland-loft  (loft-input/loft-shot --session $session; stop: loft-dev --stop $session)"
 
-  # Follow the unit; forget the session when it ends.
-  while systemctl --user is-active --quiet "$unit"; do sleep 1; done
-  if [ "$(env_get "$dir" LOFT_DEV_PID)" = "$$" ]; then rm -f "$dir/session.env"; fi
+  # Until KWin quits, or this is stopped (the EXIT trap).
+  wait "$inner" || true
   exit 0
 }
 
 valid_name "$session" || { echo "loft-dev: bad session name $session (letters, digits, - _ ., up to 32)" >&2; exit 2; }
+refuse_live loft-dev
 [ "$compositor" = kwin ] || { echo "loft-dev: niri sessions are gone; --compositor takes kwin (the default)" >&2; exit 2; }
 run_kwin

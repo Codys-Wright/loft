@@ -4,9 +4,14 @@
 # session: --kwin-env LOFT_VIDEO_DIR=@ART@
 holder=""
 camera_users() { assert_eq "$1" "$(ipc privacy camera | jq length)"; }
-hold_open() { sleep 600 < "$1" & holder=$!; }
-let_go() { kill "$holder"; wait "$holder" 2> /dev/null || true; }
-trap 'kill "$holder" 2> /dev/null || true; release' EXIT
+# In the session: its shell only sees processes of its own PID namespace.
+hold_open() {
+  rm -f "$art/holder"
+  spawn sh -c 'echo $$ > "$1.new"; mv "$1.new" "$1"; exec sleep 600 < "$2"' _ "$art/holder" "$1"
+  wait_until 5 test -s "$art/holder"
+  holder="$(cat "$art/holder")"
+}
+let_go() { spawn sh -c "kill $holder"; }
 
 camera_users 0
 : > "$art/video0"              # plugged in

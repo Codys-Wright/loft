@@ -28,14 +28,18 @@ and `loft-shot` are on PATH and pick that session by themselves.
   and Media Tools recents list and delete in the session's `$HOME`; to give them a tree of your
   own, start the session with `--kwin-env LOFT_TEST_HOME=<scratch tree>` (the Cleaner shows a
   "Test home" banner, and its schedule skips systemctl).
-- The **system** D-Bus is shared. Control Center tiles for Ethernet, Bluetooth and Power Mode
-  act on the real machine, so don't toggle them. The session bus, the runtime dir and audio are
-  private (see below).
+- **Run everything through `loft-safe`** (`nix run .#safe -- COMMAND`): `loft-dev`, `tests/e2e/run`,
+  `loft-input`, any `qdbus` or `loft` of a test. It hides the live desktop: the user's and the
+  system's D-Bus, the user's systemd, Wayland and X. `loft-dev` and `tests/e2e/run` refuse to
+  start where one of those can be reached, and nothing switches that off
+  (`nix/dev/live-guard.sh`, `tests/test_live_guard.py`): a test helper once locked a real
+  session, and test runs replaced a real login screen. So a session has no system bus:
+  Ethernet, Bluetooth and Power Mode have nothing to act on.
 
 ## Sessions
 
 ```sh
-loft-dev --session NAME [--size 1600x1000] [CHECKOUT]     # start (blocks; run it in the background)
+loft-safe loft-dev --session NAME [--size 1600x1000] [CHECKOUT]     # start (blocks; run it in the background)
 loft-dev --list                                            # sessions, mode, size, display
 loft-dev --stop NAME                                       # stop yours
 
@@ -65,11 +69,10 @@ plus the checkout's launcher. `--shell plasma` is stock plasmashell in the same 
   bluez).
 - **A private bus with service activation** (KDE needs it), so portals, gvfs, at-spi,
   ksecretd … start on demand, and an `XDG_RUNTIME_DIR` of its own
-  (`$XDG_RUNTIME_DIR/loft-dev-NAME/run`). Everything runs in **one user unit,
-  `loft-dev-kwin-NAME`**; `loft-dev --stop NAME` stops it all, and the unit's `ExecStopPost`
-  unmounts the document portal's and gvfs's FUSE mounts under `<session dir>/run`. Only KWin
-  talks to the host; the bus has KWin's socket, so activated services land in KWin, not on
-  the host.
+  (`$XDG_RUNTIME_DIR/loft-dev-NAME/run`). Everything runs in **one PID namespace** (bubblewrap)
+  below `loft-dev`, with no systemd: `loft-dev --stop NAME`, or the end of `loft-dev` however
+  it comes, ends it all. The session's log is `<session dir>/session.log`. Only KWin talks to
+  the host; the bus has KWin's socket, so activated services land in KWin, not on the host.
 - **Its own state dir** (the session dir: theme, `overrides/`), cliphist db, launcher caches and
   script-commands folder. Spotlight's Lock / Log Out / Restart / Shut Down / Sleep / Empty
   Trash are only logged to `<state>/launcher-dryrun.log`, never run.
@@ -184,8 +187,8 @@ a kglobalaccel shortcut by name on the session's bus (`bind kwin/Overview`,
 `key`. The virtual pointer goes through KWin's normal input path too: clicks, drags (a window
 by its title bar), the wheel.
 
-`spawn CMD` starts CMD with the session's environment as a transient unit bound to the
-session's, so `--stop` takes it down too.
+`spawn CMD` starts CMD with the session's environment among the session's
+processes, so `--stop` takes it down too.
 
 ### The live desktop (only when asked)
 
@@ -220,16 +223,7 @@ including when the session ends, so a reboot or a new login is always the instal
 The compositor stays the installed one. `stop` starts the installed units again (their
 `ExecCondition` still decides, so a session handed to plasmashell stays with it).
 
-**Trying it in isolation:** run it inside a test session:
-
-```sh
-loft-dev --session lv --shell plasma &
-until [ -f "$XDG_RUNTIME_DIR/loft-dev-lv/session.env" ]; do sleep 0.2; done
-bash -c 'set -a; . "$XDG_RUNTIME_DIR/loft-dev-lv/session.env"; set +a; loft-live start'
-```
-
-Inside a loft-dev session loft-live works against that session: its units are `loft-live-shell-lv` / `loft-live-launcher-lv`, bound to the session's unit, the
-marker lives in the session's runtime dir, and no installed unit is touched.
+It refuses to run inside a test session: its units are the user's systemd's.
 
 Agents: this changes the person's desktop. Only start it when asked.
 
@@ -241,6 +235,7 @@ tests/e2e/run settings                   # one, or a path to a .sh file
 E2E_ROOT=../other-checkout tests/e2e/run # another branch: its QML, loft-kwin and shortcuts
 E2E_DEV=/nix/store/…-loft-dev/bin/loft-dev tests/e2e/run # skip the build: only QML changed
 tests/e2e/selftest                       # the private-bus guard, against a dummy bus
+                                         # (all of these through loft-safe)
 ```
 
 Each scenario gets its own headless KWin session (`loft-dev`), waited for
@@ -484,14 +479,14 @@ the refresh rate of each display live (240 + 180 + 180 Hz).
   - Key combos and scripts are unit-tested (`nix flake check`).
 - `nix/dev/loft-dev.sh`: session dirs `$XDG_RUNTIME_DIR/loft-dev[-NAME]`, with `session.env`.
   The headless host is `sway` with `WLR_BACKENDS=headless WLR_RENDERER=gles2
-  WLR_RENDER_DRM_DEVICE=<render node>` (picked by `pick_render_node`). `run_kwin` writes `kwin-run.sh` (the unit's main:
+  WLR_RENDER_DRM_DEVICE=<render node>` (picked by `pick_render_node`). `run_kwin` writes `kwin-run.sh` (the session's first process:
   host sway on `gles2`, then `dbus-run-session -- env WAYLAND_DISPLAY=<host> kwin_wayland
   --exit-with-session kde-session.sh`) and `kde-session.sh` (runs inside KWin: updates the
   bus's activation environment, writes `kde.env`, starts kactivitymanagerd, kded6 and the
-  shell), runs them as `loft-dev-kwin-NAME`, then waits for `kde.env` and writes
+  shell), runs them under `bwrap --unshare-pid`, then waits for `kde.env` and writes
   session.env. One host output `N×W` wide holds the N KWin windows. `KWIN_PID` is found by
   `comm` (KWin has capabilities, so `/proc/PID/exe` isn't readable).
 - The host has no input devices of its own, and a virtual device appearing per loft-input
   run made KWin lose `wl_pointer.enter` (it then drops clicks). loft-dev holds a pointer and
-  keyboard on the host for the session's lifetime (unit `loft-dev-kwin-NAME-input`), which
+  keyboard on the host for the session's lifetime, which
   fixes it.

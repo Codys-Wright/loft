@@ -10,6 +10,9 @@ Full reference: `docs/TESTING.md` in the Loft checkout. The tools are `nix run .
 
 ## Rules
 
+- **Run everything through `loft-safe`** (`nix run .#safe -- COMMAND`; one `loft-safe bash` for a whole
+  loop is fine): it hides the live desktop's buses, Wayland and X. `loft-dev` refuses to start
+  without it. The session ends when the shell that started it does, so keep that one alive.
 - Work only in **your own named session**. Never send input to the live desktop
   (`--live`) unless the user explicitly asked for that.
 - Stop your session with `loft-dev --stop NAME`. Kill only PIDs you started. Never
@@ -20,7 +23,7 @@ Full reference: `docs/TESTING.md` in the Loft checkout. The tools are `nix run .
 ## Loop
 
 ```sh
-nohup nix run .#dev -- --session NAME "$PWD" > /tmp/NAME.log 2>&1 &     # headless, 1600x1000, isolated
+nohup nix run .#safe -- nix run .#dev -- --session NAME "$PWD" > /tmp/NAME.log 2>&1 &     # headless, 1600x1000, isolated
 until [ -f "$XDG_RUNTIME_DIR/loft-dev-NAME/session.env" ]; do sleep 0.2; done; sleep 2
 
 loft-input -s NAME info                                   # outputs
@@ -46,8 +49,7 @@ Batch steps with `loft-input -s NAME script <<'EOF'`, one command per line, with
 
 KWin nested in a headless host, always on the GPU (the first `/dev/dri/renderD*`;
 `LOFT_DEV_RENDER_NODE` picks another; there is no software mode). Options: `--shell loft|plasma`,
-`--size WxH`, `--output-count N`. It runs in the user unit `loft-dev-kwin-NAME` with a scratch
-`$HOME`; `loft-dev --stop NAME` stops all of it. Wait for `session.env` as above, then give the
+`--size WxH`, `--output-count N`. It runs in its own PID namespace (log: `session.log` in the session dir); `loft-dev --stop NAME` stops all of it. Wait for `session.env` as above, then give the
 shell ~10 s to draw.
 
 - `loft-shot` captures a display (`--output WL-0`) or a part of it (`--region`), with `--grid`; there is no

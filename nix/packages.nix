@@ -5,6 +5,8 @@
 #   loft-shell             the Quickshell shell (./src) with its runtime deps on PATH
 #   loft-dev               a KDE session (KWin nested in a headless host), loading QML,
 #                          templates and themes from a checkout so everything hot-reloads
+#   loft-safe              runs a command that can't reach the live desktop (its buses,
+#                          Wayland, X); loft-dev refuses to start without it
 #   loft-config            desktop settings (crates/loft-config): spaces, window rules,
 #                          keyboard shortcut changes
 #   loft-appmenu           global menu daemon (crates/loft-appmenu): AppMenu registrar
@@ -220,6 +222,8 @@
             self'.packages.loft-live # `loft-dev live …`
             self'.packages.loft-shell # the session's shell
             pkgs.dbus # the session's private bus
+            pkgs.bubblewrap # the session's PID namespace
+            pkgs.util-linux # flock: whether a session runs
             pkgs.wireplumber # with pipewire: the session's private PipeWire
           ];
           text =
@@ -232,6 +236,7 @@
                 "@LOCK_QML_PATH@"
                 "@QT_MM_PLUGINS@"
                 "@SWAY@"
+                "@LIVE_GUARD@"
               ]
               [
                 (lib.getExe self'.packages.loft)
@@ -241,8 +246,16 @@
                 lockQmlPath
                 "${qtMultimedia}/lib/qt-6/plugins"
                 (lib.getExe' pkgs.sway-unwrapped "sway")
+                "${./dev/live-guard.sh}"
               ]
               (builtins.readFile ./dev/loft-dev.sh);
+        };
+
+        # Runs a command where the live desktop's buses and displays aren't there.
+        loft-safe = pkgs.writeShellApplication {
+          name = "loft-safe";
+          runtimeInputs = [ pkgs.bubblewrap ];
+          text = builtins.readFile ./dev/loft-safe.sh;
         };
 
         # The checkout on the real desktop (nix/dev/loft-live.sh): the installed

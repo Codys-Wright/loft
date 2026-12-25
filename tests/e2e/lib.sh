@@ -5,9 +5,8 @@
 die() { echo "$*"; return 1; }
 
 # --- the session (used by run) ---
-unit() { echo "loft-dev-kwin-$session.service"; }
 session_env() { echo "$XDG_RUNTIME_DIR/loft-dev-$session/session.env"; }
-unit_log() { journalctl --user -u "$(unit)" -o cat --no-pager --since "@$started" 2> /dev/null | sed 's/\x1b\[[0-9;]*m//g'; }
+session_log() { sed 's/\x1b\[[0-9;]*m//g' "$XDG_RUNTIME_DIR/loft-dev-$session/session.log" 2> /dev/null; }
 
 # The socket file of a D-Bus address.
 bus_socket() { local p="${1#*unix:path=}"; echo "${p%%[,;]*}"; }
@@ -33,14 +32,22 @@ in_session() {
   )
 }
 
+# The session's processes: everything below its loft-dev.
+session_pids() { below "$dev_pid"; }
+below() {
+  local c
+  for c in $(cat "/proc/$1/task/"*/children 2> /dev/null); do echo "$c"; below "$c"; done
+}
+
 find_shell() {
-  local cg p
-  cg="/sys/fs/cgroup$(systemctl --user show -p ControlGroup --value "$(unit)")"
+  local p
   shell_pid=""
-  for p in $(cat "$cg/cgroup.procs" 2> /dev/null); do
+  for p in $(session_pids); do
     case "$(cat "/proc/$p/comm" 2> /dev/null)" in *quickshell*) shell_pid="$p"; break ;; esac
   done
   [ -n "$shell_pid" ] || return 1
+  # Its pid in the session's own PID namespace, which is what it answers to.
+  shell_own_pid="$(awk '/^NSpid:/ { print $NF }' "/proc/$shell_pid/status")"
   shell_path="$(tr '\0' '\n' < "/proc/$shell_pid/environ" | sed -n 's/^PATH=//p')"
 }
 
@@ -48,7 +55,7 @@ shell_ready() { find_shell && ipc motion status > /dev/null && window_open quick
 launcher_ready() { in_session gdbus wait --session --timeout 1 dev.benz.walker && in_session gdbus wait --session --timeout 1 dev.loft.Launcher; }
 
 start_session() {
-  started="$(date +%s)"; shell_pid=""; shell_path=""; input_bin=""
+  shell_pid=""; shell_path=""; input_bin=""
   held_file="$XDG_RUNTIME_DIR/loft-dev-$session/held-keys"
   mkdir -p "${held_file%/*}"; chmod 700 "${held_file%/*}"; : > "$held_file"
   # shellcheck disable=SC2086 # a scenario's `# session:` line is several words
@@ -56,16 +63,17 @@ start_session() {
   local end=$((SECONDS + ready_timeout)) p
   until [ -f "$(session_env)" ] && shell_ready > /dev/null 2>&1; do
     kill -0 "$dev_pid" 2> /dev/null || die "loft-dev exited early" || return 1
-    ! unit_log | grep -q 'Failed to load configuration' || die "the shell does not load" || return 1
+    ! session_log | grep -q 'Failed to load configuration' || die "the shell does not load" || return 1
     [ "$SECONDS" -lt "$end" ] || die "timed out after ${ready_timeout}s" || return 1
     sleep 0.3
   done
   # loft-input and loft-shot: the ones loft-dev itself uses.
-  p="$(systemctl --user show -p MainPID --value "loft-dev-kwin-$session-input.service")"
-  input_bin="$(tr '\0' '\n' < "/proc/$p/cmdline" | head -1)"
+  input_bin="$(for p in $(session_pids); do
+    case "$(cat "/proc/$p/comm")" in *loft-input*) tr '\0' '\n' < "/proc/$p/cmdline" | head -1; break ;; esac
+  done 2> /dev/null)"
   [ -x "$input_bin" ] || die "loft-input not found" || return 1
   load_keys || { echo "Loft's shortcuts did not load"; return 1; }
-  echo "loft-kwin: $(for p in $(cat "/sys/fs/cgroup$(systemctl --user show -p ControlGroup --value "$(unit)")/cgroup.procs"); do readlink "/proc/$p/exe"; done 2> /dev/null | grep loft-kwin | head -1)"
+  echo "loft-kwin: $(for p in $(session_pids); do readlink "/proc/$p/exe"; done 2> /dev/null | grep loft-kwin | head -1)"
   sleep 3 # the held input devices settle (loft-dev's input-hold.txt)
 }
 
@@ -115,7 +123,7 @@ stop_session() {
   session=""; dev_pid=""; units_pid=""
 }
 
-save_log() { unit_log > "$art/session.log"; }
+save_log() { session_log > "$art/session.log"; }
 
 # QML failures and lines the shell and its daemons refused from each other, in
 # the log; succeeds when there are any. Add known noise to
@@ -165,9 +173,11 @@ keys() {
   "$input_bin" --session "$session" script "$art/keys.txt" || rc=$?
   held; return "$rc"
 }
+# spawn CMD...              start CMD among the session's processes
+spawn() { "$input_bin" --session "$session" spawn "$@"; }
 # app NAME                  open a terminal with app id NAME and wait for its focus
 app() {
-  "$input_bin" --session "$session" spawn "$foot" --app-id="$1" --title="$1" sleep 600
+  spawn "$foot" --app-id="$1" --title="$1" sleep 600
   wait_until 15 active "$1"
 }
 # active CLASS              that window has the focus
@@ -183,7 +193,7 @@ switcher_closed() { windows > /dev/null && ! switcher_open; }
 # unknown target or function too (quickshell's own exit code is 0 for those).
 ipc() {
   local r
-  r="$(in_session timeout 5 quickshell ipc --pid "$shell_pid" call "$@" 2>&1)" || die "ipc $*: $r" || return 1
+  r="$(in_session timeout 5 quickshell ipc --pid "$shell_own_pid" call "$@" 2>&1)" || die "ipc $*: $r" || return 1
   case "$r" in "Target not found."* | "Function not found."*) die "ipc $*: $r"; return 1 ;; esac
   printf '%s\n' "$r"
 }
@@ -197,7 +207,7 @@ windows() {
   "${s[@]}" org.kde.kwin.Scripting.start > /dev/null
   local i log=""
   for i in 1 2 3 4 5 6 7 8 9 10; do
-    log="$(unit_log | grep -a "$tag ")"
+    log="$(session_log | grep -a "$tag ")"
     case "$log" in *"$tag END"*) break ;; esac
     sleep 0.1
   done

@@ -2,13 +2,17 @@
 # End-to-end scenarios on isolated headless KWin sessions (docs/TESTING.md).
 #   tests/e2e/run [-j N] [NAME|FILE.sh ...]    no names: every tests/e2e/scenarios/*.sh
 #   tests/e2e/run --list
-# Each scenario gets a fresh session. Exit 0: all passed. 1: one failed. 2: bad usage.
+# Run it through loft-safe (nix run .#safe -- tests/e2e/run); it refuses to start
+# where a live bus or display is in reach. Each scenario gets a fresh session. Exit 0: all passed. 1: one failed. 2: bad usage.
 # E2E_ROOT (test another checkout: its QML, loft-kwin and shortcuts), E2E_JOBS,
 # E2E_READY_TIMEOUT (s, default 90), E2E_OUT (artifacts), E2E_ALLOW (extra log regex).
 # E2E_DEV=/nix/store/…-loft-dev/bin/loft-dev: use this build instead of building the
 # checkout's (its QML still comes from the checkout: enough when only QML changed).
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Never where the live desktop is in reach.
+# shellcheck source=nix/dev/live-guard.sh
+. "$here/../../nix/dev/live-guard.sh"
 root="$(realpath "${E2E_ROOT:-$here/../..}")"
 ready_timeout="${E2E_READY_TIMEOUT:-90}"
 out="${E2E_OUT:-${XDG_CACHE_HOME:-$HOME/.cache}/loft-e2e/$(date +%Y%m%d-%H%M%S)-$$}"
@@ -19,7 +23,7 @@ files=()
 while [ $# -gt 0 ]; do
   case "$1" in
     -l | --list) for f in "$here"/scenarios/*.sh; do basename "$f" .sh; done; exit 0 ;;
-    -h | --help) sed -n '2,10s/^# \?//p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,11s/^# \?//p' "$0"; exit 0 ;;
     -j) jobs="${2:-}"; shift ;;
     *)
       if [ -f "$1" ]; then files+=("$(realpath "$1")")
@@ -30,6 +34,7 @@ while [ $# -gt 0 ]; do
 done
 [[ "$jobs" =~ ^[1-9]$ ]] || { echo "e2e: -j wants 1-9" >&2; exit 2; }
 [ ${#files[@]} -gt 0 ] || files=("$here"/scenarios/*.sh)
+refuse_live tests/e2e/run
 mkdir -p "$out"
 
 # The checkout's own loft-dev, which brings its own loft-shell and loft-kwin.
