@@ -33,7 +33,9 @@ PanelWindow {
     property int selected: -1
     readonly property var current: selected >= 0 && selected < segments.length ? segments[selected] : null
 
-    visible: job !== null && Capture.screenFocused?.name === screenName
+    onVisibleChanged: if (visible)
+        frameTimer.restart()
+    visible: job !== null && Capture.trimScreen === screenName
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "loft:capture-trim"
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -43,6 +45,8 @@ PanelWindow {
     color: "transparent"
 
     onJobChanged: {
+        dropFrame(previewFrame);
+        previewFrame = "";
         if (!job)
             return;
         start = 0;
@@ -50,7 +54,6 @@ PanelWindow {
         playhead = 0;
         segments = [];
         selected = -1;
-        previewFrame = "";
         seek(0);
     }
 
@@ -68,15 +71,37 @@ PanelWindow {
         id: frameTimer
         interval: 90
         onTriggered: {
-            if (!root.job)
+            if (!root.job || !root.visible)
                 return;
-            const out = `${Capture.tmp}/edit-${Date.now()}.png`;
+            // One ffmpeg at a time, however fast the playhead is dragged.
+            if (root.grabbing) {
+                root.grabAgain = true;
+                return;
+            }
+            root.grabbing = true;
+            const path = root.job.path, out = `${Capture.tmp}/edit-${Date.now()}.png`;
             const t = Math.min(root.playhead, Math.max(0, root.duration - 0.05));
-            Capture.exec(["ffmpeg", "-v", "error", "-y", "-ss", t.toFixed(3), "-i", root.job.path, "-frames:v", "1", "-vf", "scale=960:-2", "-update", "1", out], code => {
-                if (code === 0)
+            Capture.exec(["sh", "-c", 'mkdir -p "${3%/*}" && exec ffmpeg -v error -y -ss "$1" -i "$2" -frames:v 1 -vf scale=960:-2 -update 1 "$3"', "sh", t.toFixed(3), path, out], code => {
+                root.grabbing = false;
+                if (code === 0 && root.job?.path === path) {
+                    root.dropFrame(root.previewFrame);
                     root.previewFrame = out;
+                } else {
+                    root.dropFrame(out);
+                }
+                if (root.grabAgain) {
+                    root.grabAgain = false;
+                    frameTimer.restart();
+                }
             });
         }
+    }
+    property bool grabbing: false
+    property bool grabAgain: false
+    // The frames are in memory (tmpfs): keep the shown one only.
+    function dropFrame(path) {
+        if (path !== "")
+            Capture.exec(["rm", "-f", path]);
     }
 
     // The zoom at time t: the same eased curve `loft capture zoom render`

@@ -79,6 +79,8 @@ Singleton {
     // A recording in the editor (trim + zooms): { path, duration, width,
     // height }.
     property var trimming: null
+    // Its display: where it was opened, another only once that is unplugged.
+    readonly property string trimScreen: Quickshell.screens.some(s => s.name === trimming?.screen) ? trimming.screen : Quickshell.screens[0]?.name ?? ""
 
     // Scrolling capture in progress: { screen, rect (screen-local logical),
     // out } — and what the helper reported: the stitched size, the kept
@@ -696,6 +698,7 @@ Singleton {
             }
             root.trimming = {
                 path: path,
+                screen: root.screenFocused?.name ?? "",
                 duration: d,
                 width: w,
                 height: h
@@ -711,6 +714,8 @@ Singleton {
         zoomAnalyzing = true;
         exec(["loft", "capture", "zoom", "auto", path], (code, out, err) => {
             root.zoomAnalyzing = false;
+            if (root.trimming?.path !== path)
+                return; // closed, or another recording by now
             let segs = null;
             try {
                 segs = code === 0 ? JSON.parse(out).segments : null;
