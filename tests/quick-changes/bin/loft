@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # loft media probe / clean scan / clean schedule set, each slow.
 case "$1 $2" in
   "media probe")
