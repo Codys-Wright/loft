@@ -38,7 +38,7 @@ Item {
         case "recording":
             return `${FocusTimer.format(Recorder.elapsed)}${Recorder.paused ? "  ·  paused" : ""}`;
         case "focus":
-            return FocusTimer.paused ? "Paused" : `${Settings.island.focusMinutes} minute session`;
+            return FocusTimer.paused ? "Paused" : `${FocusTimer.minutes} minute session`;
         case "timer":
             return timer?.kind === "stopwatch" ? (timer.paused ? "Stopwatch · paused" : "Stopwatch") : `${Timers.describe(timer?.duration ?? 0)} timer${timer?.paused ? " · paused" : ""}`;
         case "download":

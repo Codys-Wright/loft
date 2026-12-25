@@ -10,7 +10,9 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -367,6 +369,54 @@ class MediaTest(unittest.TestCase):
             outs = media.run("gif", [str(src)], {"width": 160}, None)
             self.assertEqual(len(outs), 1)
             self.assertGreater(Path(outs[0]).stat().st_size, 0)
+
+    def fake_ffmpeg(self, tmp, script):
+        """Stand-ins for ffmpeg and ffprobe; returns the environment for them."""
+        for name, body in (("ffmpeg", script), ("ffprobe", "echo '{}'")):
+            f = Path(tmp) / "bin" / name
+            f.parent.mkdir(exist_ok=True)
+            f.write_text(f"#!{shutil.which('sh')}\n{body}\n")
+            f.chmod(0o755)
+        return os.environ | {"PATH": f"{tmp}/bin:{os.environ['PATH']}", "PYTHONPATH": str(Path(media.__file__).parent.parent)}
+
+    def media_cli(self, tmp, env):
+        src = Path(tmp) / "t.mp4"
+        src.write_bytes(b"x")
+        return subprocess.Popen([sys.executable, "-m", "loft", "media", "run", "compress", str(src)], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+    def test_a_damaged_video_with_many_errors_ends(self):
+        # More than a pipe holds (64 KB), before the progress ends.
+        with tempfile.TemporaryDirectory() as tmp:
+            env = self.fake_ffmpeg(tmp, "i=0; while [ $i -lt 4000 ]; do echo 'error while decoding MB 1 2, bytestream -7' >&2; i=$((i+1)); done; echo 'the last one' >&2; echo progress=end; exit 1")
+            p = self.media_cli(tmp, env)
+            try:
+                out, _ = p.communicate(timeout=20)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                p.communicate()
+                self.fail("it hangs")
+            errors = [e for e in map(json.loads, out.splitlines()) if e["event"] == "error"]
+            self.assertEqual([e["message"] for e in errors], ["the last one"])
+
+    def test_cancel_ends_ffmpeg_and_leaves_no_half_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            # The output is its last argument.
+            env = self.fake_ffmpeg(tmp, f'for out; do :; done; echo half > "$out"; echo $$ > {tmp}/pid; exec sleep 30')
+            p = self.media_cli(tmp, env)
+            end = time.time() + 20
+            while not (Path(tmp) / "pid").exists() or not (Path(tmp) / "pid").read_text().strip():
+                self.assertLess(time.time(), end, "ffmpeg was not started")
+                time.sleep(0.05)
+            pid = int((Path(tmp) / "pid").read_text())
+            self.assertTrue((Path(tmp) / "t-compressed.mp4").exists())
+            p.send_signal(signal.SIGTERM)  # what the window's Cancel does
+            p.communicate(timeout=20)
+            self.assertNotEqual(p.returncode, 0)
+            running = Path(f"/proc/{pid}").exists()
+            if running:
+                os.kill(pid, signal.SIGKILL)
+            self.assertFalse(running, "ffmpeg still runs")
+            self.assertFalse((Path(tmp) / "t-compressed.mp4").exists(), "the half-written file is still there")
 
 
 if __name__ == "__main__":

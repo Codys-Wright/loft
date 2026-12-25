@@ -12,6 +12,29 @@ Item {
 
     readonly property var items: Notifications.history.slice().reverse()
 
+    // Scrolls the list by `px`; false when it is at that end already.
+    function scrollBy(px) {
+        const top = list.originY, end = Math.max(top, top + list.contentHeight - list.height);
+        const from = glide.running ? glide.to : list.contentY;
+        const to = Math.max(top, Math.min(end, from + px));
+        if (Math.abs(to - from) < 1)
+            return false;
+        glide.stop();
+        glide.to = to;
+        if (Math.abs(px) < 40) // a touchpad is smooth by itself
+            list.contentY = to;
+        else
+            glide.start();
+        return true;
+    }
+    NumberAnimation {
+        id: glide
+        target: list
+        property: "contentY"
+        duration: Motion.ms(120)
+        easing.type: Easing.OutCubic
+    }
+
     ColumnLayout {
         anchors {
             fill: parent
@@ -49,11 +72,17 @@ Item {
         }
 
         ListView {
+            id: list
+            interactive: false // the island hands it the wheel (scrollBy)
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
             spacing: 6
-            model: root.items
+            // ScriptModel: one that goes or comes leaves the others, and the place
+            // you scrolled to, alone.
+            model: ScriptModel {
+                values: root.items
+            }
             boundsBehavior: Flickable.StopAtBounds
 
             delegate: Rectangle {

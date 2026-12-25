@@ -43,6 +43,16 @@ function step(st, ev, now) {
     return { d: d, st: st };
 }
 
+// How far a page's own list scrolls for the same event (px, down positive; 0:
+// sideways): a touchpad's pixels as they are, a wheel notch about two rows.
+var NOTCH_PX = 110;
+function scrollPx(ev) {
+    if (Math.abs(ev.ax) > Math.abs(ev.ay))
+        return 0;
+    var continuous = ev.py !== 0 && Math.abs(ev.ay) > Math.abs(ev.py) * 10;
+    return continuous ? -ev.py : -ev.ay / 120 * NOTCH_PX;
+}
+
 // The wheel came to rest: the next event starts a new gesture.
 function idle() {
     return fresh();

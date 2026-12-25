@@ -96,13 +96,22 @@ Singleton {
     }
 
     // ── recorder / change watcher ──────────────────────────────────────
-    // Prints CLIPBOARD_STATE (data | sensitive | clear | nil) per change.
+    // Prints CLIPBOARD_STATE (data | sensitive | clear | nil) per change, after
+    // `data` the id of the history entry it became, if it became one. `locked`:
+    // while the screen is locked KWin offers a placeholder ("empty") instead.
     // A `clear` must not reach cliphist: it would delete the newest entry,
     // and auto-clear promises to keep the history.
     readonly property string watchScript: `
 state="\${CLIPBOARD_STATE:-data}"
+newest() { cliphist list 2>/dev/null | head -n 1 | cut -f 1; }
+if [ "$state" = data ] && wl-paste --list-types 2>/dev/null | grep -qx x-kde-lockscreen; then
+  state=locked
+fi
 if [ "$state" = data ] && [ "$1" = 1 ]; then
+  old="$(newest)"
   cliphist -max-items "$2" store
+  new="$(newest)"
+  [ "$new" = "$old" ] || state="data $new"
 else
   cat >/dev/null
 fi
@@ -168,9 +177,21 @@ exec wl-paste --watch sh -c "$1" sh "$2" "$3" </dev/null`
             root.startWatcher()
     }
 
-    function changed(state) {
+    // The history entry on the clipboard ("" = none, or not in the history),
+    // and the one that was there when the screen locked.
+    property string heldId: ""
+    property string lockedId: ""
+
+    function changed(line) {
+        const [state, id] = line.split(" ");
+        if (state === "locked") {
+            lockedId = heldId;
+            return;
+        }
+        heldId = state === "data" ? (id ?? "") : "";
         if (state !== "data" && state !== "sensitive")
             return;
+        lockedId = "";
         lastChange = Date.now();
         if (ClipboardConfig.autoClear.minutes > 0)
             autoClear.restart();
@@ -193,12 +214,40 @@ exec wl-paste --watch sh -c "$1" sh "$2" "$3" </dev/null`
         function onLockedChanged() {
             if (LockState.locked && root.enabled && ClipboardConfig.autoClear.onLock)
                 root.clear();
+            else if (!LockState.locked)
+                afterUnlock.restart();
         }
+    }
+
+    // KWin's placeholder ends the offer of the app that copied, so after
+    // unlocking the clipboard is empty: put the copy back from the history
+    // (in Plasma, Klipper does).
+    Timer {
+        id: afterUnlock
+        interval: 300 // the placeholder goes first
+        onTriggered: {
+            const id = root.lockedId;
+            root.lockedId = "";
+            if (id === "" || !root.enabled)
+                return;
+            root.run(["cliphist", "-preview-width", "400", "list"], out => {
+                const entry = out.split("\n").map(root.parseLine).find(e => e?.id === id);
+                if (entry)
+                    root.copy(entry);
+            });
+        }
+    }
+
+    // Nothing to put back: the user cleared it, or its entry.
+    function forget() {
+        heldId = "";
+        lockedId = "";
     }
 
     // Empty the system clipboard (and the primary selection); history stays.
     function clear() {
         autoClear.stop();
+        forget();
         sh("wl-copy --clear >/dev/null 2>&1; wl-copy --primary --clear >/dev/null 2>&1; true");
     }
 
@@ -294,11 +343,14 @@ exec wl-paste --watch sh -c "$1" sh "$2" "$3" </dev/null`
     }
 
     function remove(entry) {
+        if (entry.id === heldId || entry.id === lockedId)
+            forget();
         sh('printf "%s\\n" "$1" | cliphist delete', [entry.id], () => refresh());
         entries = entries.filter(e => e.id !== entry.id);
     }
 
     function wipe() {
+        forget();
         run(["cliphist", "wipe"], () => {
             sh('rm -f "$1"/*', [cacheDir]);
             images = {};
