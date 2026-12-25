@@ -23,8 +23,10 @@ and `loft-shot` are on PATH and pick that session by themselves.
 - **Kill only what you started.** Stop your session with `loft-dev --stop NAME`. Never
   `pkill`/`pkill -f` by pattern: it has killed the calling shell before, and it can hit
   other agents' sessions or the live desktop.
-- A session has a scratch `$HOME`, but your files are still reachable by path. Prefer throwaway
-  files in your scratch dir, and don't open the user's documents. The Utilities window's Cleaner
+- A session has a scratch `$HOME`. Your real one is readable by path but read-only in it
+  (`--writable DIR` opens one directory), and your `LOFT_*` settings stay outside: its theme and
+  wallpaper library starts empty (`--kwin-env LOFT_LIBRARY=<a copy>` gives it one). Files on
+  other disks are still writable: use throwaway ones, and don't open the user's documents. The Utilities window's Cleaner
   and Media Tools recents list and delete in the session's `$HOME`; to give them a tree of your
   own, start the session with `--kwin-env LOFT_TEST_HOME=<scratch tree>` (the Cleaner shows a
   "Test home" banner, and its schedule skips systemctl).

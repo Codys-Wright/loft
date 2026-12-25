@@ -17,7 +17,7 @@ Full reference: `docs/TESTING.md` in the Loft checkout. The tools are `nix run .
   (`--live`) unless the user explicitly asked for that.
 - Stop your session with `loft-dev --stop NAME`. Kill only PIDs you started. Never
   `pkill`/`pkill -f`.
-- `$HOME` and the system bus are shared. Use scratch files, don't open the user's documents,
+- Your real `$HOME` is read-only in a session, other disks are not. Use scratch files, don't open the user's documents,
   and don't toggle the Control Center's Ethernet, Bluetooth or Power tiles.
 
 ## Loop
