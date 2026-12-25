@@ -342,6 +342,7 @@ func Query(conn net.Conn, query string, single bool, exact bool, format uint8) [
 	}
 
 	if config.Favicons {
+		favicons.asked(query)
 		for _, it := range items {
 			if it.Icon == "" || !filepath.IsAbs(it.Icon) {
 				favicons.want(conn, format, query, it)
@@ -924,6 +925,7 @@ type faviconCache struct {
 	inflight map[string]bool
 	missing  map[string]bool
 	slots    chan struct{}
+	query    string // the last one asked
 }
 
 func (f *faviconCache) dir() string {
@@ -944,6 +946,19 @@ func (f *faviconCache) path(domain string) string {
 		return p
 	}
 	return ""
+}
+
+// asked notes the query on screen; current is whether it still is.
+func (f *faviconCache) asked(query string) {
+	f.mu.Lock()
+	f.query = query
+	f.mu.Unlock()
+}
+
+func (f *faviconCache) current(query string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.query == query
 }
 
 func (f *faviconCache) want(conn net.Conn, format uint8, query string, it *pb.QueryResponse_Item) {
@@ -992,7 +1007,9 @@ func (f *faviconCache) want(conn net.Conn, format uint8, query string, it *pb.Qu
 		}
 		f.mu.Unlock()
 
-		if ok && conn != nil {
+		// The update replaces the whole row, text included: only while the
+		// row is still this query's.
+		if ok && conn != nil && f.current(query) {
 			item.Icon = filepath.Join(f.dir(), domain+".png")
 			handlers.UpdateItem(format, query, conn, item)
 		}

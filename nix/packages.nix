@@ -335,7 +335,9 @@
         # The calculator (math, units, currencies, time zones) and commands
         # (system, Settings pages, window actions, script commands, "?" help)
         # providers are built the same way; their Go tests run here too.
+        # elephant-query-order.patch: results follow the last text typed.
         loft-elephant = pkgs.elephant.overrideAttrs (old: {
+          patches = (old.patches or [ ]) ++ [ ../launcher/elephant-query-order.patch ];
           postPatch = (old.postPatch or "") + ''
             for p in bangs calculator commands; do
               cp -r ${../launcher}/elephant-$p internal/providers/$p
@@ -345,7 +347,7 @@
           postBuild = (old.postBuild or "") + ''
             HOME=$TMPDIR XDG_CACHE_HOME=$TMPDIR/cache XDG_DATA_HOME=$TMPDIR/data \
               LOFT_BUILTIN_SCRIPTS=${../launcher/scripts} PATH=${pkgs.libqalculate}/bin:$PATH \
-              go test ./internal/providers/calculator ./internal/providers/commands
+              go test ./internal/comm ./internal/providers/bangs ./internal/providers/calculator ./internal/providers/commands
           '';
         });
 
