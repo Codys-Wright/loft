@@ -30,7 +30,7 @@
       "additionalProperties": false
     },
     "app": {
-      "description": "An app the space launches or gathers on a display, in column order (§4).",
+      "description": "An app the space launches or gathers on a display (§4).",
       "type": "object",
       "required": ["id"],
       "properties": {
@@ -40,8 +40,8 @@
         "match": { "$ref": "#/$defs/match" },
         "launch": { "description": "false: gather an existing window, never spawn one.", "type": ["boolean", "string"] },
         "cwd": { "description": "Where the app is spawned (default: the space's cwd). `~` is your home.", "type": "string" },
-        "open": { "enum": ["maximized", "fullscreen", "floating", "normal"] },
-        "width": { "description": "Column width as a proportion of the display.", "type": ["number", "string"], "exclusiveMinimum": 0, "maximum": 1 }
+        "open": { "description": "How its window opens. floating is from older documents and means normal: windows always float.", "enum": ["maximized", "fullscreen", "floating", "normal"] },
+        "width": { "description": "Kept from older documents (a column's share of the display). Nothing applies it.", "type": ["number", "string"], "exclusiveMinimum": 0, "maximum": 1 }
       },
       "additionalProperties": false
     },
@@ -94,18 +94,18 @@
           "properties": { "dnd": { "type": "boolean" }, "allow": { "type": "array", "items": { "type": "string" } } }
         },
         "target": {
-          "description": "Where keyboard focus lands on activation (§3.1): main, or stay on the display you were on when it is bound.",
+          "description": "Kept from older documents (which display got the keyboard focus). Nothing reads it.",
           "enum": ["main", "stay"]
         },
         "fold": {
-          "description": "A bound display that isn't connected (§3.3): stack its workspace below main's, gather its apps into main as columns, or skip it.",
+          "description": "A bound display that isn't connected (§3.3): its apps open on main's (stack; columns is an older name for the same), or aren't started (skip).",
           "enum": ["stack", "columns", "skip"]
         },
         "theme": {
           "type": ["object", "null"],
           "properties": { "theme": { "type": "string" }, "scope": { "enum": ["desktop", "all"] } }
         },
-        "facets": { "type": ["object", "null"] },
+        "facets": { "description": "Kept from older documents. Nothing reads it.", "type": ["object", "null"] },
         "wallpapers": { "type": ["object", "null"], "additionalProperties": { "type": "string" } },
         "startup": { "enum": ["first-activate", "login", "never"] },
         "cwd": { "description": "Where the space's apps are spawned (an app's own cwd wins). `~` is your home.", "type": "string" },

@@ -144,15 +144,23 @@ it as windows open, and when an app sets its title late. Nothing is written to K
 | `open-position` | `center` · `left` / `right` (that half) · `X,Y` |
 | `keep-above` | true/false |
 | `follow` | true: switch to it when it opens · false (default): it lands there, you stay |
+| `glass` | `opaque` (never faded) · `custom` (its own `opacity`) · `native` (the app draws its own see-through background) |
+| `opacity` / `opacity-unfocused` | 0–1, with `glass=custom` |
+| `block-out-from` | `screencast` or `screen-capture`: hidden from screenshots and recordings (KWin has one switch, so both mean both) |
 | `match-app-id` | regex replacing the exact key match (the key is then just the rule's name) |
 | `match-title` / `exclude-title` / `exclude-app-id` | regexes |
 
 Booleans also accept on/off/yes/no.
 
-**Saved, but nothing applies them on KWin yet:** `glass` (`opaque` · `custom` ·
-`native`), `opacity` / `opacity-unfocused` (0–1), `blur`, `square-corners`,
-`block-out-from`, and the global `loft windows glass …` and `loft windows opaque …`.
-Loft keeps the values. Tell the user this instead of promising a see-through window.
+**See-through windows** are off until the user turns them on: `loft windows glass on`
+(Settings → Window Rules → Translucent Windows). `loft windows opaque add APP-ID` keeps an app
+out of it; `glass=custom` fades one app even with the switch off. KWin fades the whole window,
+text included, and blurs only behind apps that ask for it, so what is behind shows through
+sharp. Full screen windows stay opaque, and Reduce Transparency turns all of it off
+(docs/KWIN.md §4.23).
+
+**Saved, but without effect on KWin:** `blur` and `square-corners`. Tell the user this
+instead of promising blur behind a window.
 
 **Gone:** `open-floating` and `default-column-width`. KWin windows always float; use
 `open-size` and `open-position`. Old files and Nix configs that still have them load
@@ -277,12 +285,13 @@ runs `LOFT_SESSION=NAME loft --dev mcp` and exercises the tools.
 ## Trying it in a test session
 
 ```sh
-nix run <loft checkout or github:Codys-Wright/loft>#dev -- --session NAME "$PWD" &   # headless KWin, isolated state
+nix run .#safe -- nix run .#dev -- --session NAME "$PWD" &   # in a Loft checkout: headless KWin, isolated state
 until [ -f "$XDG_RUNTIME_DIR/loft-dev-NAME/session.env" ]; do sleep 0.2; done; sleep 10
+nix run .#safe -- bash                                        # the rest in here: it can't reach the live desktop
 LOFT_SESSION=NAME loft --dev windows rule org.kde.kwrite open-maximized=true
 loft-input -s NAME spawn kwrite
 loft-shot -s NAME --max 1200 --out /tmp/NAME.png      # look at where it opened
-nix run …#dev -- --stop NAME
+nix run .#dev -- --stop NAME
 ```
 
 The `loft-drive` skill covers screenshots and input in test sessions.
