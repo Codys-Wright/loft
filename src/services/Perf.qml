@@ -239,7 +239,40 @@ echo $n`, "sh", String(root.pid), String(Math.floor(Quickshell.launchTime.getTim
     Timer {
         interval: 4000
         running: true
-        onTriggered: leftovers.running = true
+        onTriggered: {
+            leftovers.running = true;
+            root.trimLogs();
+        }
+    }
+
+    // ── Quickshell's detailed log ────────────────────────────────────────
+    // Every debug message of Quickshell's own goes to log.qslog under
+    // $XDG_RUNTIME_DIR, which is memory, and no option limits it (0.3.2):
+    // 213 MB in 28 hours, most of it the application list, read again at any
+    // change in a folder above one that holds applications (/nix/store).
+    // So: empty ours when it is large, and remove those of shells that ended
+    // over a day ago. The readable log.log beside it stays.
+    function trimLogs() {
+        logs.running = true;
+    }
+    Process {
+        id: logs
+        command: ["sh", "-c", `
+for l in "$1"/quickshell/by-pid/*; do
+  f=$l/log.qslog; p=\${l##*/}
+  [ -f "$f" ] || continue
+  if [ "$p" = "$2" ]; then
+    [ "$(($(stat -Lc %b "$f") / 2048))" -lt "$3" ] || truncate -s 0 "$f"
+  elif [ ! -d "/proc/$p" ] && [ -n "$(find -L "$f" -mmin +1440)" ]; then
+    rm -f "$f"
+  fi
+done`, "sh", Quickshell.env("XDG_RUNTIME_DIR") ?? "", String(root.pid), Quickshell.env("LOFT_SHELL_LOG_MB") || "64"]
+    }
+    Timer {
+        interval: 3600000
+        running: true
+        repeat: true
+        onTriggered: root.trimLogs()
     }
 
     // ── Trouble ──────────────────────────────────────────────────────────
@@ -322,6 +355,10 @@ echo $n`, "sh", String(root.pid), String(Math.floor(Quickshell.launchTime.getTim
         // {pid, uptime, reloads, cpu, cpuAvg, rssMB, cpuWaitMs, faultsPerS, lag{p50,p99,max,stalls}, videos{…}, children, troubled, hints}
         function status(): string {
             return JSON.stringify(root.status());
+        }
+        // What it does by itself every hour.
+        function trimLogs(): void {
+            root.trimLogs();
         }
     }
 }

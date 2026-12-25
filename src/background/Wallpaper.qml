@@ -18,7 +18,9 @@ PanelWindow {
     screen: modelData
 
     WlrLayershell.layer: WlrLayer.Background
-    WlrLayershell.namespace: "loft:wallpaper"
+    // KWin takes a surface with this very name for the desktop: its overview
+    // shows it behind the windows (black without one), and Show Desktop keeps it.
+    WlrLayershell.namespace: "desktop"
     exclusionMode: ExclusionMode.Ignore
     anchors {
         top: true

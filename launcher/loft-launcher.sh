@@ -133,6 +133,8 @@ case "${1:-open}" in
     # A socket left by an elephant that was killed would have walker connect
     # to nothing until the new one listens.
     rm -f "${XDG_RUNTIME_DIR:-/tmp}/elephant/elephant.sock"
+    # elephant only watches app folders that are there when it starts.
+    mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/applications" || true
     elephant &
     elephant_pid=$!
     trap 'kill $elephant_pid 2>/dev/null' EXIT INT TERM

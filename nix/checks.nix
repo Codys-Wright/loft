@@ -84,7 +84,7 @@
 #   app-icons       app icon candidates (src/services/appicons.js): names deduplicated,
 #                   each themed lookup once (misses too), order-independent entry signature
 #   quick-changes   a second change while the command for the first runs isn't lost: Media Tools'
-#                   files, the key repeat, the Cleaner's schedule (real services, slow fakes)
+#                   files, the key repeat, the Cleaner's schedule, Open at Login (real services, slow fakes)
 #   icon-threads    TemplateIcon (tray icons) loads theme icons on the GUI thread only, and
 #                   still tells badges from symbolic icons: the real component, offscreen,
 #                   with an image provider that records each request's thread

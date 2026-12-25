@@ -62,7 +62,7 @@ fi
 
 # one FILE N: run a scenario in its own session, print its result.
 one() {
-  local f="$1" name art t0=$SECONDS why="" errs rc known
+  local f="$1" name art t0=$SECONDS why="" errs rc known allow
   name="$(basename "$f" .sh)"; art="$out/$name"; mkdir -p "$art"
   session="e2e-$$-$2"
   trap 'stop_session' EXIT
@@ -70,6 +70,8 @@ one() {
   known="$(sed -n 's/^# known-failing: *//p' "$f" | head -1)"
   session_args="$(sed -n 's/^# session: *//p' "$f" | head -1)"
   session_args="${session_args//@ART@/$art}"
+  allow="$(sed -n 's/^# allow: *//p' "$f" | head -1)"
+  [ -z "$allow" ] || E2E_ALLOW="${E2E_ALLOW:+$E2E_ALLOW|}$allow"
   system_mocks="$(sed -n 's/^# system: *//p' "$f" | head -1)" system_bus="" mocks=()
   if ! start_session > "$art/start.log" 2>&1; then
     why="session not ready: $(tail -1 "$art/start.log")"

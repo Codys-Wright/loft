@@ -74,10 +74,21 @@ Scope {
         function onShortcutKey(id, state) {
             if (id !== "quit")
                 return;
+            if (state !== "repeated")
+                heard.setText(`${Date.now()}\n`);
             if (state === "pressed" && Shortcuts.skip("⌘Q"))
                 return;
             QuitGuard.shortcut(state);
         }
+    }
+
+    // Tells the bind's command that the shell has this keypress, however late
+    // the command itself is: else it would close the next window as well.
+    FileView {
+        id: heard
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/loft/quit-heard`
+        preload: false
+        printErrors: false
     }
 
     // ── IPC ──────────────────────────────────────────────────────────────
@@ -89,8 +100,9 @@ Scope {
 
         function key(): void {
             // KWin reported this keypress itself (press/release,
-            // onShortcutKey below): this is its slower twin.
-            if (Compositor.shortcutRecent("quit", 1500))
+            // onShortcutKey below): this is its slower twin, seconds late
+            // when the machine is busy.
+            if (Compositor.shortcutRecent("quit", 10000))
                 return;
             // An app left alone (Settings → Keyboard Shortcuts): ⌘Q does
             // nothing rather than closing the game / VM / remote desktop.

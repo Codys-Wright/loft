@@ -100,6 +100,8 @@ fn parse(verb: &str, args: &[String]) -> Result<Vec<Chord>> {
 
 pub fn run(verb: &str, args: &[String]) -> Result<()> {
     let chords = parse(verb, args)?;
+    // The shortcut that asked for this may still be held.
+    crate::held::wait_released(std::time::Duration::from_secs(2));
     let conn = Connection::connect_to_env().context("connecting to Wayland")?;
     let (globals, mut queue) = registry_queue_init::<State>(&conn).context("listing Wayland globals")?;
     let input: OrgKdeKwinFakeInput = globals

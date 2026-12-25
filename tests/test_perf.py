@@ -3,6 +3,7 @@
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -48,6 +49,49 @@ class PlanTest(unittest.TestCase):
         self.assertTrue(wallvideo.worth_it(self.INFO, wallvideo.plan(self.INFO, (0, 0, 1, 1), (5120, 2560))))  # 10-bit → 8-bit
         smaller = wallvideo.plan(eight, (0, 0, 1, 1), (1280, 720))
         self.assertTrue(wallvideo.worth_it(eight, smaller))
+
+
+class StallsTest(unittest.TestCase):
+    """A program that idles in poll(), and in between computes and waits for a thread."""
+
+    PROGRAM = """
+import select, threading, time
+idle = lambda ms: select.poll().poll(ms)
+never = threading.Lock(); never.acquire()
+while True:
+    idle(300)
+    end = time.thread_time() + 0.12
+    while time.thread_time() < end: pass
+    idle(300)
+    never.acquire(timeout=0.25)
+"""
+
+    def test_each_stall_and_its_cause(self):
+        p = subprocess.Popen([sys.executable, "-c", self.PROGRAM])
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        live = []
+        try:
+            stalls = doctor.watch_stalls(p.pid, 4, 100, live.append)
+        except PermissionError:
+            self.skipTest("may not look at another process here")
+        self.assertEqual(stalls, live)
+        computing = [s for s in stalls if s["why"].get("computing", 0) >= 100]
+        thread = [s for s in stalls if any("another thread" in k and v >= 150 for k, v in s["why"].items())]
+        self.assertTrue(computing, stalls)
+        self.assertTrue(thread, stalls)
+        for s in thread:
+            self.assertLess(s["why"].get("computing", 0), 100)
+
+    def test_an_idle_program_has_none(self):
+        p = subprocess.Popen([sys.executable, "-c", "import select; select.poll().poll(60000)"])
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        try:
+            doctor.watch_stalls(p.pid, 1, 100)  # it starts
+            self.assertEqual(doctor.watch_stalls(p.pid, 1.5, 100), [])
+        except PermissionError:
+            self.skipTest("may not look at another process here")
 
 
 @unittest.skipUnless(HAVE_FFMPEG, "needs ffmpeg")

@@ -46,6 +46,10 @@ assert.deepStrictEqual(plan([twins[0], out("DP-2", -900, { enabled: false, logic
 for (const pending of [{ "DP-1": { off: true }, "DP-2": { primary: true } }, { "DP-2": { primary: true }, "DP-1": { off: true } }])
     assert.deepStrictEqual(plan(twins, pending).previous, { "DP-1": { off: false, primary: true }, "DP-2": {} });
 
+// The primary display turned off, and nothing said about another.
+assert.deepStrictEqual(plan(twins, { "DP-1": { off: true } }).previous, { "DP-1": { off: false, primary: true } });
+assert.deepStrictEqual(plan(twins, { "DP-2": { off: true } }).previous, { "DP-2": { off: false } });
+
 // One that was off goes off again, with nothing else to restore.
 const off = [twins[0], out("DP-2", 2560, { enabled: false, logical: null })];
 assert.deepStrictEqual(plan(off, { "DP-2": { off: false, scale: 1 } }).previous, { "DP-2": { off: true } });

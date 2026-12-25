@@ -112,6 +112,7 @@ start_session() {
     case "$(cat "/proc/$p/comm")" in *loft-input*) tr '\0' '\n' < "/proc/$p/cmdline" | head -1; break ;; esac
   done 2> /dev/null)"
   [ -x "$input_bin" ] || die "loft-input not found" || return 1
+  cp "$here/stand-ins/"* "$XDG_RUNTIME_DIR/loft-dev-$session/bin/" || return 1
   load_keys || { echo "Loft's shortcuts did not load"; return 1; }
   echo "loft-kwin: $(for p in $(session_pids); do readlink "/proc/$p/exe"; done 2> /dev/null | grep loft-kwin | head -1)"
   sleep 3 # the held input devices settle (loft-dev's input-hold.txt)

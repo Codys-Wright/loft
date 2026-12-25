@@ -1,5 +1,5 @@
 #!/bin/sh
-# loft media probe / clean scan / clean schedule set, each slow.
+# loft media probe / clean scan / clean schedule set / dock autostart, each slow.
 case "$1 $2" in
   "media probe")
     sleep 0.5; shift 2
@@ -12,4 +12,11 @@ case "$1 $2" in
     echo "{\"caches\": [], \"schedule\": {\"every\": \"$every\", \"olderThanDays\": $days, \"categories\": [\"group:Apps\"]}}" ;;
   "clean schedule") # set --every E --older-than N …
     sleep 0.5; echo "$5 $7" > "$T/schedule"; echo '{}' ;;
+  "dock autostart") # list | set ID on|off; `on` takes longer
+    mkdir -p "$T/login"
+    case "$3 $5" in
+      list*) l="$(ls "$T/login" | sed 's/.*/"&"/' | paste -sd,)"; sleep 0.3; echo "{\"enabled\": [$l]}" ;;
+      *on) sleep 1; : > "$T/login/$4" ;;
+      *) sleep 0.2; rm -f "$T/login/$4" ;;
+    esac ;;
 esac

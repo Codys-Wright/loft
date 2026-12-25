@@ -15,13 +15,18 @@ Singleton {
     property string output: ""
     readonly property bool open: output !== ""
 
+    // Off (Settings → Features): its shortcut must not leave it "open", to
+    // pop up when the module is switched on again.
+    readonly property bool enabled: Features.on("launchpad")
+    onEnabledChanged: close()
+
     function focusedOutput() {
         return Compositor.focusedWorkspace?.output ?? Quickshell.screens[0]?.name ?? "";
     }
 
     function toggle(screenName) {
         const s = screenName || focusedOutput();
-        output = output === s ? "" : s;
+        output = !enabled || output === s ? "" : s;
     }
 
     function close() {
@@ -67,7 +72,8 @@ Singleton {
             root.toggle("");
         }
         function open(): void {
-            root.output = root.focusedOutput();
+            if (root.enabled)
+                root.output = root.focusedOutput();
         }
         function close(): void {
             root.close();
