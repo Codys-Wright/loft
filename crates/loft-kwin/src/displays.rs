@@ -453,19 +453,29 @@ fn doctor() -> String {
     std::env::var("LOFT_KSCREEN_DOCTOR").unwrap_or_else(|_| "kscreen-doctor".into())
 }
 
+/// Why KWin didn't take the change: kscreen-doctor prints it and exits 0.
+fn refused(text: &str) -> Option<String> {
+    let text = strip_ansi(text);
+    let (_, why) = text.split_once("applying config failed!")?;
+    Some(why.lines().next().unwrap_or_default().trim().to_string())
+}
+
 fn run_doctor(args: &[String]) -> Result<String> {
     let out = Command::new(doctor())
         .args(args)
         .output()
         .with_context(|| format!("can't run {}", doctor()))?;
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+    let stderr = String::from_utf8_lossy(&out.stderr);
     if !out.status.success() {
-        let err = String::from_utf8_lossy(&out.stderr);
         bail!(
             "kscreen-doctor {}: {}",
             args.join(" "),
-            strip_ansi(err.trim())
+            strip_ansi(stderr.trim())
         );
+    }
+    if let Some(why) = refused(&stdout).or_else(|| refused(&stderr)) {
+        bail!("KWin refused it: {why}");
     }
     Ok(stdout)
 }
@@ -515,6 +525,17 @@ pub fn run(args: &[String]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refused_change_is_an_error_though_the_exit_code_is_0() {
+        let said =
+            "applying config failed! Position of enabled output WL-1 is negative (-1,400, 0)\n";
+        assert_eq!(
+            refused(said).as_deref(),
+            Some("Position of enabled output WL-1 is negative (-1,400, 0)")
+        );
+        assert_eq!(refused("{\"outputs\":[]}"), None);
+    }
 
     // What kscreen-doctor 6.8.2 printed in a nested KWin 6.8.2 session with
     // --output-count 2 (cut to the fields we read), plus a real monitor's
