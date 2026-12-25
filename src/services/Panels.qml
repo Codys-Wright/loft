@@ -45,6 +45,22 @@ Singleton {
         property string controlCenterScreen: ""
         property string ccExpanded: ""
         property bool ccEditing: false
+
+        onControlCenterOpenChanged: root.closeDisabled()
+        onWallpaperPickerOpenChanged: root.closeDisabled()
+    }
+
+    // A panel whose module is off (Settings → Features) can't stay "open": it
+    // would pop up when the module is switched on again.
+    readonly property bool controlCenterOn: Features.on("controlcenter")
+    readonly property bool wallpaperPickerOn: Features.on("wallpaperPicker")
+    onControlCenterOnChanged: closeDisabled()
+    onWallpaperPickerOnChanged: closeDisabled()
+    function closeDisabled() {
+        if (!controlCenterOn)
+            controlCenterOpen = false;
+        if (!wallpaperPickerOn)
+            wallpaperPickerOpen = false;
     }
 
     function toggleControlCenter(screenName) {
