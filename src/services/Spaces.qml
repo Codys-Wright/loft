@@ -262,9 +262,12 @@ Singleton {
 
     // Do Not Disturb: a space with `focus.dnd` turns it on and remembers
     // what it was; leaving it restores that, unless the user changed it in
-    // the meantime.
+    // the meantime. The setting counts at once too, not only at the next
+    // switch: edited, linked, or Spaces turned off.
+    readonly property bool wantDnd: !!focusPolicy?.dnd
+    onWantDndChanged: applyFocus()
     function applyFocus() {
-        const want = !!focusPolicy?.dnd;
+        const want = wantDnd;
         if (want && !persist.dndBySpace) {
             persist.dndBefore = Panels.doNotDisturb;
             persist.dndBySpace = true;
