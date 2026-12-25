@@ -13,7 +13,7 @@ import qs.services
 //     from 20 s after the shell (re)loads.
 //   - CPU % and RSS from /proc/self/stat and /proc/self/statm every 5 s.
 //   - what usually costs: video wallpapers loaded / playing and how they
-//     decode (VideoWallpapers), wallpaper surfaces, child processes,
+//     decode (VideoWallpapers), child processes,
 //     reloads.
 //
 // `qs ipc call perf status` returns it as JSON; `loft doctor perf` prints
@@ -309,7 +309,6 @@ echo $n`, "sh", String(root.pid), String(Math.floor(Quickshell.launchTime.getTim
                 copies: Object.keys(v.variants).filter(k => v.variants[k] !== "").length,
                 players: v.playerList
             },
-            surfaces: WorkspaceWallpapers.keys.length,
             children: childCount,
             leftoversKilled: leftoversKilled,
             troubled: troubled,
@@ -320,7 +319,7 @@ echo $n`, "sh", String(root.pid), String(Math.floor(Quickshell.launchTime.getTim
     IpcHandler {
         target: "perf"
 
-        // {pid, uptime, reloads, cpu, cpuAvg, rssMB, cpuWaitMs, faultsPerS, lag{p50,p99,max,stalls}, videos{…}, surfaces, children, troubled, hints}
+        // {pid, uptime, reloads, cpu, cpuAvg, rssMB, cpuWaitMs, faultsPerS, lag{p50,p99,max,stalls}, videos{…}, children, troubled, hints}
         function status(): string {
             return JSON.stringify(root.status());
         }

@@ -3,7 +3,7 @@
 Asks the running shell (`quickshell ipc … call perf status`, src/services/
 Perf.qml) for its own numbers: CPU % and RSS, main-thread (event loop) lag
 p50 / p99 / max over the last 30 s, video wallpapers loaded / playing and how
-they decode, wallpaper surfaces, child processes, reloads. Then adds what the
+they decode, child processes, reloads. Then adds what the
 shell can't see itself: its child processes by name (duplicates after a
 reload, zombies) and, from the journal, whether Qt has been copying video
 frames back to the CPU ("vaExportSurfaceHandle failed": the VAAPI zero-copy
@@ -132,7 +132,6 @@ def cmd_perf(ctx, a) -> None:
     for p in v.get("players", []):
         state = "playing" if p.get("playing") else ("held: " + p["held"] if p.get("held") else "paused")
         print(f"               {p.get('screen', '?'):<10} {state:<26} {'display copy' if p.get('copy') else 'original':<13} {p.get('size', '')}  {p.get('path', '')}")
-    print(f"surfaces     {s.get('surfaces', 0)} wallpaper surfaces")
     print(f"children     {len(kids)}: " + ", ".join(f"{k['name']}{' (zombie)' if k['state'] == 'Z' else ''}" for k in kids))
     if "cpuWaitMs" in s:
         print(f"host         waiting for a CPU core {s['cpuWaitMs']} ms/s · pages read back from swap or disk {s.get('faultsPerS', 0)}/s")

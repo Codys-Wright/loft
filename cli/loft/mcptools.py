@@ -91,7 +91,6 @@ SHELL_ALLOW: dict[str, frozenset[str]] = {
         "videowallpapers": "stats",
         "wallpaper": "toggle next prev sets applySet shuffle status refreshPlan",
         "windowrules": "status open opaque translucent glassOn glassOff toggleGlass toggleOpaqueFocused",
-        "wswallpapers": "stats",
     }.items()
 }
 

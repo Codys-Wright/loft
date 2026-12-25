@@ -174,12 +174,8 @@ Singleton {
                 property string directory: "~/Pictures/Wallpapers"
                 // Cycle through the theme's collection every N minutes (0 = off).
                 property real rotate: 0
-                // A different wallpaper of the collection per niri workspace.
+                // A different wallpaper of the collection per workspace.
                 property bool perWorkspace: false
-                // On a niri with per-workspace layers (niri-loft): each
-                // workspace's wallpaper slides with it and shows behind it in
-                // the overview (WorkspaceWallpapers). Off: swap on switch.
-                property bool moveWithWorkspaces: true
                 // Live (video) wallpapers (VideoWallpapers): "play", or
                 // "still" = only ever their still frame.
                 property string video: "play"

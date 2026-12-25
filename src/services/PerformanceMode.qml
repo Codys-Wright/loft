@@ -8,10 +8,7 @@ import Quickshell.Io
 //
 //   "off"          everything as configured
 //   "performance"  live wallpapers show their still frame with no video open
-//                  (no decoder frame pools: ~0.3–0.5 GB per playing screen),
-//                  and one wallpaper surface per screen instead of one per
-//                  nearby workspace (WorkspaceWallpapers steps aside; the
-//                  wallpaper swaps on switch instead of sliding)
+//                  (no decoder frame pools: ~0.3–0.5 GB per playing screen)
 //   "ultra"        no wallpaper images at all: each screen is one flat
 //                  surface in the theme's background color, and the shell's
 //                  surfaces stop asking for blur (blurring a flat color
@@ -24,7 +21,7 @@ Singleton {
 
     readonly property var modes: ["off", "performance", "ultra"]
     readonly property string mode: modes.includes(Settings.performance.mode) ? Settings.performance.mode : "off"
-    // Any performance mode: no videos, one surface per screen.
+    // Any performance mode: no videos.
     readonly property bool on: mode !== "off"
     // Flat colors, no blur.
     readonly property bool ultra: mode === "ultra"

@@ -93,18 +93,8 @@ ColumnLayout {
         }
 
         SettingsRow {
-            label: "Wallpapers move with workspaces"
-            hint: WorkspaceWallpapers.supported ? "Each workspace's wallpaper slides with it when you switch, and shows behind it in the overview" : "Not available under KWin: the wallpaper is swapped when you switch"
-            SettingsSwitch {
-                enabled: WorkspaceWallpapers.supported
-                checked: WorkspaceWallpapers.supported && Settings.wallpaper.moveWithWorkspaces
-                onToggled: on => Settings.wallpaper.moveWithWorkspaces = on
-            }
-        }
-
-        SettingsRow {
             label: "Performance mode"
-            hint: PerformanceMode.ultra ? "Flat background colors, no images or videos, no blur: the least GPU memory" : PerformanceMode.on ? "Still wallpapers with no video open, one surface per screen (the wallpaper swaps on switch instead of sliding)" : "Wallpapers as set below. Performance and Ultra give back the GPU memory they use"
+            hint: PerformanceMode.ultra ? "Flat background colors, no images or videos, no blur: the least GPU memory" : PerformanceMode.on ? "Still wallpapers with no video open" : "Wallpapers as set below. Performance and Ultra give back the GPU memory they use"
             SettingsSegmented {
                 options: [
                     { value: "off", label: "Off" },
