@@ -1,0 +1,4 @@
+#!/bin/sh
+# loft capture join OUT PART…: a slow join of the first recording.
+grep -q A "$4" && sleep 3
+mv "$4" "$3"

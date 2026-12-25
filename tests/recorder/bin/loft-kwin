@@ -1,0 +1,4 @@
+#!/bin/sh
+# loft-kwin record screen OUTPUT FILE: "records" until SIGINT.
+trap 'echo "$3" > "$4"; exit 0' INT
+while :; do sleep 0.05; done

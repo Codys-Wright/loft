@@ -53,6 +53,8 @@ Singleton {
     property bool stopping: false
     // Resumed while the paused part was still being written.
     property bool resumeWanted: false
+    // Stopped recordings waiting to be joined: [{ out, parts }].
+    property var joins: []
 
     // opts: { output: name } or { geometry: "x,y WxH" (logical, like slurp),
     // scale: device pixels per logical pixel (KWin; default 1) } or
@@ -144,20 +146,31 @@ Singleton {
         const list = parts.map(p => p.mic !== "" ? `${p.video}:${p.mic}` : p.video);
         active = false;
         paused = false;
-        join.command = ["loft", "capture", "join", output].concat(list);
+        joins = joins.concat([{ out: output, parts: list }]);
+        nextJoin();
+    }
+
+    // One at a time: the next recording can stop while this one is joined.
+    function nextJoin() {
+        if (join.out !== "" || joins.length === 0)
+            return;
+        const [j, ...rest] = joins;
+        joins = rest;
+        join.out = j.out;
+        join.command = ["loft", "capture", "join", j.out].concat(j.parts);
         join.running = true;
     }
 
-    function done(ok) {
+    function done(path, ok) {
         Notifications.show({
             appName: "Screen Recording",
             appIcon: "media-record",
             summary: ok ? "Recording saved" : "Recording failed",
-            body: output.replace(Quickshell.env("HOME"), "~"),
+            body: path.replace(Quickshell.env("HOME"), "~"),
             image: "",
             actions: []
         });
-        finished(output, ok);
+        finished(path, ok);
     }
 
     Process {
@@ -208,7 +221,13 @@ Singleton {
 
     Process {
         id: join
-        onExited: code => root.done(code === 0)
+        property string out: ""
+        onExited: code => {
+            const path = out;
+            out = "";
+            root.done(path, code === 0);
+            root.nextJoin();
+        }
     }
 
     Timer {
