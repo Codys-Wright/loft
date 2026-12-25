@@ -74,7 +74,8 @@
 #   keepawake       which logind locks Keep Awake takes (src/services/keepawake.js)
 #   names           names in lists: apps without one show and sort by their app ID
 #                   (src/services/names.js), and no name sort in src/ goes around it
-#   capture-modes   the capture selector's saved mode (src/capture/capturemodes.js)
+#   capture-modes   the capture selector's saved mode, and that captures and exported clips
+#                   never replace each other (src/capture/capturemodes.js)
 #   island-paging   the Dynamic Island's wheel / swipe paging (src/island/paging.js: one
 #                   page per notch or swipe) and that its WheelHandlers take every device
 #                   and both axes
