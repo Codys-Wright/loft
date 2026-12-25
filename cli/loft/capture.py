@@ -547,7 +547,7 @@ def zoom_exprs(segs: list[dict], fps: float, offset: float = 0.0) -> dict[str, s
 
 def probe(path: str) -> dict:
     r = subprocess.run(
-        ["ffprobe", "-v", "error", "-print_format", "json", "-show_entries", "format=duration:stream=codec_type,width,height,avg_frame_rate,r_frame_rate", path],
+        ["ffprobe", "-v", "error", "-print_format", "json", "-show_entries", "format=duration:stream=codec_type,width,height,avg_frame_rate,r_frame_rate,sample_rate,channels", path],
         capture_output=True,
         text=True,
     )
@@ -570,6 +570,7 @@ def probe(path: str) -> dict:
         "height": int(v.get("height") or 0),
         "fps": fps,
         "audio": any(s.get("codec_type") == "audio" for s in info.get("streams", [])),
+        "tracks": [(s.get("sample_rate"), s.get("channels")) for s in info.get("streams", []) if s.get("codec_type") == "audio"],
     }
 
 
@@ -739,6 +740,15 @@ def mux_mic_command(video: str, mic: str, out: str) -> list[str]:
     ]  # fmt: skip
 
 
+def even_sound_command(video: str, have: int, want: int, seconds: float, out: str) -> list[str]:
+    """The same picture with `want` sound tracks in one format: its own `have`,
+    then silent ones."""
+    cmd = ["ffmpeg", "-v", "error", "-y", "-i", video, "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-map", "0:v"]
+    for i in range(want):
+        cmd += ["-map", f"0:a:{i}" if i < have else "1:a"]
+    return cmd + ["-c:v", "copy", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-t", f"{seconds:.3f}", out]
+
+
 def concat_list(paths: list[str]) -> str:
     """ffmpeg's concat demuxer list (single quotes escaped its way)."""
     return "".join("file '{}'\n".format(str(Path(p).resolve()).replace("'", "'\\''")) for p in paths)
@@ -758,33 +768,36 @@ def concat_command(listfile: str, out: str, sizes: list[tuple[int, int]]) -> lis
 def join_parts(out: str, parts: list[tuple[str, str | None]]) -> dict:
     """Join a recording's parts ((video, mic or None) in order) into `out`.
     Parts with no video (a recorder that failed at once) are skipped; the
-    part files are removed once `out` is written."""
+    part files are removed once `out` is written. A mic that can't be put
+    into its part stays as a file of its own."""
     t = time.monotonic()
     used: list[str] = []
-    sizes: list[tuple[int, int]] = []
+    infos: list[dict] = []
     leftovers: list[str] = []
     for video, mic in parts:
-        if mic:
-            leftovers.append(mic)
         if not os.path.exists(video) or os.path.getsize(video) == 0:
-            leftovers.append(video)
+            leftovers += [video, mic] if mic else [video]
             continue
         try:
             info = probe(video)
         except SystemExit:
-            leftovers.append(video)
+            leftovers += [video, mic] if mic else [video]
             continue
         if not info["width"]:
-            leftovers.append(video)
+            leftovers += [video, mic] if mic else [video]
             continue
         if mic and os.path.exists(mic) and os.path.getsize(mic) > 0:
             muxed = re.sub(r"\.mp4$", "", video) + ".muxing.mp4"
             if subprocess.run(mux_mic_command(video, mic, muxed)).returncode == 0:
                 os.replace(muxed, video)
+                leftovers.append(mic)
+                info = probe(video)
             elif os.path.exists(muxed):
                 os.remove(muxed)
+        elif mic:
+            leftovers.append(mic)
         used.append(video)
-        sizes.append((info["width"], info["height"]))
+        infos.append(info)
     if not used:
         for f in leftovers:
             if os.path.exists(f):
@@ -793,10 +806,21 @@ def join_parts(out: str, parts: list[tuple[str, str | None]]) -> dict:
     if len(used) == 1:
         os.replace(used[0], out)
     else:
+        # Joining keeps the first part's tracks only, in its format: with the
+        # mic switched on during a pause, all it said would be gone.
+        want = max(len(i["tracks"]) for i in infos)
+        if any(i["tracks"] != infos[0]["tracks"] for i in infos):
+            for video, info in zip(used, infos):
+                even = re.sub(r"\.mp4$", "", video) + ".sound.mp4"
+                if subprocess.run(even_sound_command(video, len(info["tracks"]), want, info["duration"], even)).returncode != 0:
+                    if os.path.exists(even):
+                        os.remove(even)
+                    raise SystemExit(f"loft: joining {len(used)} parts into {out} failed")
+                os.replace(even, video)
         listfile = re.sub(r"\.mp4$", "", out) + ".parts.txt"
         Path(listfile).write_text(concat_list(used))
         try:
-            r = subprocess.run(concat_command(listfile, out, sizes))
+            r = subprocess.run(concat_command(listfile, out, [(i["width"], i["height"]) for i in infos]))
         finally:
             os.remove(listfile)
         if r.returncode != 0:
