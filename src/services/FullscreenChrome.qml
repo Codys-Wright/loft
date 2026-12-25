@@ -5,8 +5,8 @@ import Quickshell
 import Quickshell.Io
 
 // The menu bar and the Dynamic Island in full screen, as on macOS: while a
-// display shows a fullscreen window (Displays.fullscreenOn: niri's
-// fullscreen, not maximized-to-edges) its bar and island slide away; the
+// display shows a fullscreen window (Displays.fullscreenOn: not a
+// maximized one) its bar and island slide away; the
 // pointer resting at the very top edge of that display slides the bar back
 // down over the app (Bar.qml: a 1 px input strip, a short dwell), with the
 // island in it. It goes away again once the pointer leaves the bar, the

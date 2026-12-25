@@ -272,7 +272,7 @@ Singleton {
         exec(["mkdir", "-p", screenshotDir], () => Compositor.screenshotWindow(w.id, out, cfg.showPointer));
     }
 
-    // A finished image capture of ours (niri's own come via screenshotTaken).
+    // A finished image capture of ours (a window's comes via screenshotTaken).
     function shotDone(path) {
         if (cfg.copyToClipboard)
             exec(["sh", "-c", 'wl-copy --type image/png < "$1"', "sh", path]);

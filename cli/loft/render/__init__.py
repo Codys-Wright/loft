@@ -16,7 +16,6 @@ the same name.
     kitty       kitty.conf             colors material typography                kitty
     ghostty     ghostty.conf           colors material typography                ghostty
     walker      walker.css             colors material launcher                  —
-    noctalia    noctalia.json          colors                                    —
     spotify     spicetify.ini          colors                                    spotify
     kdecoration kdecoration.ini        colors                                    — (the plugin watches it)
 
@@ -33,7 +32,7 @@ from pathlib import Path
 
 from ..facets.model import Catalog
 from ..facets.resolve import Resolved
-from . import compose, gtk, kdecoration, manifest, noctalia, qt, shell, spotify, terminal, walker, wallpapers
+from . import compose, gtk, kdecoration, manifest, qt, shell, spotify, terminal, walker, wallpapers
 from .spotify import spicetify_scheme  # noqa: F401  (tests, spotify tooling)
 from .unit import Source, Unit
 
@@ -46,7 +45,6 @@ UNITS: list[Unit] = [
     terminal.KITTY,
     terminal.GHOSTTY,
     walker.UNIT,
-    noctalia.UNIT,
     spotify.UNIT,
     kdecoration.UNIT,
 ]

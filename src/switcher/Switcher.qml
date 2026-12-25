@@ -225,7 +225,7 @@ PanelWindow {
         }
         Keys.onReleased: event => {
             // ⌘ let go → commit. ⌘ is Super, the Level3 key (AltGr /
-            // Mode_switch) with lv3:lwin_switch, or Alt when niri is nested.
+            // Mode_switch) with lv3:lwin_switch, or Alt.
             // Not in the windows mode: ⌃↓ arrives with a Mod that xremap
             // lets go of at once.
             if ([Qt.Key_Alt, Qt.Key_AltGr, Qt.Key_Mode_switch, Qt.Key_Super_L, Qt.Key_Super_R, Qt.Key_Meta, Qt.Key_Control].includes(event.key))

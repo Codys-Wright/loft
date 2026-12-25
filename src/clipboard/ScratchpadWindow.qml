@@ -9,8 +9,8 @@ import "glyphs.js" as G
 // Scratchpad (Mod+Shift+N): tabbed Markdown notes in a floating glass
 // window, autosaved as you type. Ctrl+N new tab, Ctrl+W close tab,
 // Ctrl+Tab next tab, Ctrl+E preview, Ctrl+S export to the export folder
-// (Settings → Clipboard & Files), Escape hides. niri floats it by title
-// (niri/base.kdl). Data: services/Scratchpad.qml.
+// (Settings → Clipboard & Files), Escape hides.
+// Data: services/Scratchpad.qml.
 FloatingWindow {
     id: window
 

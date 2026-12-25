@@ -9,8 +9,7 @@ import Quickshell.Services.Notifications
 // queue the island shows. Do Not Disturb keeps notifications in the history
 // without bannering them.
 //
-// When niri runs nested inside another desktop, that desktop already owns
-// the bus name and this server stays inactive; `qs ipc call notifications
+// When another daemon already owns the bus name this server stays inactive; `qs ipc call notifications
 // test` injects a sample banner to work on the UI anyway.
 Singleton {
     id: root
@@ -56,9 +55,7 @@ Singleton {
     }
 
     // How long a banner stays (hovering holds it): 3 s; 1.5 s for passing
-    // confirmations, transient ones and niri's "Screenshot captured" (niri
-    // only notifies after encoding the PNG, a couple of seconds after the
-    // shutter), and for every banner while more are waiting.
+    // confirmations (transient ones), and for every banner while more are waiting.
     // Settings → Notifications sets the normal length (NotificationConfig).
     // A critical battery's warning stays as long as it can be cancelled.
     function duration(n) {
@@ -67,7 +64,7 @@ Singleton {
         const base = Math.max(1, NotificationConfig.bannerSeconds) * 1000;
         if (!n)
             return base;
-        return queue.length > 1 || n.transient === true || n.appName === "niri" ? Math.min(1500, base) : base;
+        return queue.length > 1 || n.transient === true ? Math.min(1500, base) : base;
     }
 
     function isCriticalBattery(n) {

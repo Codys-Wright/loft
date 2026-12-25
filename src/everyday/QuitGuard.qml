@@ -7,10 +7,9 @@ import qs.services
 
 // Quit protection: hold ⌘Q to quit (Chrome's "Hold ⌘Q to quit").
 //
-// niri runs the bind, not the app: Mod+Q / Super+Q (and Alt+F4, which
-// xremap's macOS layout sends for ⌘Q) call `quit keyAt <ms>` (niri/shell-binds).
-// niri has no key-release events for binds, but it repeats a held bind
-// (repeat-delay, then repeat-rate, throttled by the bind's cooldown-ms), and
+// KWin runs the bind, not the app: Mod+Q / Super+Q (and Alt+F4, which
+// xremap's macOS layout sends for ⌘Q) call `quit keyAt <ms>`
+// (shortcuts/shell-binds.kdl.in). A held bind repeats, and
 // xremap re-sends a held ⌘Q as fresh Alt+F4 presses — so a hold is a burst
 // of calls, and a release is the burst stopping:
 //
@@ -24,8 +23,7 @@ import qs.services
 // Apps without protection keep the old behavior (close the focused window),
 // once per burst, so a held key no longer closes window after window.
 //
-// Under KWin (docs/KWIN.md §4.13) the
-// key also comes as press / repeat / release (Compositor.shortcutKey →
+// The key (docs/KWIN.md §4.13) also comes as press / repeat / release (Compositor.shortcutKey →
 // shortcut()): KWin repeats a held shortcut too, so the repeats drive the
 // hold as above, but the release cancels at once, and between the press and
 // the first repeat (the keyboard's repeat delay, however long) the key is

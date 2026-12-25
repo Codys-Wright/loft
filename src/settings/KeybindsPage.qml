@@ -142,10 +142,7 @@ ColumnLayout {
         const key = /invalid key: ([^\n]+)/.exec(e);
         if (key)
             return `There is no key called “${key[1].trim()}” — nothing was changed.`;
-        if (!e.startsWith("niri rejected"))
-            return e;
-        const points = e.split("\n").filter(l => l.includes("×")).map(l => l.replace(/^.*×\s*/, "").trim());
-        return `It was rejected (${points[points.length - 1] ?? "invalid config"}) — nothing was changed.`;
+        return e;
     }
 
     function startRecording(id) {
