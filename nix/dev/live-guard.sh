@@ -27,6 +27,26 @@ live_sockets() {
   [ -z "${DISPLAY:-}" ] || echo "DISPLAY=$DISPLAY"
 }
 
+# owner_vars: the owner's LOFT_* settings in this environment, one a line. They
+# name real files (LOFT_LIBRARY, LOFT_SPOTIFY_DIR), which a session would then
+# write. LOFT_DEV_* are loft-dev's own.
+owner_vars() {
+  local v
+  while read -r v; do
+    case "$v" in LOFT_DEV_*) ;; LOFT_*) echo "$v" ;; esac
+  done < <(compgen -e)
+}
+
+# keep_home_safe HOME WRITABLE_DIR...: sets the array home_args, the bwrap
+# arguments that make HOME read-only except those dirs (a dir may be inside it).
+keep_home_safe() {
+  local d
+  home_args=()
+  if [ "$1" != / ] && [ -d "$1" ]; then home_args+=(--ro-bind "$1" "$1"); fi
+  shift
+  for d in "$@"; do home_args+=(--bind "$d" "$d"); done
+}
+
 # refuse_live WHO: exit 3 when the live desktop is in reach. There is no way
 # to switch it off.
 refuse_live() {

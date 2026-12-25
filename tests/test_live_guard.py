@@ -94,6 +94,23 @@ class LiveGuard(unittest.TestCase):
         r = self.run_(self.dev, "--session", "t", self.dir)
         self.assertIn("not a Loft checkout", r.stderr)
 
+    def test_the_owners_settings_stay_out(self):
+        r = self.run_("-c", '. "$0"; owner_vars', GUARD, LOFT_LIBRARY="/x", LOFT_SPOTIFY_DIR="/y", LOFT_DEV_KWIN="/z", XLOFT_A="1")
+        self.assertEqual(r.stdout.split(), ["LOFT_LIBRARY", "LOFT_SPOTIFY_DIR"], r.stderr)
+        self.assertIn("owner_vars", (ROOT / "nix/dev/loft-dev.sh").read_text())
+
+    def test_the_home_is_read_only(self):
+        bwrap = next((p for d in os.environ["PATH"].split(":") if (p := Path(d) / "bwrap").exists()), None)
+        if not bwrap or subprocess.run([bwrap, "--dev-bind", "/", "/", "true"], capture_output=True).returncode:
+            self.skipTest("no working bwrap here")
+        home = self.dir / "home"
+        (home / "art").mkdir(parents=True)
+        (home / "lib").mkdir()
+        r = self.run_("-c", 'b=$1; h=$2; . "$0"; keep_home_safe "$h" "$h/art"; '
+                      '"$b" --dev-bind / / "${home_args[@]}" sh -c \'echo x > "$1/lib/f"; echo x > "$1/f"; echo x > "$1/art/f"\' _ "$h"', GUARD, bwrap, home)
+        self.assertEqual([str(p.relative_to(home)) for p in home.rglob("f")], ["art/f"], r.stderr)
+        self.assertIn('keep_home_safe "$HOME"', (ROOT / "nix/dev/loft-dev.sh").read_text())
+
     def test_the_harness_asks_no_systemd(self):
         for f in ("nix/dev/loft-dev.sh", "nix/dev/spotlight-timing.sh", "tests/e2e/lib.sh", "tests/e2e/run"):
             text = (ROOT / f).read_text()

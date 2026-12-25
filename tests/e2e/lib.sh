@@ -59,7 +59,7 @@ start_session() {
   held_file="$XDG_RUNTIME_DIR/loft-dev-$session/held-keys"
   mkdir -p "${held_file%/*}"; chmod 700 "${held_file%/*}"; : > "$held_file"
   # shellcheck disable=SC2086 # a scenario's `# session:` line is several words
-  "$dev" --session "$session" --compositor kwin --kwin-env "LOFT_DEV_HELD_KEYS=$held_file" ${session_args:-} "$root" & dev_pid=$!
+  "$dev" --session "$session" --compositor kwin --writable "$art" --kwin-env "LOFT_DEV_HELD_KEYS=$held_file" ${session_args:-} "$root" & dev_pid=$!
   local end=$((SECONDS + ready_timeout)) p
   until [ -f "$(session_env)" ] && shell_ready > /dev/null 2>&1; do
     kill -0 "$dev_pid" 2> /dev/null || die "loft-dev exited early" || return 1

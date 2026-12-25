@@ -25,7 +25,8 @@
 usage() {
   cat >&2 <<'EOF'
 usage: loft-dev [--session NAME] [--shell loft|plasma] [--size WxH] [--output-count N]
-                [--keep-home] [--kwin-scale S] [--power] [--kwin-env NAME=VALUE]… [CHECKOUT]
+                [--keep-home] [--kwin-scale S] [--power] [--kwin-env NAME=VALUE]…
+                [--writable DIR]… [CHECKOUT]
        loft-dev --list
        loft-dev --stop NAME
 
@@ -62,6 +63,8 @@ It refuses to start where a live bus or display can be reached. Run it as
   --kwin-env NAME=VALUE    extra environment for the whole session
                            (repeatable), e.g. a build's plugins first:
                            QT_PLUGIN_PATH=$PWD/result/lib/qt-6/plugins:$QT_PLUGIN_PATH
+  --writable DIR           a dir under your $HOME the session may write (all
+                           else there is read-only in it)
   LOFT_DEV_KWIN=PATH       run this kwin_wayland (or package dir with
                            bin/kwin_wayland) instead of the system's, e.g.
                            $(nix build .#loft-kwin-patched --print-out-paths)
@@ -83,6 +86,7 @@ kshell=loft
 output_count=1
 keep_home=0
 kwin_env=()
+writable=()
 kwin_scale=1
 power=0
 action=run
@@ -98,6 +102,9 @@ while [ $# -gt 0 ]; do
     --keep-home) keep_home=1; shift ;;
     --kwin-scale) [ $# -ge 2 ] || usage; kwin_scale="$2"; shift 2 ;;
     --power) power=1; shift ;;
+    --writable)
+      [ -d "${2:-}" ] || { echo "loft-dev: --writable wants a directory" >&2; exit 2; }
+      writable+=("$(realpath "$2")"); shift 2 ;;
     --kwin-env)
       [ $# -ge 2 ] || usage
       [[ "$2" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] || { echo "loft-dev: --kwin-env wants NAME=VALUE" >&2; exit 2; }
@@ -443,10 +450,14 @@ EOF
   # QT_FORCE_STDERR_LOGGING: Qt would log to the system's journal, not session.log.
   # Its Xwayland's sockets are its own: another session's guard must not take
   # them for a live display.
-  local inner own_x=()
+  local inner own_x=() clean=() v home_args
   [ ! -d /tmp/.X11-unix ] || own_x=(--perms 1777 --tmpfs /tmp/.X11-unix)
+  # Your files: the session doesn't get your LOFT_* settings (--kwin-env passes
+  # one on purpose), and your home is read-only in it, whatever names it.
+  while read -r v; do clean+=(-u "$v"); done < <(owner_vars)
+  keep_home_safe "$HOME" "$dir" "${writable[@]}"
   : > "$dir/session.log"
-  env PATH="$path" \
+  env "${clean[@]}" PATH="$path" \
     LOFT_DEV_DIR="$dir" LOFT_DEV_ROOT="$root" LOFT_DEV_SHELL="$kshell" \
     LOFT_DEV_NODE="$node" LOFT_DEV_SWAY=@SWAY@ LOFT_DEV_KWIN="$kwin_bin" \
     LOFT_DEV_KAMD="$kamd" LOFT_DEV_W="$w" LOFT_DEV_H="$h" \
@@ -458,7 +469,7 @@ EOF
     QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi \
     QT_FORCE_STDERR_LOGGING=1 \
     "${kwin_env[@]}" \
-    bwrap --dev-bind / / "${own_x[@]}" --unshare-pid --proc /proc --die-with-parent -- \
+    bwrap --dev-bind / / "${home_args[@]}" "${own_x[@]}" --unshare-pid --proc /proc --die-with-parent -- \
     bash "$dir/kwin-run.sh" < /dev/null >> "$dir/session.log" 2>&1 9>&- &
   inner=$!
   # However this ends, the session ends with it.
