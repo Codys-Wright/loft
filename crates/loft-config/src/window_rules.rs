@@ -13,13 +13,21 @@
 //! }
 //! ```
 //!
-//! - `window-glass`: the user's global values; a missing one falls back to
-//!   the theme's (`windows` in `<state>/current/theme.json`, the material
-//!   facet's `windows`), then to [`GlassTheme::default`]. `defaults-off`:
+//! - `window-glass`: the user's global values; a missing opacity falls back
+//!   to the theme's (`windows` in `<state>/current/theme.json`, the material
+//!   facet's `windows`), then to [`GlassTheme::default`]. Only the user turns
+//!   it on: themes made their windows see-through for a compositor that
+//!   blurs behind them, and KWin blurs only where an app asks. `defaults-off`:
 //!   built-in "keep opaque" entries ([`DEFAULT_OPAQUE`]) the user turned off.
 //! - `glass` per app: absent = the global look; `opaque`; `custom` = its own
-//!   `opacity` / `opacity-unfocused`; `native` = opaque + blur, for apps that
-//!   draw their own translucent background.
+//!   `opacity` / `opacity-unfocused` (also with the global look off);
+//!   `native` = left at 100 %, for apps that draw their own translucent
+//!   background. Applied by loft-bridge.js from [`kwin_looks`].
+//! - `block-out-from`: hidden from screenshots and screencasts alike (KWin
+//!   has one switch for both).
+//! - `square-corners` and `blur` (global and per app) are kept but do nothing: KWin
+//!   can't blur behind a window that doesn't ask for it, and the corners are
+//!   the decoration's.
 //!
 //! **Where a window opens** (docs/KWIN.md §4.17), done by loft-bridge.js from
 //! [`kwin_rules`]. A record's key is the app id it matches exactly, unless
@@ -231,29 +239,32 @@ pub struct GlassTheme {
     pub focused: f64,
     pub unfocused: f64,
     pub blur: bool,
+    /// Reduce Transparency: nothing is see-through, whatever the user set.
+    pub reduced: bool,
 }
 
 impl Default for GlassTheme {
-    /// Matches cli/loft/facets/defaults/material.json `windows`.
+    /// Opacities as in cli/loft/facets/defaults/material.json `windows`.
     fn default() -> Self {
         GlassTheme {
-            enabled: true,
+            enabled: false,
             focused: 0.9,
             unfocused: 0.8,
             blur: true,
+            reduced: false,
         }
     }
 }
 
 impl GlassTheme {
-    /// `windows` of the rendered theme.json (`translucent`, `opacity.focused`,
-    /// `opacity.unfocused`, `blur`); missing keys keep the defaults.
+    /// `windows` of the rendered theme.json (`opacity.focused`,
+    /// `opacity.unfocused`, `blur`; not `translucent`, see the module's
+    /// `window-glass`) and `transparency.reduced`; missing keys keep the
+    /// defaults.
     pub fn from_theme_json(v: &Value) -> Self {
         let mut g = GlassTheme::default();
+        g.reduced = v.pointer("/transparency/reduced").and_then(Value::as_bool) == Some(true);
         let Some(w) = v.get("windows") else { return g };
-        if let Some(b) = w.get("translucent").and_then(Value::as_bool) {
-            g.enabled = b;
-        }
         if let Some(f) = w.pointer("/opacity/focused").and_then(Value::as_f64) {
             g.focused = clamp(f);
         }
@@ -305,6 +316,7 @@ pub fn effective(ov: &Overrides, theme: &GlassTheme) -> GlassTheme {
             g.blur = b;
         }
     }
+    g.enabled &= !g.reduced;
     g
 }
 
@@ -559,6 +571,55 @@ pub fn kwin_rules(ov: &Overrides, roles: &RoleMap) -> Value {
     Value::Array(out)
 }
 
+/// How open windows look, as loft-bridge.js applies it: the global opacity
+/// (`null` = off) and what overrides it, later entries winning. An entry
+/// matches by app id or by title; `titles` of a built-in one match any app.
+/// `noCapture` hides the window from screenshots and screencasts.
+/// Reduce Transparency: no opacity at all.
+pub fn kwin_looks(ov: &Overrides, theme: &GlassTheme) -> Value {
+    let g = effective(ov, theme);
+    let mut apps = Vec::new();
+    if g.enabled {
+        let off = defaults_off(ov);
+        // The shell's own windows have their own glass.
+        apps.push(json!({ "appIds": ["^org\\.quickshell$"], "focused": 1.0, "unfocused": 1.0 }));
+        for d in DEFAULT_OPAQUE {
+            if !off.iter().any(|o| o == d.id) {
+                apps.push(json!({ "appIds": d.app_ids, "titles": d.titles, "focused": 1.0, "unfocused": 1.0 }));
+            }
+        }
+    }
+    for (app, rec) in rules(ov) {
+        let no_capture = str_field(rec, "block-out-from").is_some();
+        let opacity = match str_field(rec, "glass") {
+            _ if g.reduced => None,
+            Some("opaque" | "native") => Some((1.0, 1.0)),
+            Some("custom") => {
+                let f = |k: &str| rec.get(k).and_then(Value::as_f64).map(clamp);
+                let focused = f("opacity").unwrap_or(g.focused);
+                Some((focused, f("opacity-unfocused").unwrap_or(focused)))
+            }
+            _ => None,
+        };
+        if opacity.is_none() && !no_capture {
+            continue;
+        }
+        apps.push(json!({
+            "appIds": [app_id_regex(app, rec)],
+            "title": str_field(rec, "match-title"),
+            "excludeAppId": str_field(rec, "exclude-app-id"),
+            "excludeTitle": str_field(rec, "exclude-title"),
+            "focused": opacity.map(|o| o.0),
+            "unfocused": opacity.map(|o| o.1),
+            "noCapture": no_capture,
+        }));
+    }
+    let global = g
+        .enabled
+        .then(|| json!({ "focused": g.focused, "unfocused": g.unfocused }));
+    json!({ "global": global, "apps": apps })
+}
+
 fn validate_field(app: &str, k: &str, v: &Value) -> Result<()> {
     let ok = match k {
         "open-on-workspace" | "open-on-output" | "open-on-activity" => v.is_string(),
@@ -789,6 +850,57 @@ mod tests {
     }
 
     #[test]
+    fn looks_for_kwin() {
+        let theme = GlassTheme::from_theme_json(&json!({
+            "windows": { "translucent": true, "opacity": { "focused": 0.95, "unfocused": 0.7 }, "blur": true }
+        }));
+        // A theme alone fades nothing; an app's own opacity still counts.
+        let mut o = ov(json!({ "window-rules": {
+            "code": { "glass": "custom", "opacity": 0.9 },
+            "foot": { "glass": "native" },
+            "zen": { "open-maximized": true },
+        }}));
+        let v = kwin_looks(&o, &theme);
+        assert_eq!(v["global"], Value::Null);
+        assert_eq!(v["apps"].as_array().unwrap().len(), 2);
+        assert_eq!(v["apps"][0]["appIds"], json!(["^code$"]));
+        assert_eq!(v["apps"][0]["unfocused"], 0.9);
+        assert_eq!(v["apps"][1]["focused"], 1.0);
+
+        // On: the theme's opacities, the user's over them, the built-in list.
+        apply_glass(
+            &mut o,
+            json!({ "enabled": true, "focused": 0.8, "defaults-off": ["mpv"] })
+                .as_object()
+                .unwrap(),
+        )
+        .unwrap();
+        let v = kwin_looks(&o, &theme);
+        assert_eq!(v["global"], json!({ "focused": 0.8, "unfocused": 0.7 }));
+        let ids = v["apps"].to_string();
+        assert!(ids.contains("quickshell") && ids.contains("^vlc$") && !ids.contains("^mpv$"));
+
+        // Reduce Transparency wins over all of it, but hides nothing.
+        apply_rules(
+            &mut o,
+            json!({ "zen": { "block-out-from": "screencast" } })
+                .as_object()
+                .unwrap(),
+        )
+        .unwrap();
+        let reduced = GlassTheme {
+            reduced: true,
+            ..theme
+        };
+        let v = kwin_looks(&o, &reduced);
+        assert_eq!(v["global"], Value::Null);
+        assert_eq!(v["apps"].as_array().unwrap().len(), 1);
+        assert_eq!(v["apps"][0]["appIds"], json!(["^zen$"]));
+        assert_eq!(v["apps"][0]["noCapture"], true);
+        assert_eq!(v["apps"][0]["focused"], Value::Null);
+    }
+
+    #[test]
     fn merge_and_opaque_toggles() {
         let mut o = Overrides::default();
         apply_rules(
@@ -861,7 +973,7 @@ mod tests {
     #[test]
     fn theme_values() {
         let t = GlassTheme::from_theme_json(
-            &json!({ "windows": { "translucent": false, "opacity": { "focused": 0.9, "unfocused": 0.8 }, "blur": false } }),
+            &json!({ "windows": { "translucent": true, "opacity": { "focused": 0.9, "unfocused": 0.8 }, "blur": false } }),
         );
         assert_eq!(
             t,
@@ -869,7 +981,8 @@ mod tests {
                 enabled: false,
                 focused: 0.9,
                 unfocused: 0.8,
-                blur: false
+                blur: false,
+                reduced: false
             }
         );
         assert_eq!(

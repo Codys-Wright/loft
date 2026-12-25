@@ -175,7 +175,7 @@ ColumnLayout {
             spacing: 8
             Text {
                 Layout.fillWidth: true
-                text: "Back to the theme's translucency and the built-in opaque list? Every per-app rule here (Assign To included) is removed."
+                text: "Translucent windows off, the theme's opacity and the built-in opaque list? Every per-app rule here (Assign To included) is removed."
                 color: Theme.warn
                 font.family: Theme.fontUi
                 font.pixelSize: 12
@@ -197,7 +197,8 @@ ColumnLayout {
 
         SettingsRow {
             label: "Translucent windows"
-            hint: page.userG.enabled !== undefined ? "Yours — every window shows a frosted blur of what's behind it" : themeG.enabled ? "Following the theme — every window shows a frosted blur of what's behind it" : "Off in this theme (or Reduce Transparency)"
+            hint: Transparency.reduced ? "Off with Reduce transparency" : "Every app window shows what's behind it; full screen ones never do"
+            enabled: !Transparency.reduced
             SettingsSwitch {
                 checked: WindowRules.enabled
                 onToggled: on => WindowRules.setGlass({ enabled: on })
@@ -232,37 +233,27 @@ ColumnLayout {
             }
         }
 
-        SettingsRow {
-            label: "Blur behind windows"
-            hint: "Off: plain see-through (cheaper on the GPU)"
-            enabled: WindowRules.enabled
-            SettingsSwitch {
-                checked: page.g.blur === true
-                onToggled: on => WindowRules.setGlass({ blur: on })
-            }
-        }
-
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
             Text {
                 Layout.fillWidth: true
-                text: "A translucent window fades whole, text included. Apps that draw their own see-through background (a terminal's background opacity) look sharper with “App's own”. Video players and games are kept opaque below; keep any other app opaque from its dock menu (Window Rules ▸ Keep Opaque) or here."
+                text: "A translucent window fades whole, text included, and KWin blurs only behind apps that ask for it. Apps that draw their own see-through background (a terminal's background opacity) look sharper with “App's own”. Video players and games are kept opaque below; keep any other app opaque from its dock menu (Window Rules ▸ Keep Opaque) or here."
                 color: Theme.subtext
                 font.family: Theme.fontUi
                 font.pixelSize: 11
                 wrapMode: Text.Wrap
             }
             Text {
-                visible: page.userG.enabled !== undefined || page.userG.focused !== undefined || page.userG.unfocused !== undefined || page.userG.blur !== undefined
-                text: "Use the theme's"
+                visible: page.userG.enabled !== undefined || page.userG.focused !== undefined || page.userG.unfocused !== undefined
+                text: "Restore"
                 color: Theme.accent
                 font.family: Theme.fontUi
                 font.pixelSize: 12
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: WindowRules.setGlass({ enabled: null, focused: null, unfocused: null, blur: null })
+                    onClicked: WindowRules.setGlass({ enabled: null, focused: null, unfocused: null })
                 }
             }
         }
@@ -448,7 +439,7 @@ ColumnLayout {
                             case "custom":
                                 return "Its own opacity, even with translucent windows off";
                             case "native":
-                                return "Opaque, blurred behind: for apps that draw their own see-through background";
+                                return "Never faded: for apps that draw their own see-through background";
                             }
                             return appRow.builtin?.on ? "Default: opaque (built-in list)" : WindowRules.enabled ? "Default: the global look" : "Default: opaque (translucent windows are off)";
                         }
@@ -481,16 +472,6 @@ ColumnLayout {
                             value: appRow.rec["opacity-unfocused"] ?? appRow.rec.opacity ?? 0.8
                             format: v => page.pct(v)
                             onCommitted: v => WindowRules.setField(appRow.app, "opacity-unfocused", Math.round(v * 100) / 100)
-                        }
-                    }
-
-                    SettingsRow {
-                        label: "Blur behind"
-                        hint: appRow.rec.blur === undefined ? `Default: ${WindowRules.blurDefault(appRow.app) ? "on" : "off"}` : ""
-                        SettingsSegmented {
-                            options: [{ value: "default", label: "Default" }, { value: "on", label: "On" }, { value: "off", label: "Off" }]
-                            current: appRow.rec.blur === undefined ? "default" : appRow.rec.blur ? "on" : "off"
-                            onActivated: v => WindowRules.setField(appRow.app, "blur", v === "default" ? null : v === "on")
                         }
                     }
 
@@ -604,19 +585,11 @@ ColumnLayout {
                     WindowRulesError {}
 
                     SettingsRow {
-                        label: "Square corners"
-                        SettingsSwitch {
-                            checked: appRow.rec["square-corners"] === true
-                            onToggled: on => WindowRules.setField(appRow.app, "square-corners", on ? true : null)
-                        }
-                    }
-                    SettingsRow {
                         label: "Hide from screen capture"
-                        hint: "Blacked out in screencasts (or in screenshots too)"
-                        SettingsSelect {
-                            options: [{ value: "", label: "Never" }, { value: "screencast", label: "Screencasts" }, { value: "screen-capture", label: "All capture" }]
-                            current: appRow.rec["block-out-from"] ?? ""
-                            onActivated: v => WindowRules.setField(appRow.app, "block-out-from", v === "" ? null : v)
+                        hint: "Left out of screenshots, recordings and shared screens"
+                        SettingsSwitch {
+                            checked: (appRow.rec["block-out-from"] ?? "") !== ""
+                            onToggled: on => WindowRules.setField(appRow.app, "block-out-from", on ? "screen-capture" : null)
                         }
                     }
                     SettingsRow {

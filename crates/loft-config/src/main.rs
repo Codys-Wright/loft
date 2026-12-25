@@ -136,8 +136,8 @@ enum WindowsCmd {
     /// Everything the Window Rules page shows: the glass values (theme,
     /// yours, effective), the built-in opaque list, your per-app rules.
     List,
-    /// Translucent windows: `on`, `off`, `status` (default), or `reset` (back
-    /// to the theme's values). --focused / --unfocused / --blur set values.
+    /// Translucent windows: `on`, `off`, `status` (default), or `reset` (off,
+    /// with the theme's opacities). --focused / --unfocused set values.
     Glass {
         #[arg(value_parser = ["on", "off", "status", "reset"], default_value = "status")]
         state: String,
@@ -147,7 +147,7 @@ enum WindowsCmd {
         /// Opacity of the other windows, 0.05–1.
         #[arg(long)]
         unfocused: Option<f64>,
-        /// Blur what is behind translucent windows: on or off.
+        /// Kept, without effect: KWin blurs only where an app asks.
         #[arg(long, value_parser = ["on", "off"])]
         blur: Option<String>,
     },
@@ -165,8 +165,8 @@ enum WindowsCmd {
     /// Drop one app's rule, or (no app) every window rule and glass value.
     Reset { app_id: Option<String> },
     /// The rules that place windows, as loft-bridge.js applies them
-    /// (docs/KWIN.md §4.17): `{rules, roles, sources}`, with display roles
-    /// resolved on `--displays`.
+    /// (docs/KWIN.md §4.17), and how windows look (§4.23): `{rules, looks,
+    /// roles, sources}`, with display roles resolved on `--displays`.
     KwinRules {
         #[command(flatten)]
         displays: DisplaysArg,
@@ -415,8 +415,9 @@ fn run(cli: Cli) -> Result<()> {
                     let rs = loft_config::spaces::roles::roles(&displays.get()?, main.as_deref());
                     let v = json!({
                         "rules": wr::kwin_rules(&merged, &rs),
+                        "looks": wr::kwin_looks(&merged, &wr::GlassTheme::load(&paths.state)),
                         "roles": rs,
-                        "sources": [paths.json, wr::seed_path()],
+                        "sources": [paths.json, wr::seed_path(), paths.state.join("current/theme.json")],
                     });
                     print(j, &v, || {
                         serde_json::to_string_pretty(&v).unwrap_or_default()
