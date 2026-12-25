@@ -5,13 +5,13 @@
 # `nix flake check` on every push to main, and by hand (Actions → Checks →
 # Run workflow, or `gh workflow run checks.yml --ref <branch>`); not on pull
 # requests (too slow for every PR). nix/checks.nix is the whole gate. It
-# already covers the Rust crates: loft-niri, loft-appmenu, loft-sleep and
-# loft-input are buildRustPackage derivations that run their `cargo test` in
+# already covers the Rust crates: loft-kwin, loft-config, loft-appmenu,
+# loft-sleep and loft-input are buildRustPackage derivations that run their `cargo test` in
 # checkPhase, each with a `-clippy` sibling (-D warnings).
 #
 # Runs on THEBATTLESHIP's `github-loft` runner (label `loft`, declared in
 # Codys-Wright/nix-config hosts/THEBATTLESHIP/github-runners.nix). The job
-# builds through that host's Nix daemon, so niri-loft, the patched KWin and
+# builds through that host's Nix daemon, so the patched KWin and
 # the crates' deps are already in its /nix/store and only what a push changed
 # builds: a few minutes, against ~40 on a hosted runner, where the Magic Nix
 # Cache was throttled and nearly everything rebuilt. The repo is public, so
@@ -102,8 +102,8 @@ jobs:
     runs-on: ${{ inputs.hosted && 'ubuntu-latest' || fromJSON('["self-hosted", "loft"]') }}
     timeout-minutes: ${{ inputs.hosted && 120 || 60 }}
     steps:
-      # Hosted fallback only: niri-loft builds niri and runs its test suite;
-      # a cold build needs more than the ~14 GB the hosted image leaves free.
+      # Hosted fallback only: a cold build of the patched KWin and Qt Multimedia
+      # needs more than the ~14 GB the hosted image leaves free.
       - name: Free disk space
         if: inputs.hosted
         run: |
