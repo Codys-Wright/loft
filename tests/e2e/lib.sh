@@ -51,7 +51,8 @@ start_session() {
   started="$(date +%s)"; shell_pid=""; shell_path=""; input_bin=""
   held_file="$XDG_RUNTIME_DIR/loft-dev-$session/held-keys"
   mkdir -p "${held_file%/*}"; chmod 700 "${held_file%/*}"; : > "$held_file"
-  "$dev" --session "$session" --compositor kwin --kwin-env "LOFT_DEV_HELD_KEYS=$held_file" "$root" & dev_pid=$!
+  # shellcheck disable=SC2086 # a scenario's `# session:` line is several words
+  "$dev" --session "$session" --compositor kwin --kwin-env "LOFT_DEV_HELD_KEYS=$held_file" ${session_args:-} "$root" & dev_pid=$!
   local end=$((SECONDS + ready_timeout)) p
   until [ -f "$(session_env)" ] && shell_ready > /dev/null 2>&1; do
     kill -0 "$dev_pid" 2> /dev/null || die "loft-dev exited early" || return 1
@@ -213,6 +214,10 @@ wait_until() {
     sleep 0.2
   done
 }
+# children_cpu              CPU seconds of the shell's ended child processes so far
+children_cpu() { awk -v hz="$(getconf CLK_TCK)" '{ sub(/.*\) /, ""); print ($14 + $15) / hz }' "/proc/$shell_pid/stat"; }
+# at_most MAX N             N is a number, and no more than MAX
+at_most() { awk -v m="$1" -v n="$2" 'BEGIN { exit !(n ~ /^[0-9.]+$/ && n + 0 <= m + 0) }' || die "$2 is more than $1"; }
 # assert COMMAND...         assert_eq WANT GOT
 assert() { "$@" > /dev/null || die "assertion failed: $*"; }
 assert_eq() { [ "$1" = "$2" ] || die "expected '$1', got '$2'"; }

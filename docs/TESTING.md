@@ -389,6 +389,7 @@ Agents: this changes the person's desktop. Only start it when asked.
 tests/e2e/run                            # every scenario; --list names them, -j N at once
 tests/e2e/run settings                   # one, or a path to a .sh file
 E2E_ROOT=../other-checkout tests/e2e/run # another branch: its QML, loft-kwin and shortcuts
+E2E_DEV=/nix/store/…-loft-dev/bin/loft-dev tests/e2e/run # skip the build: only QML changed
 tests/e2e/selftest                       # the private-bus guard, against a dummy bus
 ```
 
@@ -410,9 +411,13 @@ assert_eq false "$(ipc motion status | jq .reduce)"   # shell IPC: TARGET FUNCTI
 
 Also `hold KEY [TAP...]` / `release`, `keys LINE...` (a timed sequence on one keyboard),
 `app NAME` / `active NAME` (a terminal, and who has the focus), `switcher_open`, `type_text`,
-`click X Y`, `shot FILE`, `assert COMMAND` and `in_session COMMAND` (never call `loft-kwin`,
+`click X Y`, `shot FILE`, `children_cpu` / `at_most MAX N` (what the shell's helpers cost),
+`assert COMMAND` and `in_session COMMAND` (never call `loft-kwin`,
 `qdbus` or `gdbus` without it: they would reach the live desktop). All are in
 `tests/e2e/lib.sh`; `tests/e2e/examples/hold-release.sh` is a short hold and release.
+
+A line `# session: OPTIONS` passes `loft-dev` options to that scenario's session, e.g.
+`--output-count 2` or `--kwin-env NAME=VALUE` (`@ART@` is the scenario's artifact dir).
 
 A line `# known-failing: REASON` keeps a scenario that fails today: it runs and is reported,
 but doesn't fail the run. Remove it when the run says it passes. A session that doesn't start
