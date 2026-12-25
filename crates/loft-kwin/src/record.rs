@@ -509,6 +509,17 @@ pub async fn run(req: &Request) -> Result<()> {
     if let Some(dir) = std::path::Path::new(&req.out).parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
     }
+    // Handlers first, before the probing: a stop that came during it was lost
+    // (or killed us), and the shell doesn't ask twice. A handled signal also
+    // resets to its default in the child, while an inherited SIG_IGN (a
+    // background job of a script) would stay and gst-launch would ignore our
+    // SIGINT.
+    let mut sigs = Signals {
+        int: signal(SignalKind::interrupt())?,
+        term: signal(SignalKind::terminate())?,
+        tstp: signal(SignalKind::from_raw(libc::SIGTSTP))?,
+        cont: signal(SignalKind::from_raw(libc::SIGCONT))?,
+    };
     // Probing (and the first plugin scan) runs while KWin sets the stream up.
     let requested = req.encoder;
     let chosen = tokio::spawn(choose(requested));
@@ -522,15 +533,6 @@ pub async fn run(req: &Request) -> Result<()> {
     let mut enc = chosen.await.unwrap_or(Encoder::X264);
     eprintln!("loft-kwin: recording PipeWire node {node} into {} ({})", req.out, enc.name());
 
-    // Handlers first: a disposition that's handled resets to the default in
-    // the child on exec, while an inherited SIG_IGN (a background job of a
-    // script) would stay and gst-launch would ignore our SIGINT.
-    let mut sigs = Signals {
-        int: signal(SignalKind::interrupt())?,
-        term: signal(SignalKind::terminate())?,
-        tstp: signal(SignalKind::from_raw(libc::SIGTSTP))?,
-        cont: signal(SignalKind::from_raw(libc::SIGCONT))?,
-    };
     let mut stop_asked = None;
     loop {
         match record_once(req, node, size, enc, &mut sigs, &mut events, &mut stop_asked).await? {

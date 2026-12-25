@@ -15,8 +15,7 @@ import "../services/quit.js" as Quit
 //   app      windows (focus) · recent files · New Window + .desktop actions ·
 //            Options ▸ (Keep in Dock, Open at Login, Show in Files, Assign
 //            To, Move to Desktop / Display) · Window Rules ▸ (Keep Opaque,
-//            Blur Behind Window, Always Open Floating, Translucent Windows,
-//            Window Rules…) · Show All Windows · Hide ·
+//            Translucent Windows, Window Rules…) · Show All Windows · Hide ·
 //            Hide Others · Quit (Alt: Force Quit)
 //   folder   Sort by ▸ · Display as ▸ · View content as ▸ · Open · Remove
 //   item     a stack item: Open · Show in Files · Quick Actions ▸ (Media Tools)
@@ -171,7 +170,7 @@ Singleton {
         items.push(sep("s-new"));
 
         items.push({ key: "options", label: "Options", enabled: true, submenu: true, children: optionItems(appId, section, screen) });
-        // Window Rules ▸: Keep Opaque, blur, … (WindowRules.qml).
+        // Window Rules ▸: Keep Opaque, … (WindowRules.qml).
         if (!own)
             items.push({ key: "window-rules", label: "Window Rules", enabled: true, submenu: true, children: WindowRules.menuItems(appId) });
 

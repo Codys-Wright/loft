@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.components
 import qs.services
+import "../services/fileurl.js" as FileUrl
 
 // A docked folder's contents, opened from its stack (macOS): a Fan of the
 // newest items curving up from the dock, a Grid of thumbnails, or a List.
@@ -81,7 +82,7 @@ PanelWindow {
     }
 
     function uri(path) {
-        return "file://" + path.split("/").map(encodeURIComponent).join("/");
+        return FileUrl.uri(path);
     }
 
     BackgroundEffect.blurRegion: blur
@@ -229,7 +230,7 @@ PanelWindow {
                         width: 56
                         height: 56
                         Drag.active: fdrag.drag.active
-                        Drag.imageSource: fr.modelData.thumb ? "file://" + fr.modelData.thumb : ""
+                        Drag.imageSource: fr.modelData.thumb ? FileUrl.source(fr.modelData.thumb) : ""
                     }
                 }
 
@@ -375,7 +376,7 @@ PanelWindow {
                         width: 64
                         height: 64
                         Drag.active: gdrag.drag.active
-                        Drag.imageSource: gcell.modelData.thumb ? "file://" + gcell.modelData.thumb : ""
+                        Drag.imageSource: gcell.modelData.thumb ? FileUrl.source(gcell.modelData.thumb) : ""
                     }
                 }
                 Text {

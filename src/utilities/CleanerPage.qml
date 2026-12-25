@@ -469,6 +469,7 @@ ColumnLayout {
     SettingsCard {
         id: schedCard
         spacing: 6
+        enabled: page.s !== null // until then it would show, and save, the defaults
 
         readonly property var cur: page.sched ?? {
             every: "weekly",

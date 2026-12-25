@@ -262,6 +262,18 @@ class FromShellBinds(unittest.TestCase):
             self.assertEqual(len(list((out / "actions").iterdir())), 1)
 
 
+class Stale(unittest.TestCase):
+    def test_dropped_and_moved_names(self):
+        def action(i, keys, text="x"):
+            return kwinkeys.Action(id=i, keys=keys, combo=keys, text=text, kind="exec", command=["true"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            old, new = Path(tmp) / "old", Path(tmp) / "new"
+            kwinkeys.write(old, [action("a", "Meta+A"), action("b", "Meta+B"), action("c", "Meta+C"), action("d", "Meta+D")])
+            kwinkeys.write(new, [action("a", "Meta+A", "renamed"), action("b", "Meta+Z"), action("d", "Meta+D"), action("e", "Meta+C")])
+            self.assertEqual(kwinkeys.stale(old, new), ["loft-b", "loft-c"])
+
+
 class Overrides(unittest.TestCase):
     def test_disabled_moved_custom_and_off(self):
         ov = {
@@ -406,6 +418,20 @@ class ClaimRelease(unittest.TestCase):
         self.assertEqual(self.bus.seqs[("kwin", "loft-switcher-cancel")], [[meta_esc]])
         kwinkeys.release(self.bus, self.record)
         self.assertEqual(self.bus.seqs[monitor], [[meta_esc]])
+
+    def test_a_key_loft_gives_up_goes_back_and_the_rest_stays_taken(self):
+        kwinkeys.claim(self.bus, self.names, self.record)
+        self.bus.seqs[("kwin", "loft-island-toggle")] = []  # switched off in Settings
+        names = self.names - {"loft-island-toggle"}
+        back = kwinkeys.give_back_unused(self.bus, names, self.record)
+        self.assertEqual([t["id"][0] for t in back], ["systemsettings.desktop"])
+        self.assertEqual(self.bus.seqs[("systemsettings.desktop", "_launch")], [[META_I], [0x10000F1]])
+        self.assertEqual(self.bus.seqs[("kwin", "Walk Through Windows")], [[ALT_TAB]])
+        self.assertEqual([t["id"][1] for t in json.loads(self.record.read_text())], ["Walk Through Windows"])
+        # Nothing changed: nothing to give back, and no other shortcut is written.
+        self.bus.calls.clear()
+        self.assertEqual(kwinkeys.give_back_unused(self.bus, names, self.record), [])
+        self.assertEqual(self.bus.calls, [])
 
     def test_second_claim_keeps_the_original_keys(self):
         """A restart without a release (crash) claims again: the record keeps

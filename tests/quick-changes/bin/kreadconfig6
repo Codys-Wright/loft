@@ -1,0 +1,3 @@
+#!/bin/sh
+# kreadconfig6 --file F --group G --key KEY --default VALUE
+cat "$T/$6" 2> /dev/null || echo "$8"

@@ -87,6 +87,21 @@ int main(int argc, char **argv)
     glyph->setProperty("source", "image://icon/glyph");
     check(glyph.get(), "icon changed back", "mask", 0.25);
 
+    // An icon that changes all day doesn't pile up in the canvas that reads it.
+    QObject *canvas = nullptr;
+    for (QObject *child : glyph->children())
+        if (child->inherits("QQuickCanvasItem"))
+            canvas = child;
+    if (!canvas)
+        qFatal("no canvas in TemplateIcon");
+    for (const char *old : { "image://icon/glyph", "image://icon/badge-2" }) {
+        bool held = true;
+        if (!QMetaObject::invokeMethod(canvas, "isImageLoaded", Q_RETURN_ARG(bool, held), Q_ARG(QUrl, QUrl(old))) || held) {
+            ++failures;
+            qWarning() << "FAIL the canvas still holds" << old;
+        }
+    }
+
     if (requests == 0 || offThread != 0) {
         ++failures;
         qWarning() << "FAIL" << offThread.load() << "of" << requests.load() << "icon loads ran off the GUI thread";

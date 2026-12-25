@@ -610,7 +610,9 @@ on `QT_PLUGIN_PATH`.
 
 **Shortcuts** (`cli/loft/kwinkeys.py`, `loft keys kwin render|claim|release`).
 `loft-plasma-shell.service` runs `loft-plasma-shortcuts load` after start and
-`unload` after stop:
+`unload` after stop, and the shell runs `reload` after each change in
+Settings → Keyboard Shortcuts (only the changed names are registered again, and keys Loft
+no longer uses go back to KDE):
 
 1. **render**: shortcuts/shell-binds.kdl.in (IPC command filled in) plus
    `<state>/overrides/desktop.json` (disabled keys dropped, moved and custom
@@ -1421,8 +1423,9 @@ switch off: Kvantum's file byte for byte as before and kdeglobals as before exce
     a row don't duplicate it;
   - answers `{"SpaceOpened": {space, activity, apps: [{app, display, window, spawn}],
     notes}}`; the notes become an island banner.
-- **When:** the first activation of a Space in the shell's life
-  (`startup: first-activate`, the default; `Spaces.persist.opened`), **Open** in
+- **When:** the first activation of a Space in the shell's life, by Loft or by KDE's own
+  keys and switcher (`startup: first-activate`, the default; `Spaces.persist.opened`;
+  the Space the session starts in isn't a switch), **Open** in
   Settings → Spaces & Windows → Spaces (switch + find + place + start), and `startup: login` Spaces once the
   Activities and the library are loaded (started in their Activity without switching:
   the script assigns the window's Activity, not the current one). Only Activities with

@@ -167,7 +167,7 @@ ColumnLayout {
 
         SettingsRow {
             label: "High temperature"
-            hint: "CPU or GPU for 20 s · shared with the island's overheat border"
+            hint: "For 20 s; the GPU counts only while its load is in the menu bar · shared with the island's overheat border"
             SettingsSwitch {
                 checked: page.cfg.alertTemp
                 onToggled: on => page.cfg.alertTemp = on

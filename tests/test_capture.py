@@ -530,6 +530,43 @@ class JoinPartsTest(unittest.TestCase):
             self.assertEqual((info["width"], info["height"]), (320, 240))
             self.assertAlmostEqual(info["duration"], 2.0, delta=0.2)
 
+    def loud(self, path, track, at):
+        """Whether half a second of an audio track has sound in it."""
+        r = subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", path, "-map", f"0:a:{track}", "-ss", str(at), "-t", "0.5", "-ac", "1", "-f", "s16le", "-"],
+            capture_output=True,
+        )
+        return any(b not in (0, 255) for b in r.stdout[1::2])
+
+    def test_sound_switched_during_a_pause_is_kept(self):
+        def part(path, rates):
+            args = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=30:duration=2"]
+            for rate in rates:
+                args += ["-f", "lavfi", "-i", f"sine=duration=2:sample_rate={rate},volume=8"]
+            for i in range(len(rates) + 1):
+                args += ["-map", str(i)]
+            subprocess.run(args + ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", path], check=True)
+
+        for first, second in (([], [48000]), ([48000], []), ([48000], [44100, 48000]), ([44100], [48000])):
+            with self.subTest(first=first, second=second), tempfile.TemporaryDirectory() as d:
+                a, b, out = f"{d}/r.part1.mp4", f"{d}/r.part2.mp4", f"{d}/r.mp4"
+                part(a, first)
+                part(b, second)
+                capture.join_parts(out, [(a, None), (b, None)])
+                self.assertAlmostEqual(self.duration(out), 4.0, delta=0.2)
+                for t in range(max(len(first), len(second))):
+                    self.assertEqual(self.loud(out, t, 0.7), t < len(first), f"track {t}, first part")
+                    self.assertEqual(self.loud(out, t, 2.7), t < len(second), f"track {t}, second part")
+                self.assertEqual(os.listdir(d), ["r.mp4"])
+
+    def test_a_mic_that_cannot_be_added_stays(self):
+        with tempfile.TemporaryDirectory() as d:
+            a, mic = f"{d}/r.part1.mp4", f"{d}/r.mic1.wav"
+            self.make(a, 1)
+            Path(mic).write_bytes(b"not a sound file")
+            capture.join_parts(f"{d}/r.mp4", [(a, mic)])
+            self.assertEqual(sorted(os.listdir(d)), ["r.mic1.wav", "r.mp4"])
+
     def test_nothing_recorded(self):
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaises(SystemExit):

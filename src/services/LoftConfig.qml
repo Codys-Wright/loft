@@ -77,10 +77,40 @@ Singleton {
         onExited: code => {
             if (code !== 0 && root.error === "")
                 root.error = `${root.bin} exited with ${code}`;
-            if (runner.job?.batch?.bind_ops)
+            if (runner.job?.batch?.bind_ops) {
                 root.refreshBinds();
+                if (code === 0)
+                    reloadLater.restart();
+            }
             root.next();
         }
+    }
+
+    // KWin has the shortcuts as a script it loads (docs/KWIN.md §4.5): load
+    // it again with the change. Several changes in a row make one reload.
+    property string keysError: ""
+    readonly property string keysScript: Quickshell.env("LOFT_PLASMA_SHORTCUTS") ?? ""
+
+    Timer {
+        id: reloadLater
+        interval: 300
+        onTriggered: {
+            if (root.keysScript === "")
+                return;
+            if (keysProc.running) // it may have read the file already
+                restart();
+            else
+                keysProc.running = true;
+        }
+    }
+
+    Process {
+        id: keysProc
+        command: [root.keysScript, "reload"]
+        stderr: StdioCollector {
+            id: keysErr
+        }
+        onExited: code => root.keysError = code === 0 ? "" : `The change is saved, but KWin didn't take it: ${keysErr.text.trim() || code}`
     }
 
     Process {

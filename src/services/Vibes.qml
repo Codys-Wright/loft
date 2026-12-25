@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "wallsets.js" as WallSets
+import "fileurl.js" as FileUrl
 
 // The active theme's vibe set and the user's choices from it.
 //
@@ -484,7 +485,7 @@ Singleton {
         if (!path)
             return "";
         const abs = path.startsWith("~/") ? Quickshell.env("HOME") + path.slice(1) : path;
-        return abs.startsWith("/") ? "file://" + abs : abs;
+        return abs.startsWith("/") ? FileUrl.source(abs) : abs;
     }
 
     // Whether this wallpaper is what the user sees now (for pickers).

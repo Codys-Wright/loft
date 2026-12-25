@@ -204,6 +204,8 @@ Singleton {
         // The first space found after a (re)start isn't a switch.
         if (prev !== null && active !== null) {
             activated(active, prev);
+            if (active.activity !== prev.activity)
+                firstSwitch(active);
             // Without the island, the on-screen pill says it (Osd.qml).
             if (!Features.on("island"))
                 Sound.announced(active.icon || "󰕰", active.name);
@@ -311,8 +313,13 @@ Singleton {
             return;
         lastError = "";
         Compositor.setActivity(a);
-        // The first activation in a session spins the space's apps up.
-        if ((s.startup ?? "first-activate") === "first-activate" && !opened(s.id))
+        firstSwitch(s);
+    }
+
+    // The first activation in a session spins the space's apps up, whoever
+    // switched: Loft, KDE's own keys (⌘1…9) or its activity switcher (derive).
+    function firstSwitch(s) {
+        if (sessionReady && s.startup === "first-activate" && !opened(s.id))
             spin(s, false);
     }
 

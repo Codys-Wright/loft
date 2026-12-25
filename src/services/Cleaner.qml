@@ -34,9 +34,15 @@ Singleton {
     onActiveChanged: if (active && scan === null)
         rescan()
 
+    // Asked for during a scan, which may have read what has changed since.
+    property bool rescanAfter: false
+
     function rescan() {
-        if (scanning)
+        if (scanning) {
+            rescanAfter = true;
             return;
+        }
+        rescanAfter = false;
         scanning = true;
         scanner.running = true;
     }
@@ -47,7 +53,10 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    root.scan = JSON.parse(text);
+                    const s0 = JSON.parse(text);
+                    if (root.scan && (root.rescanAfter || root.changing))
+                        s0.schedule = root.scan.schedule;
+                    root.scan = s0;
                     // Drop selections whose rows went away.
                     const ids = new Set(root.caches.map(c => c.id));
                     const s = {};
@@ -61,6 +70,8 @@ Singleton {
                 root.scanning = false;
             }
         }
+        onExited: if (root.rescanAfter)
+            root.rescan()
     }
 
     function toggle(id) {
@@ -155,6 +166,9 @@ Singleton {
 
     // { every, olderThanDays, categories, trashDays, retention } or null (off).
     function setSchedule(s) {
+        // At once: the next change starts from this one, not from the last scan.
+        if (scan)
+            scan = Object.assign({}, scan, { schedule: s });
         if (s === null) {
             run(["loft", "clean", "schedule", "off"]);
             return;
@@ -167,7 +181,19 @@ Singleton {
         run(argv);
     }
 
+    // One at a time, in order: each rewrites the same settings.
+    property var commands: []
+    readonly property bool changing: cmd.running || commands.length > 0
+
     function run(argv) {
+        commands = commands.concat([argv]);
+        if (!cmd.running)
+            nextCommand();
+    }
+
+    function nextCommand() {
+        const [argv, ...rest] = commands;
+        commands = rest;
         cmd.command = argv;
         cmd.running = true;
     }
@@ -181,8 +207,13 @@ Singleton {
                     if (r.systemctl)
                         root.notice = r.systemctl.join(" · ");
                 } catch (e) {}
-                root.rescan();
             }
+        }
+        onExited: {
+            if (root.commands.length > 0)
+                root.nextCommand();
+            else
+                root.rescan();
         }
     }
 

@@ -317,7 +317,7 @@ ColumnLayout {
 
         // Errors: ours (validation) and the config tree's.
         Repeater {
-            model: (page.lastError ? [page.lastError] : []).concat(LoftConfig.bindsData.errors ?? [])
+            model: [page.lastError, LoftConfig.keysError].filter(e => e !== "").concat(LoftConfig.bindsData.errors ?? [])
             delegate: Text {
                 required property string modelData
                 Layout.fillWidth: true

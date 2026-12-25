@@ -24,4 +24,9 @@ if [ "$got $names $files $parts" != "2 2 2 0" ]; then
   ls -R "$t/home/Videos" >&2
   exit 1
 fi
+if ! grep -q 'NOTICE Recording failed: no element x264enc$' "$t/log"; then
+  echo "recorder: a failed recording doesn't say why" >&2
+  cat "$t/log" >&2
+  exit 1
+fi
 echo "recorder: ok"

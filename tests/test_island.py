@@ -9,8 +9,12 @@ from __future__ import annotations
 import io
 import json
 import os
+import select
 import struct
+import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -236,6 +240,49 @@ class Evolution(Scratch):
 
 
 class Downloads(Scratch):
+    def watch(self, folder):
+        """The watcher the shell runs; what it says is read with `said`."""
+        env = dict(os.environ, PYTHONPATH=str(Path(island.__file__).parents[1]))
+        code = "import sys; from pathlib import Path; from loft import island; island.watch_downloads(Path(sys.argv[1]), 0.1, browser_history=False)"
+        p = subprocess.Popen([sys.executable, "-c", code, str(folder)], stdout=subprocess.PIPE, env=env)
+        self.addCleanup(p.stdout.close)
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        return p
+
+    def said(self, p, name, seconds=15):
+        """Whether the watcher names a download called `name` in time."""
+        end = time.monotonic() + seconds
+        while (left := end - time.monotonic()) > 0 and select.select([p.stdout], [], [], left)[0]:
+            # Unbuffered: select() doesn't see what a buffered reader holds.
+            if name.encode() in os.read(p.stdout.fileno(), 65536):
+                return True
+        return False
+
+    def test_replaced_folder_is_watched_again(self):
+        for how, take_away in {"deleted": Path.rmdir, "moved": lambda d: d.rename(d.with_name("old"))}.items():
+            with self.subTest(how):
+                d = self.tmp / how
+                d.mkdir()
+                p = self.watch(d)
+                self.assertTrue(self.said(p, '"active": []'))
+                time.sleep(0.3)  # nothing going on: it waits for the folder
+                take_away(d)
+                d.mkdir()
+                time.sleep(0.5)
+                (d / "one.zip.part").write_bytes(b"x")
+                self.assertTrue(self.said(p, "one.zip"))
+
+    def test_folder_that_comes_later_is_watched_not_polled(self):
+        d = self.tmp / "later"
+        p = self.watch(d)
+        self.assertTrue(self.said(p, '"active": []'))
+        d.mkdir()
+        (d / "one.zip.part").write_bytes(b"x")
+        self.assertTrue(self.said(p, "one.zip"))
+        fds = [os.readlink(f) for f in Path(f"/proc/{p.pid}/fd").iterdir()]
+        self.assertIn("anon_inode:inotify", fds)
+
     def test_progress_then_finished(self):
         d = self.tmp / "dl"
         d.mkdir()

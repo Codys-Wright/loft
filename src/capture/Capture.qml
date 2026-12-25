@@ -676,10 +676,9 @@ Singleton {
     }
 
     function exportGif(path) {
-        const out = path.replace(/\.[^./]+$/, "") + ".gif";
         busy = "Exporting GIF…";
         const fps = cfg.gifFps, width = cfg.gifWidth;
-        exec(["ffmpeg", "-v", "error", "-y", "-i", path, "-vf", `fps=${fps},scale='min(${width},iw)':-2:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, "-loop", "0", out], (code, _o, err) => {
+        exec(["sh", "-c", Modes.exportScript, "sh", path.replace(/\.[^./]+$/, ""), "gif", "-i", path, "-vf", `fps=${fps},scale='min(${width},iw)':-2:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, "-loop", "0"], (code, out, err) => {
             root.busy = "";
             if (code !== 0) {
                 root.failed("GIF export failed", err);
@@ -771,13 +770,14 @@ Singleton {
     }
     property string lastZoomExport: ""
 
-    // Cut [start, end] seconds into "<name>-trimmed.<ext>" (re-encodes video
-    // for a frame-exact start; audio tracks are kept).
+    // Cut [start, end] seconds into "<name>-trimmed.<ext>", -trimmed-2 … for
+    // another clip (re-encodes video for a frame-exact start; audio tracks are
+    // kept).
     function trim(path, start, end) {
         trimming = null;
-        const out = path.replace(/(\.[^./]+)$/, "-trimmed$1");
+        const [, base, ext] = /^(.*?)(?:\.([^./]+))?$/.exec(path);
         busy = "Trimming…";
-        exec(["ffmpeg", "-v", "error", "-y", "-ss", start.toFixed(3), "-to", end.toFixed(3), "-i", path, "-map", "0", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "copy", out], (code, _o, err) => {
+        exec(["sh", "-c", Modes.exportScript, "sh", `${base}-trimmed`, ext ?? "mp4", "-ss", start.toFixed(3), "-to", end.toFixed(3), "-i", path, "-map", "0", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "copy"], (code, out, err) => {
             root.busy = "";
             if (code !== 0) {
                 root.failed("Trim failed", err);

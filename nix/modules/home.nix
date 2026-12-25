@@ -370,6 +370,25 @@
             done
             unload
             ${lib.getExe sp.loft} keys kwin render --binds ${shellBinds} --out "$dir" || exit 1
+            run
+            ${lib.getExe sp.loft} keys kwin claim --names "$dir/names" --record ${lib.escapeShellArg kwinShortcutsTaken}
+        }
+        # Only what changed, so the other keys stop for a blink, not for the
+        # seconds a full load takes.
+        reload() {
+            ${pkgs.coreutils}/bin/rm -rf "$dir.new"
+            ${lib.getExe sp.loft} keys kwin render --binds ${shellBinds} --out "$dir.new" || exit 1
+            stale="$(${lib.getExe sp.loft} keys kwin stale --old "$dir" --new "$dir.new")" || exit 1
+            ${qdbus} org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "$script" >/dev/null 2>&1 || true
+            for name in $stale; do
+              ${qdbus} org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.unregister kwin "$name" >/dev/null 2>&1 || true
+            done
+            ${pkgs.coreutils}/bin/rm -rf "$dir"
+            ${pkgs.coreutils}/bin/mv "$dir.new" "$dir"
+            run
+            ${lib.getExe sp.loft} keys kwin claim --changed --names "$dir/names" --record ${lib.escapeShellArg kwinShortcutsTaken}
+        }
+        run() {
             id="$(${qdbus} org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$dir/$script.js" "$script")" || exit 1
             case "$id" in
               "" | -*) echo "loft-plasma-shortcuts: KWin didn't load $dir/$script.js" >&2; exit 1 ;;
@@ -378,7 +397,6 @@
             # (not Script$id.run: KWin reuses ids, so that path can name
             # another script, e.g. loft-kwin's bridge).
             ${qdbus} org.kde.KWin /Scripting org.kde.kwin.Scripting.start >/dev/null || exit 1
-            ${lib.getExe sp.loft} keys kwin claim --names "$dir/names" --record ${lib.escapeShellArg kwinShortcutsTaken}
         }
         # One verb at a time: loft-kwin's `heal` (crates/loft-kwin/src/heal.rs)
         # can come while the unit's load or unload runs.
@@ -388,6 +406,12 @@
         case "''${1:-}" in
           load)
             load
+            ;;
+          reload)
+            # Settings changed the shortcuts (src/services/LoftConfig.qml):
+            # unless Loft unloaded them.
+            [ -e "$dir/$script.js" ] || exit 0
+            reload
             ;;
           heal)
             # From loft-kwin (docs/KWIN.md §4.18) when KWin lost loft-keys:
@@ -406,7 +430,7 @@
             unload
             ${pkgs.coreutils}/bin/rm -rf "$dir"
             ;;
-          *) echo "usage: loft-plasma-shortcuts load|heal|unload" >&2; exit 2 ;;
+          *) echo "usage: loft-plasma-shortcuts load|reload|heal|unload" >&2; exit 2 ;;
         esac
       '';
       # What a shortcut runs: loft-plasma-key@<id>:<n>.service (the KWin
@@ -1097,7 +1121,8 @@
             Service.Environment = env ++ [
               "QS_DISABLE_CRASH_HANDLER=1"
               # loft-kwin's healer reloads Loft's shortcuts through it
-              # (`heal`, docs/KWIN.md §4.18).
+              # (`heal`, docs/KWIN.md §4.18), the shell after a change in
+              # Settings (`reload`, §4.5).
               "LOFT_PLASMA_SHORTCUTS=${plasmaShortcuts}"
             ];
             # First start: apply the configured theme if none is active yet.

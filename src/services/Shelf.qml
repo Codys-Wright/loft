@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "fileurl.js" as FileUrl
 
 // The Shelf: a place to park files, links and text while you go somewhere
 // else to drop them (clipboard/Shelf.qml is the surface). Items persist in
@@ -112,7 +113,7 @@ Singleton {
     // Copy an item to the clipboard (files as a file list, so file managers paste them).
     function copy(item) {
         if (item.kind === "file")
-            Clipboard.sh('printf "%s\\r\\n" "$1" | wl-copy --type text/uri-list >/dev/null 2>&1', ["file://" + encodeURI(item.value)]);
+            Clipboard.sh('printf "%s\\r\\n" "$1" | wl-copy --type text/uri-list >/dev/null 2>&1', [uriOf(item)]);
         else
             Clipboard.copyText(item.value);
     }
@@ -124,7 +125,7 @@ Singleton {
     }
 
     function uriOf(item) {
-        return item.kind === "file" ? "file://" + encodeURI(item.value) : item.value;
+        return item.kind === "file" ? FileUrl.uri(item.value) : item.value;
     }
 
     IpcHandler {
