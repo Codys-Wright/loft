@@ -2337,6 +2337,18 @@ build. Numbers from a nested session (KWin 6.8.2, GPU, 1600×1000), before → a
 
 Not tested on real hardware or the live desktop.
 
+### 4.24 Dock and tray menus from the keyboard
+
+The dock's and the tray's right-click menus don't take the keyboard: a layer surface with
+focus would turn the app's title bar inactive behind them. So while one is open, `loft-kwin`
+(`menukeys.rs`) makes Esc, Enter, Space and the arrows global shortcuts of a component
+`loft-menu`, and passes each press on as `{"MenuKey": …}` (`MenuState.contextKeys`). The app
+keeps its focus and gets none of them; every other key still goes to it.
+
+They're plain keys, so they can't outlive the menu: they go when it closes, when loft-kwin
+ends, after two minutes, and at loft-kwin's start in case the last one was killed. Tested by
+`tests/e2e/scenarios/menu-keys.sh`.
+
 ## 5. One Plasma session, two shells: switching and backing out
 
 Requirements: both shells work in the same Plasma session, never run at once, can be

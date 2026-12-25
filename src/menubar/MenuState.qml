@@ -545,6 +545,28 @@ Singleton {
         }
     }
 
+    // A context menu leaves the keyboard with the app (MenuOverlay); its keys
+    // come through the compositor while it's open.
+    readonly property bool contextKeys: open && context !== null
+    onContextKeysChanged: Compositor.menuKeys(contextKeys)
+    readonly property var menuKeyCodes: ({
+            Escape: Qt.Key_Escape,
+            Return: Qt.Key_Return,
+            Space: Qt.Key_Space,
+            Left: Qt.Key_Left,
+            Up: Qt.Key_Up,
+            Right: Qt.Key_Right,
+            Down: Qt.Key_Down
+        })
+    Connections {
+        target: Compositor
+        enabled: root.contextKeys
+        function onMenuKey(key) {
+            if (root.menuKeyCodes[key] !== undefined)
+                root.key({ key: root.menuKeyCodes[key], text: "" });
+        }
+    }
+
     function keyReleased(event) {
         if (event.key === Qt.Key_Alt) {
             altHeld = false;

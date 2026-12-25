@@ -97,6 +97,9 @@ Singleton {
     // KWin, after a switcher shortcut: the keyboard's real modifier state
     // (crates/loft-kwin/src/held.rs), held, then let go.
     signal modifiersHeld(bool held)
+    // After menuKeys(true): "Up", "Down", "Left", "Right", "Return", "Space"
+    // or "Escape", pressed or repeating.
+    signal menuKey(string key)
 
     // The compositor reported a press of shortcut `id` in the last `ms`, or
     // it is still held: a command that arrives now from that shortcut is the
@@ -127,6 +130,9 @@ Singleton {
         function onModifiersHeld(held) {
             root.modifiersHeld(held);
         }
+        function onMenuKey(key) {
+            root.menuKey(key);
+        }
 
         function onSpaceOpened(report) {
             root.spaceOpened(report);
@@ -139,6 +145,11 @@ Singleton {
     // ── Actions: any compositor ───────────────────────────────────────────
     function spawn(command) {
         impl.spawn(command);
+    }
+
+    // A menu's keys, without taking the focus from the app (menuKey).
+    function menuKeys(on) {
+        impl.menuKeys(on);
     }
 
     function focusWindow(id) {

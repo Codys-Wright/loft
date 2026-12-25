@@ -70,6 +70,7 @@ mod keys;
 mod launcher;
 mod motion;
 mod manage;
+mod menukeys;
 mod owner;
 mod placement;
 mod record;
@@ -597,6 +598,7 @@ struct Daemon {
     places: Places,
     starting: HashMap<(String, String), Instant>,
     keep_awake: idle::KeepAwake,
+    menu_keys: menukeys::MenuKeys,
 }
 
 impl Daemon {
@@ -857,6 +859,8 @@ async fn handle(
             emit(&r);
             Ok(r)
         }
+        // A context menu opened or closed (src/menukeys.rs).
+        "menuKeys" => d.menu_keys.set(conn, cmd["on"] == true, emit).await.map(|()| json!({ "ok": true })),
         // PowerDevil came or went (idle::watch).
         "keepAwakeRefresh" => {
             if d.keep_awake.wanted() {
@@ -1062,6 +1066,7 @@ async fn daemon() -> Result<()> {
         return Err(e);
     }
     effects_off(&conn).await;
+    menukeys::release(&conn).await;
     let instant = Arc::new(InstantState::default());
     spawn_instant(&conn, &instant);
 
@@ -1094,7 +1099,7 @@ async fn daemon() -> Result<()> {
     }
     let mut stdin = BufReader::new(tokio::io::stdin()).lines();
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
-    let mut d = Daemon { state: state.clone(), places: Places::default(), starting: HashMap::new(), keep_awake: idle::KeepAwake::default() };
+    let mut d = Daemon { state: state.clone(), places: Places::default(), starting: HashMap::new(), keep_awake: idle::KeepAwake::default(), menu_keys: menukeys::MenuKeys::default() };
     // The rules' files are polled (a change reloads them).
     let mut tick = tokio::time::interval(Duration::from_secs(2));
 
@@ -1148,6 +1153,7 @@ async fn daemon() -> Result<()> {
     // Still the owner until we exit, so a loft-kwin waiting for the name loads
     // its own after this. Without the name they are someone else's.
     if names.ours().await {
+        menukeys::release(&conn).await;
         unload_script(&conn).await;
         effects_restore(&conn).await;
         instant_off(&conn).await;
